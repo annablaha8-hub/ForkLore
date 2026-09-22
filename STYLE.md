@@ -23,3 +23,24 @@ Names should convey intent of the variable and should be useful to the reader in
     - `UPPER_SNAKE_CASE`: Constants (`static final` fields).
 12. Comments indented the same as surrounding code
 13. Use indentation where appropriate (nested loops, line breaks in middle of code, etc.)
+
+## React Style Guide: Mostly Follow [React Style Guide](https://developer.dynatrace.com/develop/reference/react-style-guide/)
+1. Only include one React component per file
+3. Use upper camel case for filenames and React Components 
+4. Use lower camel case for instances and react hooks
+5. Use `alt` prop in images when applicable 
+6. Wrap tags in parentheses when they span more than one line
+7. Self-close tags that have no children
+
+## SQL Style Guide: Mostly Follow [Mozilla SQL Style Guide](https://docs.telemetry.mozilla.org/concepts/sql_style)
+1. Reserved Words: Always use uppercase for reserved keywords like `SELECT`, `WHERE`, or `AS`.
+2. Variable Names: 
+    - Use lower case names with underscores, such as first_name. Do not use camelCase
+    - Names must begin with a letter and may not end in an underscore.
+   - Only use letters, numbers, and underscores in variable names.
+3. Left Align Root Keywords
+4. Root keywords should be on their own line
+5. If parentheses span multiple lines:
+    - The opening parenthesis should terminate the line.
+    - The closing parenthesis should be lined up under the first character of the line that starts the multi-line construct.
+    - The contents of the parentheses should be indented one level.
