@@ -1,2 +1,33 @@
+# Used https://www.toptal.com/developers/gitignore/ for ideas on what to add
+
+### Java ###
+
+# Class Files #
+*.class
+
+# Logs #
+*.log
+
+# Package Files #
+*.war
+*.nar
+*.ear
+*.tar.gz
+*.rar
+#uncomment if you have tasks that create the project's jar files
+#*.jar
+
+## React ##
+
+# Dependencies #
+node_modules/
+bower_components/
+
+# Build #
+build/
+dist/
+
+
+### Provided ###
 .DS_Store
 *.zip
