@@ -12,7 +12,7 @@ Also, be sure to check out the Wiki for information on how to maintain your team
 
 <!--A one paragraph summary of what the software will do.-->
 
-Our software allows writters to colaborate on with other writters. This software is similair to git but will focus on catering to authors and writters.
+Our software will allow writers to create a branching story. This means that the story can branch off into directions allowing the reader to almost choose their own adventure. It will also be collaborative so multiple writers can work on it. 
 
 Please view this file's source to see `<!--comments-->` with guidance on how you might use the different sections of this document. 
 
@@ -26,31 +26,261 @@ Writters, authors and anyone who wants to collaborate with others to produce lit
 
 <!--Include sections, for example, illustrating the database architecture (with, for example, an ERD).-->
 
-TBD
 
 #### Technology Stack
 
-TBD
+```mermaid
+flowchart RL
+subgraph Front End
+    A(React Java)
+end
+    
+subgraph Back End
+    B(Java: SpringBoot)
+end
+    
+subgraph Database
+    C[(MySQL)]
+end
+
+A <-->|HTTP| B
+B <--> C
+```
+
 
 #### Database
 
-TBD
+```mermaid
+---
+title: Story Database
+---
+erDiagram
+    USER {
+        int id PK
+        string username
+        string email
+        string password_hash
+        datetime created_at
+    }
+
+    STORY {
+        int id PK
+        int owner_id FK
+        string title
+        string description
+        datetime created_at
+        datetime updated_at
+    }
+
+    STORY_NODE {
+        int id PK
+        int story_id FK
+        string title
+        file story_file
+        datetime created_at
+        datetime updated_at
+    }
+
+    STORY_EDGE {
+        int id PK
+        int story_id FK
+        int from_node_id FK
+        int to_node_id FK
+        string label
+    }
+
+    COLLABORATOR {
+        int story_id PK, FK
+        int user_id PK, FK
+        string role
+        datetime joined_at
+    }
+
+
+
+    USER ||--o{ STORY : owns
+    STORY ||--o{ STORY_NODE : contains
+    STORY ||--o{ STORY_EDGE : contains
+
+    STORY_NODE ||--o{ STORY_EDGE : "starts from"
+    STORY_NODE ||--o{ STORY_EDGE : "leads to"
+
+    USER ||--o{ COLLABORATOR : participates
+    STORY ||--o{ COLLABORATOR : has
+
+```
+
 
 #### Class Diagram
 
-TBD
+```mermaid
+
+classDiagram
+
+    class User {
+        -Long id
+        -String username
+        -String email
+        -String passwordHash
+        -LocalDateTime createdAt
+
+        +createStory(String title, String description) Story
+        +getStories() List~Story~
+    }
+
+    class Story {
+        -Long id
+        -String title
+        -String description
+        -LocalDateTime createdAt
+        -LocalDateTime updatedAt
+
+        +addNode(StoryNode node) void
+        +removeNode(StoryNode node) void
+        +addEdge(StoryEdge edge) void
+        +removeEdge(StoryEdge edge) void
+        +addCollaborator(User user, Role role) void
+        +removeCollaborator(User user) void
+    }
+
+    class StoryNode {
+        -Long id
+        -String title
+        -String content
+        -LocalDateTime createdAt
+        -LocalDateTime updatedAt
+
+        +updateContent(String content) void
+        +updateTitle(String title) void
+        +createRevision(User author) NodeRevision
+    }
+
+    class StoryEdge {
+        -Long id
+        -String label
+
+        +getFromNode() StoryNode
+        +getToNode() StoryNode
+    }
+
+    class Collaborator {
+        -Role role
+        -LocalDateTime joinedAt
+
+        +canEdit() boolean
+        +canInvite() boolean
+        +canDeleteStory() boolean
+    }
+
+
+    class Role {
+        <<enumeration>>
+        OWNER
+        EDITOR
+        VIEWER
+    }
+
+    User "1" --> "0..*" Story : owns
+    Story "1" *-- "0..*" StoryNode : contains
+    Story "1" *-- "0..*" StoryEdge : contains
+
+    StoryNode "1" <-- "0..*" StoryEdge : from
+    StoryNode "1" <-- "0..*" StoryEdge : to
+
+    Story "1" *-- "0..*" Collaborator : has
+    User "1" --> "0..*" Collaborator : participates
+    Collaborator --> Role : has
+
+````
+
 
 #### Flowchart
 
-TBD
+
+```mermaid
+---
+title: Collaborative Story Writing Application Flowchart
+---
+graph TD;
+    Start([Start]) --> Login[/Login or Register/];
+
+    Login --> Auth{Authentication Successful?};
+    Auth -->|No| Login_Error[/Display Error/];
+    Login_Error --> Login;
+    Auth -->|Yes| Dashboard[Story Dashboard];
+
+    Dashboard --> Story_Action{Choose Story Action};
+
+    Story_Action -->|Create Story| Create_Story[Create New Story];
+    Create_Story --> Story_Workspace[Open Story Workspace];
+
+    Story_Action -->|Open Story| Select_Story[Select Story];
+    Select_Story --> Permission{Has Access?};
+    Permission -->|No| Access_Error[/Display Access Error/];
+    Access_Error --> Dashboard;
+    Permission -->|Yes| Story_Workspace;
+
+    Story_Workspace --> Action{Choose Action};
+
+    Action -->|Edit Story| Edit_Story[Edit Story Content];
+    Edit_Story --> Story_Workspace;
+
+    Action -->|Manage Branches| Manage_Branches[Create or Edit Story Branches];
+    Manage_Branches --> Story_Workspace;
+
+    Action -->|View Story Graph| View_Graph[View Story Structure];
+    View_Graph --> Story_Workspace;
+
+    Action -->|Manage Collaborators| Collaborators[Add or Remove Collaborators];
+    Collaborators --> Story_Workspace;
+
+    Action -->|Return to Dashboard| Dashboard;
+
+    Action -->|Logout| Logout[Log Out];
+    Logout --> End([End]);
+```
 
 #### Behavior
 
-TBD
+
+```mermaid
+---
+title: Sample State Diagram For Coffee Application
+---
+stateDiagram
+    [*] --> Login
+    Login --> Story : create/open
+    Login --> AddCollaborator : invite
+    AddCollaborator --> Story
+    Story --> NewStoryNode : create chapter
+    NewStoryNode --> NewEdgeNode : create edge
+    NewEdgeNode --> NewStoryNode : create edge
+    NewStoryNode --> EndNode : ending
+    EndNode --> Publish 
+```
 
 #### Sequence Diagram
 
-TBD
+```mermaid
+sequenceDiagram
+
+participant ReactFrontend
+participant Java Spring Boot Backend
+participant MySQLDatabase
+
+ReactFrontend ->> Java Spring Boot Backend: HTTP Request (e.g., GET /api/data)
+activate Java Spring Boot Backend
+
+Java Spring Boot Backend ->> MySQLDatabase: Query (e.g., SELECT * FROM data_table)
+activate MySQLDatabase
+
+MySQLDatabase -->> Java Spring Boot Backend: Result Set
+deactivate MySQLDatabase
+
+Java Spring Boot Backend -->> ReactFrontend: JSON Response
+deactivate Java Spring Boot Backend
+```
+
 
 ### Standards & Conventions
 
