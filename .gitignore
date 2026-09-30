@@ -31,3 +31,4 @@ dist/
 ### Provided ###
 .DS_Store
 *.zip
+.Rhistory
