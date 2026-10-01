@@ -110,6 +110,77 @@ erDiagram
 
 ```
 
+``` mermaid
+erDiagram
+    USER {
+        int id PK
+        string username(UNIQUE) 
+        string email(UNIQUE) 
+        string password_hash
+        datetime created_at
+        datetime updated_at
+    }
+
+    STORY {
+        int id PK
+        int owner_id FK
+        int start_node_id FK
+        string title
+        string description
+        string status
+        string visibility
+        datetime created_at
+        datetime updated_at
+    }
+
+    STORY_NODE {
+        int id PK
+        int story_id FK
+        int author_id FK
+        string title
+        text content
+        datetime created_at
+        datetime updated_at
+    }
+
+    STORY_EDGE {
+        int id PK
+        int from_node_id FK
+        int to_node_id FK
+        string label
+        int display_order
+    }
+
+    COLLABORATOR {
+        int story_id PK, FK
+        int user_id PK, FK
+        string role
+        datetime joined_at
+    }
+
+    NODE_VERSION {
+        int id PK
+        int node_id FK
+        int author_id FK
+        int version_number
+        string title
+        text content
+        datetime created_at
+    }
+
+    USER ||--o{ STORY : owns
+    USER ||--o{ STORY_NODE : authors
+    USER ||--o{ COLLABORATOR : participates
+    USER ||--o{ NODE_VERSION : revises
+
+    STORY ||--o{ STORY_NODE : contains
+    STORY ||--o{ COLLABORATOR : has
+    STORY_NODE ||--o{ NODE_VERSION : has
+
+    STORY_NODE ||--o{ STORY_EDGE : "outbound from"
+    STORY_NODE ||--o{ STORY_EDGE : "inbound to"
+```
+
 
 #### Class Diagram
 
