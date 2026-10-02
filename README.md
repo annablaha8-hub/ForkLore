@@ -50,66 +50,6 @@ B <--> C
 
 #### Database
 
-```mermaid
----
-title: Story Database
----
-erDiagram
-    USER {
-        int id PK
-        string username
-        string email
-        string password_hash
-        datetime created_at
-    }
-
-    STORY {
-        int id PK
-        int owner_id FK
-        string title
-        string description
-        datetime created_at
-        datetime updated_at
-    }
-
-    STORY_NODE {
-        int id PK
-        int story_id FK
-        string title
-        file story_file
-        datetime created_at
-        datetime updated_at
-    }
-
-    STORY_EDGE {
-        int id PK
-        int story_id FK
-        int from_node_id FK
-        int to_node_id FK
-        string label
-    }
-
-    COLLABORATOR {
-        int story_id PK, FK
-        int user_id PK, FK
-        string role
-        datetime joined_at
-    }
-
-
-
-    USER ||--o{ STORY : owns
-    STORY ||--o{ STORY_NODE : contains
-    STORY ||--o{ STORY_EDGE : contains
-
-    STORY_NODE ||--o{ STORY_EDGE : "starts from"
-    STORY_NODE ||--o{ STORY_EDGE : "leads to"
-
-    USER ||--o{ COLLABORATOR : participates
-    STORY ||--o{ COLLABORATOR : has
-
-```
-
 ``` mermaid
 erDiagram
     USER {
