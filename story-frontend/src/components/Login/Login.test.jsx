@@ -2,7 +2,14 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import Login from './Login'
 
+/**
+ * Tests for the Login component, ensuring that the login form renders correctly
+ * and the password visibility toggle functions as expected.
+ */
+
 describe('Login', () => {
+
+  // Test for rendering the login form correctly with all required fields and the submit button
   it('renders the login heading and form fields', () => {
     render(<Login />)
 
@@ -20,6 +27,7 @@ describe('Login', () => {
     ).toHaveAttribute('type', 'submit')
   })
 
+  // Test for toggling the password visibility without clearing the entered password
   it('toggles password visibility without clearing the password', () => {
     render(<Login />)
 

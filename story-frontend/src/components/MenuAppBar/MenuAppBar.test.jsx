@@ -3,7 +3,13 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import MenuAppBar from './MenuAppBar'
 
+/**
+ * Tests for the MenuAppBar component, ensuring that the main elements render 
+ * correctly and the account menu functions as expected.
+ */
+
 describe('MenuAppBar', () => {
+  // Test for rendering the main elements of the MenuAppBar component
   it('renders the brand, dashboard navigation, and account control', () => {
     render(
       <MemoryRouter>
@@ -18,6 +24,7 @@ describe('MenuAppBar', () => {
     ).toBeInTheDocument()
   })
 
+  // Test for opening the account menu and checking the login link works
   it('opens the account menu with a login link', () => {
     render(
       <MemoryRouter>
