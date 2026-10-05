@@ -1,13 +1,13 @@
 import {BrowserRouter, Route, Routes} from 'react-router'
 import './App.css'
-import Login from './components/Login'
-import NavigationHeader from './components/NavigationHeader'
+import Login from './components/Login/Login'
+import MenuAppBar from './components/MenuAppBar/MenuAppBar'
 
 function App() {
 
   return (
     <BrowserRouter>
-      <NavigationHeader />
+      <MenuAppBar />
       <Routes>
         <Route path="/" element={<div>Home</div>} />
         <Route path="/login" element={<Login />} />
