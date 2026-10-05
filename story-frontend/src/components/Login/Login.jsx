@@ -4,6 +4,11 @@ import { Visibility, VisibilityOff } from '@mui/icons-material';
 
 import './Login.css';
 
+/**
+ * Login component that renders a login form with username and password fields.
+ * The password field includes a visibility toggle to show or hide the entered password.
+ */
+
 function Login(){
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -19,9 +24,12 @@ function Login(){
                 required 
                 id="password" 
                 label="Password" 
+                // The type of the input field changes based on the showPassword state
                 type={showPassword ? 'text' : 'password'} 
                 value={password}
+                // The value of the input field is controlled by the password state
                 onChange={(e) => setPassword(e.target.value)}
+                // The slotProps.input.endAdornment contains the icon button for toggling password visibility
                 slotProps={{
                     input: {
                         endAdornment: (
@@ -29,6 +37,7 @@ function Login(){
                                 <IconButton
                                     aria-label="toggle password visibility"
                                     onClick={handleClickShowPassword}
+                                    // Prevent the default action to avoid losing focus on the input field
                                     onMouseDown={(e) => e.preventDefault()}
                                     edge="end"
                                 >

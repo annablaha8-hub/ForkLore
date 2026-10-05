@@ -14,12 +14,22 @@ import AutoStoriesIcon from '@mui/icons-material/AutoStories';
 import MenuIcon from '@mui/icons-material/Menu';
 import { Link as RouterLink } from 'react-router';
 
+/**
+ * MenuAppBar component that renders the application's top navigation bar with responsive design.
+ * It includes the app title, navigation links, and user account menu.
+ * Most of the navigation elements are responsive and adapt to different screen sizes.
+ * The code is mostly copied from the Material-UI AppBar example. To find more visit the link:
+ * https://mui.com/material-ui/react-app-bar/ 
+ */
+
 const pages = [{ label: 'Dashboard', to: '/' }];
 
 function MenuAppBar() {
+  // State for managing the anchor elements of the navigation and user menus
   const [anchorElNav, setAnchorElNav] = React.useState(null);
   const [anchorElUser, setAnchorElUser] = React.useState(null);
 
+  // Handlers for opening and closing the navigation and user menus
   const handleOpenNavMenu = (event) => {
     setAnchorElNav(event.currentTarget);
   };
@@ -40,6 +50,8 @@ function MenuAppBar() {
     <AppBar position="static">
       <Container maxWidth="xl">
         <Toolbar disableGutters>
+
+          {/* Book icon and title for the app bar */}
           <AutoStoriesIcon sx={{ display: { xs: 'none', md: 'flex' }, mr: 1 }} />
           <Typography
             variant="h6"
@@ -57,6 +69,7 @@ function MenuAppBar() {
             ForkLore
           </Typography>
 
+          {/* Navigation menu for smaller screens */}
           <Box sx={{ flexGrow: 1, display: { xs: 'flex', md: 'none' } }}>
             <IconButton
               size="large"
@@ -91,6 +104,7 @@ function MenuAppBar() {
             </Menu>
           </Box>
 
+          {/* Book icon and title for smaller screens */}
           <AutoStoriesIcon sx={{ display: { xs: 'flex', md: 'none' }, mr: 1 }} />
           <Typography
             variant="h6"
@@ -109,6 +123,7 @@ function MenuAppBar() {
             ForkLore
           </Typography>
 
+          {/* Navigation menu for larger screens */}
           <Box sx={{ flexGrow: 1, display: { xs: 'none', md: 'flex' } }}>
             {pages.map((page) => (
               <Button
@@ -122,6 +137,7 @@ function MenuAppBar() {
             ))}
           </Box>
 
+          {/* User account menu */}
           <Box sx={{ flexGrow: 0 }}>
             <Tooltip title="Account">
               <IconButton
