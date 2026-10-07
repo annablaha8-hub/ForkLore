@@ -50,6 +50,24 @@ B <--> C
 
 #### Database
 
+MySQL 8.4 runs in Docker. The Spring Boot backend connects to it with Hibernate (JPA); tables are
+created/updated from entities (`spring.jpa.hibernate.ddl-auto=update`).
+
+Run locally:
+
+```sh
+cp .env.example .env          # then edit the passwords
+docker compose up -d db       # start MySQL on localhost:3306
+cd backend && ./gradlew bootRun
+```
+
+If you change `MYSQL_USER` / `MYSQL_PASSWORD` in `.env`, set `DB_USER` / `DB_PASSWORD` (and
+`DB_URL` if needed) when running the backend. Defaults match `.env.example`. Stop MySQL with
+`docker compose down`; add `-v` to also wipe the data volume.
+
+`./gradlew test` uses in-memory H2 (`backend/src/test/resources/application.properties`), so no
+MySQL is required for tests.
+
 ``` mermaid
 erDiagram
     USER {
