@@ -55,6 +55,8 @@ created/updated from entities (`spring.jpa.hibernate.ddl-auto=update`).
 
 Run locally:
 
+Open up Docker Desktop locally before running `docker compose up`
+
 ```sh
 cp .env.example .env          # then edit the passwords
 docker compose up -d db       # start MySQL on localhost:3306
