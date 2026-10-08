@@ -74,6 +74,7 @@ erDiagram
         int id PK
         string username(UNIQUE) 
         string password_hash
+        string email(UNIQUE)
         datetime created_at
         datetime updated_at
     }
