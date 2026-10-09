@@ -36,12 +36,21 @@ This is the frontend for our branching story application. It is built with React
    npm run lint
    ```
 
+6. Run tests 
+   ```bash
+   npm test
+   ```
+
 ## Project Structure
 
 - `src/` - application source code
 - `src/components/` - reusable UI components
+   - `Login` - Login page
+   - `Menu App Bar` - App Bar for every page
 - `src/App.jsx` - main application component
 - `src/main.jsx` - app entry point
+- `src/auth` - authorization context 
+- `src/services` - services like api service
 - `public/` - static assets
 - `vite.config.js` - Vite configuration
 
