@@ -36,11 +36,13 @@ CREATE TABLE story_nodes (
 
 CREATE TABLE story_edges (
     id INT AUTO_INCREMENT PRIMARY KEY, 
+    story_id INT NOT NULL, 
     from_node_id INT NOT NULL, 
     to_node_id INT NOT NULL,
     label VARCHAR(250), 
     display_order INT NOT NULL DEFAULT 0,
 
+    FOREIGN KEY (story_id) REFERENCES stories(id),
     FOREIGN KEY (from_node_id) REFERENCES story_nodes(id),
     FOREIGN KEY (to_node_id) REFERENCES story_nodes(id)
 );
