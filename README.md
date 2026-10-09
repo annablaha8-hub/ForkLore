@@ -72,16 +72,16 @@ MySQL is required for tests.
 
 ``` mermaid
 erDiagram
-    USER {
+    USERS {
         int id PK
         string username(UNIQUE) 
-        string email(UNIQUE) 
         string password_hash
+        string email(UNIQUE)
         datetime created_at
         datetime updated_at
     }
 
-    STORY {
+    STORIES {
         int id PK
         int owner_id FK
         int start_node_id FK
@@ -93,7 +93,7 @@ erDiagram
         datetime updated_at
     }
 
-    STORY_NODE {
+    STORY_NODES {
         int id PK
         int story_id FK
         int author_id FK
@@ -103,7 +103,7 @@ erDiagram
         datetime updated_at
     }
 
-    STORY_EDGE {
+    STORY_EDGES {
         int id PK
         int from_node_id FK
         int to_node_id FK
@@ -111,34 +111,22 @@ erDiagram
         int display_order
     }
 
-    COLLABORATOR {
+    COLLABORATORS {
         int story_id PK, FK
         int user_id PK, FK
         string role
         datetime joined_at
     }
 
-    NODE_VERSION {
-        int id PK
-        int node_id FK
-        int author_id FK
-        int version_number
-        string title
-        text content
-        datetime created_at
-    }
+    USERS ||--o{ STORIES : owns
+    USERS ||--o{ STORY_NODES : authors
+    USERS ||--o{ COLLABORATORS : participates
 
-    USER ||--o{ STORY : owns
-    USER ||--o{ STORY_NODE : authors
-    USER ||--o{ COLLABORATOR : participates
-    USER ||--o{ NODE_VERSION : revises
+    STORIES ||--o{ STORY_NODES : contains
+    STORIES ||--o{ COLLABORATORS : has
 
-    STORY ||--o{ STORY_NODE : contains
-    STORY ||--o{ COLLABORATOR : has
-    STORY_NODE ||--o{ NODE_VERSION : has
-
-    STORY_NODE ||--o{ STORY_EDGE : "outbound from"
-    STORY_NODE ||--o{ STORY_EDGE : "inbound to"
+    STORY_NODES ||--o{ STORY_EDGES : "outbound from"
+    STORY_NODES ||--o{ STORY_EDGES : "inbound to"
 ```
 
 
