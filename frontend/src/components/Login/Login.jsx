@@ -1,7 +1,9 @@
 import { TextField, InputAdornment, IconButton, Button } from '@mui/material';
 import { useState } from 'react';
 import { Visibility, VisibilityOff } from '@mui/icons-material';
+import { useNavigate } from 'react-router';
 
+import { useAuth } from '../../auth/useAuth';
 import { login } from '../../services/api';
 import './Login.css';
 
@@ -16,19 +18,23 @@ function Login(){
     const [showPassword, setShowPassword] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState('');
-    const [loggedInUser, setLoggedInUser] = useState(null);
+    const { setUser } = useAuth();
+    const navigate = useNavigate();
 
     const handleClickShowPassword = () => setShowPassword((show) => !show);
 
+    // this is called when the login form is submitted, and calls the login API with the entered username and password. 
+    // Then is sets the user in the auth context and navigates to the home page
     const handleSubmit = async (event) => {
         event.preventDefault();
         setError('');
-        setLoggedInUser(null);
         setIsSubmitting(true);
 
         try {
             const user = await login({ username, password });
-            setLoggedInUser(user);
+            setUser(user);
+            navigate('/');
+
         } catch (requestError) {
             setError(
                 requestError instanceof Error
@@ -86,9 +92,6 @@ function Login(){
                 {isSubmitting ? 'Logging in...' : 'Login'}
             </Button>
             {error && <p role="alert">{error}</p>}
-            {loggedInUser && (
-                <p role="status">Welcome, {loggedInUser.username}.</p>
-            )}
         </form>
     </div>
     );

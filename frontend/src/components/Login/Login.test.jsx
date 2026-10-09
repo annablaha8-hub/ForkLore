@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
+import { AuthProvider } from '../../auth/AuthContext'
 import Login from './Login'
 
 /**
@@ -8,13 +10,21 @@ import Login from './Login'
  */
 
 describe('Login', () => {
+  const renderLogin = () => render(
+    <AuthProvider>
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>
+    </AuthProvider>,
+  )
+
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
   // Test for rendering the login form correctly with all required fields and the submit button
   it('renders the login heading and form fields', () => {
-    render(<Login />)
+    renderLogin()
 
     expect(
       screen.getByRole('heading', { name: /^login$/i }),
@@ -32,7 +42,7 @@ describe('Login', () => {
 
   // Test for toggling the password visibility without clearing the entered password
   it('toggles password visibility without clearing the password', () => {
-    render(<Login />)
+    renderLogin()
 
     const passwordInput = screen.getByLabelText(/^password/i)
     const visibilityToggle = screen.getByRole('button', {
@@ -58,7 +68,7 @@ describe('Login', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<Login />)
+    renderLogin()
     fireEvent.change(screen.getByLabelText(/username/i), {
       target: { value: 'alice' },
     })
@@ -67,9 +77,7 @@ describe('Login', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: /^login$/i }))
 
-    await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent('Welcome, alice.')
-    })
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -83,7 +91,7 @@ describe('Login', () => {
       vi.fn().mockResolvedValue({ ok: false, status: 401 }),
     )
 
-    render(<Login />)
+    renderLogin()
     fireEvent.change(screen.getByLabelText(/username/i), {
       target: { value: 'alice' },
     })

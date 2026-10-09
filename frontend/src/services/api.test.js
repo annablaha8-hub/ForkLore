@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { login } from './api'
 
+// This is the test for the login api service. It verifies that the login function correctly posts 
+// credentials to the server and handles responses appropriately. 
 describe('login API service', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
+  // Test case for successful login
   it('posts credentials to the Spring Boot login endpoint', async () => {
     const responseBody = { id: 7, username: 'alice' }
     const fetchMock = vi.fn().mockResolvedValue({
@@ -24,6 +27,7 @@ describe('login API service', () => {
     })
   })
 
+  // Test case for invalid credentials
   it('reports invalid credentials when the server responds with 401', async () => {
     vi.stubGlobal(
       'fetch',
