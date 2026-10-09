@@ -2,6 +2,7 @@ import { TextField, InputAdornment, IconButton, Button } from '@mui/material';
 import { useState } from 'react';
 import { Visibility, VisibilityOff } from '@mui/icons-material';
 
+import { login } from '../../services/api';
 import './Login.css';
 
 /**
@@ -10,16 +11,48 @@ import './Login.css';
  */
 
 function Login(){
+    const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [error, setError] = useState('');
+    const [loggedInUser, setLoggedInUser] = useState(null);
 
     const handleClickShowPassword = () => setShowPassword((show) => !show);
+
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        setError('');
+        setLoggedInUser(null);
+        setIsSubmitting(true);
+
+        try {
+            const user = await login({ username, password });
+            setLoggedInUser(user);
+        } catch (requestError) {
+            setError(
+                requestError instanceof Error
+                    ? requestError.message
+                    : 'Unable to log in. Please try again.',
+            );
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
     return (
 
     <div className="login-container">
         <h2>Login</h2>
-        <form className="login-form"> 
-            <TextField required id="username" label="Username" />
+        <form className="login-form" onSubmit={handleSubmit}>
+            <TextField
+                required
+                id="username"
+                label="Username"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                disabled={isSubmitting}
+            />
             <TextField 
                 required 
                 id="password" 
@@ -29,6 +62,7 @@ function Login(){
                 value={password}
                 // The value of the input field is controlled by the password state
                 onChange={(e) => setPassword(e.target.value)}
+                disabled={isSubmitting}
                 // The slotProps.input.endAdornment contains the icon button for toggling password visibility
                 slotProps={{
                     input: {
@@ -48,7 +82,13 @@ function Login(){
                     },
                 }}
             />
-            <Button type="submit" variant="contained">Login</Button>
+            <Button type="submit" variant="contained" disabled={isSubmitting}>
+                {isSubmitting ? 'Logging in...' : 'Login'}
+            </Button>
+            {error && <p role="alert">{error}</p>}
+            {loggedInUser && (
+                <p role="status">Welcome, {loggedInUser.username}.</p>
+            )}
         </form>
     </div>
     );
