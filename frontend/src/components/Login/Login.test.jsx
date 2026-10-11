@@ -1,5 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
+import { AuthProvider } from '../../auth/AuthContext'
 import Login from './Login'
 
 /**
@@ -8,10 +10,21 @@ import Login from './Login'
  */
 
 describe('Login', () => {
+  const renderLogin = () => render(
+    <AuthProvider>
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>
+    </AuthProvider>,
+  )
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
 
   // Test for rendering the login form correctly with all required fields and the submit button
   it('renders the login heading and form fields', () => {
-    render(<Login />)
+    renderLogin()
 
     expect(
       screen.getByRole('heading', { name: /^login$/i }),
@@ -29,7 +42,7 @@ describe('Login', () => {
 
   // Test for toggling the password visibility without clearing the entered password
   it('toggles password visibility without clearing the password', () => {
-    render(<Login />)
+    renderLogin()
 
     const passwordInput = screen.getByLabelText(/^password/i)
     const visibilityToggle = screen.getByRole('button', {
@@ -46,5 +59,49 @@ describe('Login', () => {
     fireEvent.click(visibilityToggle)
     expect(passwordInput).toHaveAttribute('type', 'password')
     expect(passwordInput).toHaveValue('secret123')
+  })
+
+  it('submits credentials and displays the logged-in user', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 7, username: 'alice' }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderLogin()
+    fireEvent.change(screen.getByLabelText(/username/i), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText(/^password/i), {
+      target: { value: 'secret123' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^login$/i }))
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'alice', password: 'secret123' }),
+    })
+  })
+
+  it('displays an error when the credentials are rejected', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 401 }),
+    )
+
+    renderLogin()
+    fireEvent.change(screen.getByLabelText(/username/i), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText(/^password/i), {
+      target: { value: 'incorrect' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^login$/i }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Invalid username or password.',
+    )
   })
 })
