@@ -71,4 +71,6 @@ public class StoryNode {
     void onUpdate() {
         updatedAt = LocalDateTime.now();
     }
+
+    public void edit(String title, String content) { ... }  // what the editor's save calls
 }
