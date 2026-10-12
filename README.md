@@ -365,3 +365,6 @@ $ npm run dev
 testuser
 TestPassword123!
 ```
+
+#### Troubleshooting the application
+If your user is properly added into the database, but you can't log in, make sure that you ran `cd backend && ./gradlew bootRun` because the backend may not be connected.
