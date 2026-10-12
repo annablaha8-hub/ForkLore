@@ -1,0 +1,162 @@
+.home-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-top: 48px;
+  padding-bottom: 48px;
+}
+
+.home-logo {
+  width: 220px;
+  max-width: 60%;
+  margin-bottom: 24px;
+}
+
+.home-actions {
+  margin-top: 24px;
+}
+
+.home {
+  padding-top: 16px;
+  padding-bottom: 48px;
+  text-align: left;
+}
+
+.home-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 28px 32px;
+  margin-bottom: 40px;
+  position: sticky;
+  top: 16px;
+  z-index: 10;
+  opacity: var(--header-opacity, 1);
+  transition: opacity 0.2s;
+  border-radius: 16px;
+  color: #fff;
+  background: linear-gradient(135deg, #1565c0 0%, #6a1b9a 100%);
+  box-shadow: var(--shadow);
+}
+
+.home-banner:hover {
+  opacity: 1;
+}
+
+.home-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-banner-text {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.home-logo-small {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #fff;
+  padding: 3px;
+}
+
+.home-welcome {
+  color: #fff;
+  font-weight: 700;
+}
+
+.home-subtitle {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.home .home-create {
+  background: #fff;
+  color: #1565c0;
+  font-weight: 700;
+}
+
+.home .home-create:hover {
+  background: #e3f2fd;
+}
+
+.home-section-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.home-section-title {
+  font-weight: 600;
+}
+
+.home-empty {
+  text-align: center;
+  padding: 48px 24px;
+  border: 2px dashed var(--border);
+  border-radius: 16px;
+}
+
+.story-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.home .story-card {
+  border-radius: 12px;
+  border-top: 5px solid #9e9e9e;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.story-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow);
+}
+
+.home .story-card-published {
+  border-top-color: #2e7d32;
+}
+
+.home .story-card-draft {
+  border-top-color: #ed6c02;
+}
+
+.story-card-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  height: 100%;
+}
+
+.story-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.story-card-status {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+}
+
+.story-card-title {
+  font-weight: 700;
+}
+
+.story-card-description {
+  flex-grow: 1;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

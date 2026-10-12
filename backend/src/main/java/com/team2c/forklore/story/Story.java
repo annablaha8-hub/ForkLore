@@ -74,6 +74,19 @@ public class Story {
         this.description = description;
     }
 
+    /**
+     * Creates a new draft story with the given visibility that has not been saved yet.
+     *
+     * @param ownerId the id of the owning user
+     * @param title the story title
+     * @param description a short description, may be null
+     * @param visibility who can find the story
+     */
+    public Story(Long ownerId, String title, String description, StoryVisibility visibility) {
+        this(ownerId, title, description);
+        this.visibility = visibility;
+    }
+
     /** Fills in both timestamps just before the story is first inserted. */
     @PrePersist
     void onCreate() {

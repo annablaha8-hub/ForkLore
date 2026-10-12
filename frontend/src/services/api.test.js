@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { login } from './api'
+import { createStory, getStories, login } from './api'
 
 // This is the test for the login api service. It verifies that the login function correctly posts 
 // credentials to the server and handles responses appropriately. 
@@ -36,5 +36,52 @@ describe('login API service', () => {
 
     await expect(login({ username: 'alice', password: 'incorrect' })).rejects
       .toThrow('Invalid username or password.')
+  })
+})
+
+// Tests for the stories api service
+describe('stories API service', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('gets the stories of a user', async () => {
+    const responseBody = [{ id: 1, title: 'Tale', role: 'owner' }]
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => responseBody })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getStories(7)).resolves.toEqual(responseBody)
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/users/7/stories', {
+      headers: { 'Content-Type': 'application/json' },
+    })
+  })
+
+  it('posts a new story for the user', async () => {
+    const responseBody = { id: 3, title: 'Tale', role: 'owner' }
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => responseBody })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      createStory(7, { title: 'Tale', description: 'd', visibility: 'PUBLIC' }),
+    ).resolves.toEqual(responseBody)
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/users/7/stories', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Tale', description: 'd', visibility: 'PUBLIC' }),
+    })
+  })
+
+  it('reports a title problem when the server responds with 400', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 400 }))
+
+    await expect(createStory(7, { title: '' })).rejects.toThrow(/title/i)
+  })
+
+  it('falls back to a generic message for other errors', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }))
+
+    await expect(getStories(7)).rejects.toThrow('Request failed with status 500.')
   })
 })

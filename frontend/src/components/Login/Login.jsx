@@ -1,9 +1,11 @@
 import { TextField, InputAdornment, IconButton, Button } from '@mui/material';
 import { useState } from 'react';
-import { Visibility, VisibilityOff } from '@mui/icons-material';
-import { useNavigate } from 'react-router';
+import Visibility from '@mui/icons-material/Visibility';
+import VisibilityOff from '@mui/icons-material/VisibilityOff';
+import { Link as RouterLink, useNavigate } from 'react-router';
 
 import { useAuth } from '../../auth/useAuth';
+import logo from '../../assets/logo.png';
 import { login } from '../../services/api';
 import './Login.css';
 
@@ -49,6 +51,9 @@ function Login(){
     return (
 
     <div className="login-container">
+        <RouterLink to="/" aria-label="Back to home">
+            <img src={logo} alt="ForkLore logo" className="login-logo" />
+        </RouterLink>
         <h2>Login</h2>
         <form className="login-form" onSubmit={handleSubmit}>
             <TextField
