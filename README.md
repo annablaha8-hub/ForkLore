@@ -305,3 +305,63 @@ deactivate Java Spring Boot Backend
 
 <!--This is a link to a seperate coding conventions document / style guide-->
 [Style Guide & Conventions](STYLE.md)
+
+
+### Running the application
+
+1. Open docker desktop
+2. docker compose 
+```
+cp .env.example .env          # then edit the passwords, skip if already done
+docker compose up -d db       # start MySQL on localhost:3306
+cd backend && ./gradlew bootRun
+```
+
+side note: if you want to wipe data volume, run 
+
+```
+docker compose down -v
+```
+
+3. Import our test user - for MVP demo purposes only
+
+	1. Run `docker container ps`, and chose the container ID that corresponds to MySQL
+	2. Run the following docker command, and modify as needed. Enter in the password you used in .env
+	```
+	docker container exec -it <container id from earlier> mysql -u <$MYSQL_USER from .env> -p
+	```
+	3. At this point, you can run whatever SQL commands you would like. Here, to insert a user into the forklore database, run the following SQL query:
+
+		use forklore;
+        INSERT INTO users (username, password_hash, email)
+		VALUES ('testuser','$2a$10$53zKrwiLpnTofMdOqb1hJ.Pj3w1HOyEiq0BXbOZfx/hDvU62R1hR.', 'testemail');
+
+4. navigate to the `/frontend` folder and run the following commands
+
+```
+npm install # to install dependencies if needed
+npm run dev # this will run the server
+```
+You should get output that looks like this:
+
+```
+$ npm run dev
+
+> frontend@0.0.0 dev
+> vite
+
+
+  VITE v8.3.1  ready in 445 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: use --host to expose
+  ➜  press h + enter to show help
+```
+
+5. In a browser of your choice, go to http://localhost:5173/
+6. Login with the following credentials
+
+```
+testuser
+TestPassword123!
+```
