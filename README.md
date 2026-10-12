@@ -70,6 +70,19 @@ If you change `MYSQL_USER` / `MYSQL_PASSWORD` in `.env`, set `DB_USER` / `DB_PAS
 `./gradlew test` uses in-memory H2 (`backend/src/test/resources/application.properties`), so no
 MySQL is required for tests.
 
+#### CI/CD
+
+GitLab CI runs frontend linting, frontend tests, backend tests against H2 and MySQL, and a separate
+MySQL schema check. It also builds the frontend and backend, runs GitLab SAST and secret-detection
+scans, and starts the Docker Compose stack for an API smoke test at `/v3/api-docs`. Frontend and
+backend test results are published as JUnit reports. Backend tests use `cleanTest` so Gradle
+cannot reuse results from a previous run and skip the real-MySQL integration test.
+
+Pipelines run for merge requests and branches; when a branch has an open merge request, its
+duplicate branch pipeline is skipped. Publishing the backend image is limited to the default
+branch and waits for the builds and Compose smoke test. CI jobs require a GitLab runner tagged
+`dind` with Docker-in-Docker support. Java-specific linting is not configured yet.
+
 ``` mermaid
 erDiagram
     USERS {
