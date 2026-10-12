@@ -1,6 +1,8 @@
 package com.team2c.forklore.story;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -14,11 +16,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Tests {@code GET /api/users/{userId}/stories} through the full stack on in-memory H2.
+ * Tests {@code GET} and {@code POST /api/users/{userId}/stories} through the full stack on in-memory H2.
  * Each test's data is rolled back.
  */
 @SpringBootTest
@@ -94,5 +98,71 @@ class StoryControllerTest {
     void returns404ForUnknownUser() throws Exception {
         mockMvc.perform(get("/api/users/{id}/stories", 999999))
                 .andExpect(status().isNotFound());
+    }
+
+    /** Creates a story for a user with a JSON body and returns the request builder result. */
+    private ResultActions createStory(Object userId, String json)
+            throws Exception {
+        return mockMvc.perform(post("/api/users/{id}/stories", userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
+    }
+
+    /** A valid request creates a private draft owned by the user and saves it. */
+    @Test
+    void createsDraftPrivateStoryOwnedByUser() throws Exception {
+        long before = stories.count();
+
+        createStory(carol.getId(), "{\"title\":\"  New tale  \",\"description\":\"d\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.title").value("New tale"))
+                .andExpect(jsonPath("$.description").value("d"))
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.visibility").value("PRIVATE"))
+                .andExpect(jsonPath("$.ownerId").value(carol.getId()))
+                .andExpect(jsonPath("$.role").value("owner"));
+
+        assertEquals(before + 1, stories.count());
+    }
+
+    /** A visibility in the request is stored instead of the private default. */
+    @Test
+    void createsStoryWithRequestedVisibility() throws Exception {
+        createStory(carol.getId(), "{\"title\":\"Open\",\"visibility\":\"PUBLIC\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.visibility").value("PUBLIC"));
+    }
+
+    /** The created story shows up in the owner's story list. */
+    @Test
+    void createdStoryAppearsInUserStoryList() throws Exception {
+        createStory(carol.getId(), "{\"title\":\"Listed\"}").andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/users/{id}/stories", carol.getId()))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Listed"))
+                .andExpect(jsonPath("$[0].role").value("owner"));
+    }
+
+    /** A missing, empty or whitespace-only title is rejected with 400. */
+    @Test
+    void rejectsMissingOrBlankTitle() throws Exception {
+        createStory(carol.getId(), "{}").andExpect(status().isBadRequest());
+        createStory(carol.getId(), "{\"title\":\"\"}").andExpect(status().isBadRequest());
+        createStory(carol.getId(), "{\"title\":\"   \"}").andExpect(status().isBadRequest());
+    }
+
+    /** A title longer than the 1000-character column is rejected with 400. */
+    @Test
+    void rejectsTooLongTitle() throws Exception {
+        createStory(carol.getId(), "{\"title\":\"" + "a".repeat(1001) + "\"}")
+                .andExpect(status().isBadRequest());
+    }
+
+    /** Creating a story for an unknown user returns 404. */
+    @Test
+    void createReturns404ForUnknownUser() throws Exception {
+        createStory(999999, "{\"title\":\"Orphan\"}").andExpect(status().isNotFound());
     }
 }
