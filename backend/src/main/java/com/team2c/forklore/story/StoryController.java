@@ -9,7 +9,10 @@ import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -17,6 +20,17 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/users/{userId}/stories")
 public class StoryController {
+
+    /** Longest title the {@code stories.title} column can hold. */
+    private static final int MAX_TITLE_LENGTH = 1000;
+
+    /**
+     * JSON body sent by the client when creating a story.
+     *
+     * @param visibility who can find the story; defaults to private when omitted
+     */
+    public record CreateStoryRequest(String title, String description, StoryVisibility visibility) {
+    }
 
     private final StoryRepository stories;
     private final UserRepository users;
@@ -60,5 +74,32 @@ public class StoryController {
         return byStoryId.values().stream()
                 .sorted(Comparator.comparing(StorySummary::updatedAt).reversed())
                 .toList();
+    }
+
+    /**
+     * Creates a draft story owned by the user.
+     *
+     * @param userId the id of the owner
+     * @param request the title, optional description and optional visibility
+     * @return the new story, as seen by its owner
+     * @throws ResponseStatusException with 404 if no user has that id, or 400 if the title is
+     *     missing, blank or longer than 1000 characters
+     */
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public StorySummary create(@PathVariable Long userId, @RequestBody CreateStoryRequest request) {
+        if (!users.existsById(userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+        }
+        String title = request.title() == null ? "" : request.title().strip();
+        if (title.isEmpty() || title.length() > MAX_TITLE_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Title is required and must be at most " + MAX_TITLE_LENGTH + " characters");
+        }
+
+        StoryVisibility visibility =
+                request.visibility() == null ? StoryVisibility.PRIVATE : request.visibility();
+        Story saved = stories.save(new Story(userId, title, request.description(), visibility));
+        return StorySummary.of(saved, "owner");
     }
 }
