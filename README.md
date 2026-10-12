@@ -305,3 +305,63 @@ deactivate Java Spring Boot Backend
 
 <!--This is a link to a seperate coding conventions document / style guide-->
 [Style Guide & Conventions](STYLE.md)
+
+
+### Running the application
+
+1. Open docker desktop
+2. docker compose 
+```
+cp .env.example .env          # then edit the passwords, skip if already done
+docker compose up -d db       # start MySQL on localhost:3306
+set -a; source .env; set +a   # to make sure local vars updated correctly
+export DB_URL="jdbc:mysql://localhost:3306/${MYSQL_DATABASE}"
+export DB_USER="$MYSQL_USER"
+export DB_PASSWORD="$MYSQL_PASSWORD"
+cd backend && ./gradlew bootRun
+```
+
+side note: if you want to wipe data volume, run 
+
+```
+docker compose down -v
+```
+
+3. Import our test user - for MVP demo purposes only. Nagivate to the `/database` folder and run the following script to import data into the database:
+
+```bash
+bash seed.sh
+```
+
+4. navigate to the `/frontend` folder and run the following commands
+
+```
+npm install # to install dependencies if needed
+npm run dev # this will run the server
+```
+You should get output that looks like this:
+
+```
+$ npm run dev
+
+> frontend@0.0.0 dev
+> vite
+
+
+  VITE v8.3.1  ready in 445 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: use --host to expose
+  ➜  press h + enter to show help
+```
+
+5. In a browser of your choice, go to http://localhost:5173/
+6. Login with the following credentials
+
+```
+testuser
+TestPassword123!
+```
+
+#### Troubleshooting the application
+If your user is properly added into the database, but you can't log in, make sure that you ran `cd backend && ./gradlew bootRun` because the backend may not be connected.
