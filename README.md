@@ -314,6 +314,10 @@ deactivate Java Spring Boot Backend
 ```
 cp .env.example .env          # then edit the passwords, skip if already done
 docker compose up -d db       # start MySQL on localhost:3306
+set -a; source .env; set +a   # to make sure local vars updated correctly
+export DB_URL="jdbc:mysql://localhost:3306/${MYSQL_DATABASE}"
+export DB_USER="$MYSQL_USER"
+export DB_PASSWORD="$MYSQL_PASSWORD"
 cd backend && ./gradlew bootRun
 ```
 
