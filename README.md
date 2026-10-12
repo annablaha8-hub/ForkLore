@@ -323,18 +323,11 @@ side note: if you want to wipe data volume, run
 docker compose down -v
 ```
 
-3. Import our test user - for MVP demo purposes only
+3. Import our test user - for MVP demo purposes only. Nagivate to the `/database` folder and run the following script to import data into the database:
 
-	1. Run `docker container ps`, and chose the container ID that corresponds to MySQL
-	2. Run the following docker command, and modify as needed. Enter in the password you used in .env
-	```
-	docker container exec -it <container id from earlier> mysql -u <$MYSQL_USER from .env> -p
-	```
-	3. At this point, you can run whatever SQL commands you would like. Here, to insert a user into the forklore database, run the following SQL query:
-
-		use forklore;
-        INSERT INTO users (username, password_hash, email)
-		VALUES ('testuser','$2a$10$53zKrwiLpnTofMdOqb1hJ.Pj3w1HOyEiq0BXbOZfx/hDvU62R1hR.', 'testemail');
+```bash
+bash seed.sh
+```
 
 4. navigate to the `/frontend` folder and run the following commands
 
