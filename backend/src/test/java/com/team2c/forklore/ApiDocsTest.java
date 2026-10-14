@@ -25,4 +25,20 @@ class ApiDocsTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paths['/api/auth/login']").exists());
     }
+
+    /** The documented endpoints use the HTTP methods the frontend calls. */
+    @Test
+    void apiDocsListHttpMethods() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+              .andExpect(jsonPath("$.paths['/api/auth/login'].post").exists())
+              .andExpect(jsonPath("$.paths['/api/users'].get").exists());
+    }
+    
+    /** No schema in the documentation mentions a password hash. */
+    @Test
+    void apiDocsNeverMentionPasswordHash() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$..passwordHash").doesNotExist());
+    }
+    
 }
