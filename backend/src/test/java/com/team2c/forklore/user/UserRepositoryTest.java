@@ -134,7 +134,7 @@ class UserRepositoryTest {
     void findsUsernameIgnoringCase() {
         users.saveAndFlush(new User("Eve", "eve@example.com", "hash"));
 
-        assertTrue(users.findByUsername("eve").isPresent());
+        assertTrue(users.findByUsernameIgnoreCase("eve").isPresent());
     }
 
     /** Changing a user keeps the creation time the same and moves the update time forward. */

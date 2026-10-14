@@ -18,6 +18,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * @return the matching user, or empty if no user has that username
      */
     Optional<User> findByUsername(String username);
+
+    /**
+     * Finds a user by username, ignoring upper and lower case.
+     *
+     * @param username the username to search for
+     * @return the matching user, or empty if no user has that username
+     */
+    Optional<User> findByUsernameIgnoreCase(String username);
     
     /**
      * Finds a user by email address, which is unique.
