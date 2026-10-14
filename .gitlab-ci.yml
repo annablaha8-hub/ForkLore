@@ -75,12 +75,11 @@ lint_frontend:
   script:
     - npm run lint
 
-# Uncomment if we decide to add Spotless or Checkstyle to the Gradle build
-# lint_backend:
-#   extends: .gradle
-#   stage: lint
-#   script:
-#     - ./gradlew spotlessCheck   # or checkstyleMain checkstyleTest
+lint_backend:
+  extends: .gradle
+  stage: lint
+  script:
+    - ./gradlew checkstyleMain checkstyleTest --no-daemon
 
 #####################################
 ############## Testing ##############
