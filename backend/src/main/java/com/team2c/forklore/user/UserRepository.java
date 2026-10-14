@@ -26,4 +26,21 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * @return the matching user, or empty if no user has that email
      */
     Optional<User> findByEmail(String email);
+
+        /**
+     * Checks whether a username is taken, ignoring upper and lower case. Used before creating a
+     * user, so "Eve" cannot be registered when "eve" already exists.
+     *
+     * @param username the username to check
+     * @return true if a user already has this username
+     */
+    boolean existsByUsernameIgnoreCase(String username);
+ 
+    /**
+     * Checks whether an email address is taken, ignoring upper and lower case.
+     *
+     * @param email the email address to check
+     * @return true if a user already has this email address
+     */
+    boolean existsByEmailIgnoreCase(String email);
 }
