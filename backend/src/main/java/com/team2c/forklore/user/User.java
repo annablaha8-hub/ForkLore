@@ -89,6 +89,15 @@ public class User {
         return email;
     }
 
+    /**
+     * Changes the email address. The new address must still be unique.
+     *
+     * @param email the new email address
+     */
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
     public String getPasswordHash() {
         return passwordHash;
     }
