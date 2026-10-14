@@ -80,6 +80,16 @@ Other useful filters:
 ./gradlew test --tests 'com.team2c.forklore.auth.*'                       # one package
 ```
 
+## Checkstyle
+
+Run Checkstyle on production and test Java sources with:
+
+```sh
+./gradlew checkstyleMain checkstyleTest
+```
+
+The standard Gradle `check` task also runs both Checkstyle tasks.
+
 ## Checking That the MySQL Test Really Ran
 
 `BUILD SUCCESSFUL` does not prove the MySQL test ran. If `DB_URL` is not set, that test is skipped
