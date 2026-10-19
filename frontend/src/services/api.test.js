@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createStory, getStories, login } from './api'
+import { createStory, createUser, getStories, login } from './api'
 
 // This is the test for the login api service. It verifies that the login function correctly posts 
 // credentials to the server and handles responses appropriately. 
@@ -84,4 +84,25 @@ describe('stories API service', () => {
 
     await expect(getStories(7)).rejects.toThrow('Request failed with status 500.')
   })
+
+  it('posts a new user', async () => {
+    const responseBody = { id: 1, username: 'alice', email: 'a@x.com' }
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => responseBody })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(createUser({ username: 'alice', email: 'a@x.com', password: 'pw' }))
+      .resolves.toEqual(responseBody)
+    expect(fetchMock).toHaveBeenCalledWith('/api/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'alice', email: 'a@x.com', password: 'pw' }),
+    })
+  })
+
+  it('reports a taken username or email on 409', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 409 }))
+    await expect(createUser({ username: 'a', email: 'b', password: 'c' })).rejects.toThrow(/already taken/i)
+  })
+
 })
+

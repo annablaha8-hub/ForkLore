@@ -71,3 +71,14 @@ export async function changePassword(userId, { currentPassword, newPassword }) {
     throw new Error('Unable to change the password. Please try again.')
   }
 }
+
+// This function creates a new user account and returns the created user (without the password)
+export function createUser({ username, email, password }) {
+  return request('/api/users', {
+    method: 'POST',
+    body: JSON.stringify({ username, email, password }),
+  }, {
+    400: 'Please fill in every field. Username max 50 characters, email max 255, password max 72.',
+    409: 'That username or email is already taken.',
+  })
+}
