@@ -74,9 +74,11 @@ MySQL is required for tests.
 
 GitLab CI runs frontend linting, frontend tests, backend tests against H2 and MySQL, and a separate
 MySQL schema check. It also builds the frontend and backend, runs GitLab SAST and secret-detection
-scans, and starts the Docker Compose stack for an API smoke test at `/v3/api-docs`. Frontend and
-backend test results are published as JUnit reports. Backend tests use `cleanTest` so Gradle
-cannot reuse results from a previous run and skip the real-MySQL integration test.
+scans, and starts the backend with a disposable MySQL container for a Docker Compose API smoke test
+at `/v3/api-docs`. The smoke test layers `compose.ci.yaml` over `compose.yaml` so CI does not depend
+on the VM database or a developer's SSH tunnel. Frontend and backend test results are published as
+JUnit reports. Backend tests use `cleanTest` so Gradle cannot reuse results from a previous run and
+skip the real-MySQL integration test.
 
 Pipelines run for merge requests and branches; when a branch has an open merge request, its
 duplicate branch pipeline is skipped. Publishing the backend image is limited to the default
