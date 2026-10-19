@@ -22,4 +22,20 @@ describe('UserMenu', () => {
 
     expect(setUser).toHaveBeenCalledWith(null)
   })
+
+  // Test for opening the change password dialog from the account menu
+  it('opens the change password dialog from the account menu', async () => {
+    render(
+      <AuthContext.Provider value={{ user: { id: 7, username: 'alice' }, setUser: vi.fn() }}>
+        <MemoryRouter>
+          <UserMenu />
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /open account menu/i }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /change password/i }))
+
+    expect(await screen.findByLabelText(/current password/i)).toBeInTheDocument()
+  })
 })
