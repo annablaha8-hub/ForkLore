@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,8 +21,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Tests {@code GET /api/users} and {@code POST /api/users} through the full stack on in-memory
- * H2. Data is rolled back after each test.
+ * Tests {@code GET /api/users}, {@code POST /api/users} and
+ * {@code PUT /api/users/{id}/password} through the full stack on in-memory H2. Data is rolled
+ * back after each test.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -31,6 +33,7 @@ class UserControllerTest {
     private static final String USERS_URL = "/api/users";
     private static final String LOGIN_URL = "/api/auth/login";
     private static final String PASSWORD = "pw-12345";
+    private static final String NEW_PASSWORD = "new-pw-67890";
 
     @Autowired
     private MockMvc mockMvc;
@@ -265,6 +268,120 @@ class UserControllerTest {
                 .andExpect(status().isBadRequest());
 
         assertEquals(0, users.count());
+    }
+
+    // ---- PUT /api/users/{id}/password ----
+
+    /** The right current password changes the stored hash and returns 204. */
+    @Test
+    void changesPassword() throws Exception {
+        User alice = saveUserWithPassword();
+
+        changePassword(alice.getId(), PASSWORD, NEW_PASSWORD)
+                .andExpect(status().isNoContent());
+
+        String storedHash = users.findById(alice.getId()).orElseThrow().getPasswordHash();
+        assertTrue(encoder.matches(NEW_PASSWORD, storedHash));
+        assertFalse(encoder.matches(PASSWORD, storedHash));
+    }
+
+    /** After a change, login works with the new password and fails with the old one. */
+    @Test
+    void loginUsesNewPasswordAfterChange() throws Exception {
+        User alice = saveUserWithPassword();
+
+        changePassword(alice.getId(), PASSWORD, NEW_PASSWORD)
+                .andExpect(status().isNoContent());
+
+        login("alice", NEW_PASSWORD).andExpect(status().isOk());
+        login("alice", PASSWORD).andExpect(status().isUnauthorized());
+    }
+
+    /** A wrong current password returns 401 and leaves the password unchanged. */
+    @Test
+    void changePasswordRejectsWrongCurrentPassword() throws Exception {
+        User alice = saveUserWithPassword();
+
+        changePassword(alice.getId(), "not-the-password", NEW_PASSWORD)
+                .andExpect(status().isUnauthorized());
+
+        String storedHash = users.findById(alice.getId()).orElseThrow().getPasswordHash();
+        assertTrue(encoder.matches(PASSWORD, storedHash));
+    }
+
+    /** An unknown user id returns 404. */
+    @Test
+    void changePasswordReturns404ForUnknownUser() throws Exception {
+        changePassword(999999L, PASSWORD, NEW_PASSWORD)
+                .andExpect(status().isNotFound());
+    }
+
+    /** A missing or blank current or new password returns 400. */
+    @Test
+    void changePasswordRejectsMissingOrBlankFields() throws Exception {
+        User alice = saveUserWithPassword();
+
+        changePassword(alice.getId(), null, NEW_PASSWORD)
+                .andExpect(status().isBadRequest());
+        changePassword(alice.getId(), PASSWORD, null)
+                .andExpect(status().isBadRequest());
+        changePassword(alice.getId(), PASSWORD, "   ")
+                .andExpect(status().isBadRequest());
+    }
+
+    /** Reusing the current password as the new one returns 400. */
+    @Test
+    void changePasswordRejectsNewPasswordSameAsCurrent() throws Exception {
+        User alice = saveUserWithPassword();
+
+        changePassword(alice.getId(), PASSWORD, PASSWORD)
+                .andExpect(status().isBadRequest());
+    }
+
+    /** A new password over BCrypt's 72-character limit returns 400. */
+    @Test
+    void changePasswordRejectsTooLongNewPassword() throws Exception {
+        User alice = saveUserWithPassword();
+
+        changePassword(alice.getId(), PASSWORD, "a".repeat(73))
+                .andExpect(status().isBadRequest());
+    }
+
+    /** Changing the password does not change the username or email. */
+    @Test
+    void changePasswordLeavesUsernameAndEmailAlone() throws Exception {
+        User alice = saveUserWithPassword();
+
+        changePassword(alice.getId(), PASSWORD, NEW_PASSWORD)
+                .andExpect(status().isNoContent());
+
+        User reloaded = users.findById(alice.getId()).orElseThrow();
+        assertEquals("alice", reloaded.getUsername());
+        assertEquals("alice@example.com", reloaded.getEmail());
+    }
+
+    // ---- helper methods ----
+
+    /** Saves a user "alice" whose password is {@code PASSWORD}, stored as a BCrypt hash. */
+    private User saveUserWithPassword() {
+        return users.save(new User("alice", "alice@example.com", encoder.encode(PASSWORD)));
+    }
+
+    /** Sends a PUT to the change-password endpoint. A null value is sent as JSON null. */
+    private ResultActions changePassword(Long id, String currentPassword, String newPassword)
+            throws Exception {
+        return mockMvc.perform(put(USERS_URL + "/{id}/password", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":%s,\"newPassword\":%s}"
+                        .formatted(quote(currentPassword), quote(newPassword))));
+    }
+
+    /** Sends a POST to the login endpoint with the given credentials. */
+    private ResultActions login(String username, String password) throws Exception {
+        return mockMvc.perform(post(LOGIN_URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"%s\",\"password\":\"%s\"}"
+                        .formatted(username, password)));
     }
 
     /** Sends a POST to the create-user endpoint with the given JSON body. */
