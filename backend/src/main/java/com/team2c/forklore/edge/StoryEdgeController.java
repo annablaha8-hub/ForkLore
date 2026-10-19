@@ -1,0 +1,112 @@
+package com.team2c.forklore.edge;
+
+import com.team2c.forklore.node.StoryNodeRepository;
+import com.team2c.forklore.story.StoryRepository;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** REST endpoints for story edges, under {@code /api/stories/{storyId}/edges}. */
+@RestController
+@RequestMapping("/api/stories/{storyId}/edges")
+public class StoryEdgeController {
+
+    /** JSON body sent when linking two existing nodes. */
+    public record CreateEdgeRequest(Long fromNodeId, Long toNodeId, String label) {
+    }
+
+    /** JSON body returned for an edge. */
+    public record EdgeResponse(Long id, Long storyId, Long fromNodeId, Long toNodeId, String label,
+            int displayOrder) {
+
+        public static EdgeResponse of(StoryEdge edge) {
+            return new EdgeResponse(edge.getId(), edge.getStoryId(), edge.getFromNodeId(),
+                    edge.getToNodeId(), edge.getLabel(), edge.getDisplayOrder());
+        }
+    }
+
+    private final StoryEdgeRepository edges;
+    private final StoryRepository stories;
+    private final StoryNodeRepository storyNodes;
+
+    /**
+     * Creates the controller. Spring supplies all arguments automatically.
+     *
+     * @param edges the repository used to read and write edges
+     * @param stories the repository used to check that the story exists
+     * @param storyNodes the repository used to check that both nodes belong to the story
+     */
+    public StoryEdgeController(StoryEdgeRepository edges, StoryRepository stories,
+            StoryNodeRepository storyNodes) {
+        this.edges = edges;
+        this.stories = stories;
+        this.storyNodes = storyNodes;
+    }
+
+    /**
+     * Lists every edge in a story, for drawing the graph.
+     *
+     * @param storyId the story's id
+     * @return 200 with the edges, possibly empty, or 404 if the story does not exist
+     */
+    @GetMapping
+    public ResponseEntity<List<EdgeResponse>> listEdges(@PathVariable Long storyId) {
+        if (!stories.existsById(storyId)) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(edges.findByStoryId(storyId).stream().map(EdgeResponse::of).toList());
+    }
+
+    /**
+     * Creates an edge between two existing nodes in a story.
+     *
+     * @param storyId the story both nodes must belong to
+     * @param request the parent node, child node, and optional choice label
+     * @return 201 with the edge, 400 if the request is invalid, or 404 if the story does not exist
+     */
+    @PostMapping
+    public ResponseEntity<EdgeResponse> createEdge(@PathVariable Long storyId,
+            @RequestBody CreateEdgeRequest request) {
+        if (!stories.existsById(storyId)) {
+            return ResponseEntity.notFound().build();
+        }
+        if (request.fromNodeId() == null || request.toNodeId() == null
+                || request.fromNodeId().equals(request.toNodeId())
+                || storyNodes.findByIdAndStoryId(request.fromNodeId(), storyId).isEmpty()
+                || storyNodes.findByIdAndStoryId(request.toNodeId(), storyId).isEmpty()) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        int displayOrder = edges.findMaxDisplayOrder(storyId, request.fromNodeId()) + 1;
+        StoryEdge saved = edges.save(new StoryEdge(storyId, request.fromNodeId(), request.toNodeId(),
+                request.label(), displayOrder));
+        return ResponseEntity.status(HttpStatus.CREATED).body(EdgeResponse.of(saved));
+    }
+
+    /**
+     * Deletes an edge. The two nodes are left in place.
+     *
+     * @param storyId the story the edge must belong to
+     * @param edgeId the edge's id
+     * @return 204 if deleted, or 404 if the story or edge does not exist
+     */
+    @DeleteMapping("/{edgeId}")
+    public ResponseEntity<Void> deleteEdge(@PathVariable Long storyId, @PathVariable Long edgeId) {
+        if (!stories.existsById(storyId)) {
+            return ResponseEntity.notFound().build();
+        }
+        return edges.findByIdAndStoryId(edgeId, storyId)
+                .map(edge -> {
+                    edges.delete(edge);
+                    return ResponseEntity.noContent().<Void>build();
+                })
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+}
