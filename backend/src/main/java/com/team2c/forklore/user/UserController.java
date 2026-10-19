@@ -78,7 +78,8 @@ public class UserController {
 
         String username = request.username().trim();
         String email = request.email().trim();
-        if (username.length() > MAX_USERNAME_LENGTH || email.length() > MAX_EMAIL_LENGTH) {
+        if (username.length() > MAX_USERNAME_LENGTH || email.length() > MAX_EMAIL_LENGTH
+                || request.password().length() > MAX_PASSWORD_LENGTH) {
             return ResponseEntity.badRequest().build();
         }
         if (users.existsByUsernameIgnoreCase(username) || users.existsByEmailIgnoreCase(email)) {
