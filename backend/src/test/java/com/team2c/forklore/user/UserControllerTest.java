@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.persistence.EntityManager;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -43,6 +45,9 @@ class UserControllerTest {
 
     @Autowired
     private PasswordEncoder encoder;
+
+    @Autowired
+    private EntityManager entityManager;
 
     // ---- GET /api/users ----
 
@@ -358,6 +363,26 @@ class UserControllerTest {
         User reloaded = users.findById(alice.getId()).orElseThrow();
         assertEquals("alice", reloaded.getUsername());
         assertEquals("alice@example.com", reloaded.getEmail());
+    }
+
+    /** Changing the password moves the update time forward and keeps the creation time. */
+    @Test
+    void changePasswordUpdatesTimestamps() throws Exception {
+        Long id = saveUserWithPassword().getId();
+        entityManager.flush();
+        entityManager.clear();
+        User before = users.findById(id).orElseThrow();
+        LocalDateTime createdBefore = before.getCreatedAt();
+        LocalDateTime updatedBefore = before.getUpdatedAt();
+
+        // Wait so the new update time cannot match the old one on a coarse system clock.
+        Thread.sleep(10);
+        changePassword(id, PASSWORD, NEW_PASSWORD).andExpect(status().isNoContent());
+        entityManager.clear();
+
+        User after = users.findById(id).orElseThrow();
+        assertEquals(createdBefore, after.getCreatedAt());
+        assertTrue(after.getUpdatedAt().isAfter(updatedBefore));
     }
 
     // ---- helper methods ----
