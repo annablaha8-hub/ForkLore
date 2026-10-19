@@ -102,6 +102,15 @@ public class User {
         return passwordHash;
     }
 
+    /**
+     * Replaces the stored password hash. The password is never stored directly.
+     *
+     * @param passwordHash the already-hashed new password, never the plain text
+     */
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }

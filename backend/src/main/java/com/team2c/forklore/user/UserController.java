@@ -18,6 +18,8 @@ public class UserController {
 
     private static final int MAX_USERNAME_LENGTH = 50;
     private static final int MAX_EMAIL_LENGTH = 255;
+    private static final int MAX_PASSWORD_LENGTH = 72;
+
 
     /** JSON shape returned for each user. Never contains the password hash. */
     public record UserResponse(Long id, String username, String email) {
@@ -25,6 +27,10 @@ public class UserController {
 
     /** JSON body sent by the client to create a user. The password is plain text here only. */
     public record CreateUserRequest(String username, String email, String password) {
+    }
+
+    /** JSON body sent by the client to change a password. Both values are plain text here only. */
+    public record ChangePasswordRequest(String currentPassword, String newPassword) {
     }
 
     private final UserRepository users;
@@ -85,6 +91,39 @@ public class UserController {
             // rejects the second one, and that is reported as a conflict, not a server error.
             return ResponseEntity.status(HttpStatus.CONFLICT).build();
         }
+    }
+
+    /**
+     * Changes a user's password after checking the current one.
+     *
+     * @param id the id of the user whose password is changing
+     * @param request the current and new plain-text passwords from the request body
+     * @return 204 on success, 400 if a field is missing, blank, too long, or the new password
+     *     equals the current one, 401 if the current password is wrong, or 404 if the user does
+     *     not exist
+     */
+    @PutMapping("/{id}/password")
+    public ResponseEntity<Void> changePassword(
+            @PathVariable Long id, @RequestBody ChangePasswordRequest request) {
+        if (isBlank(request.currentPassword()) || isBlank(request.newPassword())
+                || request.newPassword().length() > MAX_PASSWORD_LENGTH
+                || request.newPassword().equals(request.currentPassword())) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        Optional<User> found = users.findById(id);
+        if (found.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+
+        User user = found.get();
+        if (!encoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        user.setPasswordHash(encoder.encode(request.newPassword()));
+        users.saveAndFlush(user);
+        return ResponseEntity.noContent().build();
     }
 
     private static UserResponse toResponse(User user) {
