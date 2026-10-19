@@ -36,6 +36,10 @@ public class UserController {
     public record ChangePasswordRequest(String currentPassword, String newPassword) {
     }
 
+    /** JSON body sent by the client to change a username. */
+    public record ChangeUsernameRequest(String username) {
+    }
+
     private final UserRepository users;
     private final PasswordEncoder encoder;
 
@@ -128,6 +132,45 @@ public class UserController {
         user.setPasswordHash(encoder.encode(request.newPassword()));
         users.saveAndFlush(user);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Changes a user's username.
+     *
+     * @param id the id of the user whose username is changing
+     * @param request the new username from the request body
+     * @return 200 with the updated user, 400 if the username is missing, blank, or too long, 404 if
+     *     the user does not exist, or 409 if the username is already taken
+     */
+    @PutMapping("/{id}/username")
+    public ResponseEntity<UserResponse> changeUsername(
+            @PathVariable Long id, @RequestBody ChangeUsernameRequest request) {
+        if (isBlank(request.username())) {
+            return ResponseEntity.badRequest().build();
+        }
+        String username = request.username().trim();
+        if (username.length() > MAX_USERNAME_LENGTH) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        Optional<User> found = users.findById(id);
+        if (found.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+
+        User user = found.get();
+        // Changing only the capitalization of your own name is allowed, so skip the check then
+        boolean sameNameIgnoringCase = user.getUsername().equalsIgnoreCase(username);
+        if (!sameNameIgnoringCase && users.existsByUsernameIgnoreCase(username)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
+
+        user.setUsername(username);
+        try {
+            return ResponseEntity.ok(toResponse(users.saveAndFlush(user)));
+        } catch (DataIntegrityViolationException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
     }
 
     private static UserResponse toResponse(User user) {

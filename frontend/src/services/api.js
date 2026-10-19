@@ -72,6 +72,18 @@ export async function changePassword(userId, { currentPassword, newPassword }) {
   }
 }
 
+// This function changes the user's username and returns the updated user
+export function changeUsername(userId, { username }) {
+  return request(`/api/users/${userId}/username`, {
+    method: 'PUT',
+    body: JSON.stringify({ username }),
+  }, {
+    400: 'Please enter a username of at most 50 characters.',
+    404: 'User not found.',
+    409: 'That username is already taken.',
+  })
+}
+
 // This function creates a new user account and returns the created user (without the password)
 export function createUser({ username, email, password }) {
   return request('/api/users', {

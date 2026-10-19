@@ -1,4 +1,5 @@
 import { Button, TextField } from '@mui/material'
+import { useAuth } from '../../auth/useAuth'
 import { useState } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router'
 
@@ -23,6 +24,7 @@ function SignUp() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
   const navigate = useNavigate()
+  const { setUser } = useAuth()
 
   // Called when the form is submitted. Checks the passwords match, creates the user, and goes to
   // the login page, or shows the error from the server
@@ -37,8 +39,9 @@ function SignUp() {
 
     setIsSubmitting(true)
     try {
-      await createUser({ username, email, password })
-      navigate('/login')
+      const user = await createUser({ username, email, password })
+      setUser(user)
+      navigate('/')
     } catch (requestError) {
       setError(
         requestError instanceof Error

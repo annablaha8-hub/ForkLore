@@ -1,6 +1,7 @@
 import { IconButton, Menu, MenuItem, Tooltip } from '@mui/material'
 import AccountCircleIcon from '@mui/icons-material/AccountCircle'
 import ChangePasswordDialog from '../ChangePasswordDialog/ChangePasswordDialog'
+import ChangeUsernameDialog from '../ChangeUsernameDialog/ChangeUsernameDialog'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
@@ -15,11 +16,18 @@ function UserMenu() {
   const navigate = useNavigate()
   const [anchorEl, setAnchorEl] = useState(null)
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false)
+  const [isUsernameDialogOpen, setIsUsernameDialogOpen] = useState(false)
 
   // Closes the menu and opens the change password dialog
   const handleChangePassword = () => {
     handleClose()
     setIsPasswordDialogOpen(true)
+  }
+
+  // Closes the menu and opens the change username dialog
+  const handleChangeUsername = () => {
+    handleClose()
+    setIsUsernameDialogOpen(true)
   }
 
   // Closes the menu without doing anything else
@@ -53,12 +61,17 @@ function UserMenu() {
         open={Boolean(anchorEl)}
         onClose={handleClose}
       >
+        <MenuItem onClick={handleChangeUsername}>Change username</MenuItem>
         <MenuItem onClick={handleChangePassword}>Change password</MenuItem>
         <MenuItem onClick={handleLogout}>Logout</MenuItem>
       </Menu>
       <ChangePasswordDialog
         open={isPasswordDialogOpen}
         onClose={() => setIsPasswordDialogOpen(false)}
+      />
+      <ChangeUsernameDialog
+        open={isUsernameDialogOpen}
+        onClose={() => setIsUsernameDialogOpen(false)}
       />
     </>
   )

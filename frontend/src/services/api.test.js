@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createStory, createUser, getStories, login } from './api'
+import { changeUsername, createStory, createUser, getStories, login } from './api'
 
 // This is the test for the login api service. It verifies that the login function correctly posts 
 // credentials to the server and handles responses appropriately. 
@@ -84,6 +84,13 @@ describe('stories API service', () => {
 
     await expect(getStories(7)).rejects.toThrow('Request failed with status 500.')
   })
+})
+
+// Tests for the create user api service
+describe('create user API service', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
 
   it('posts a new user', async () => {
     const responseBody = { id: 1, username: 'alice', email: 'a@x.com' }
@@ -101,8 +108,47 @@ describe('stories API service', () => {
 
   it('reports a taken username or email on 409', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 409 }))
-    await expect(createUser({ username: 'a', email: 'b', password: 'c' })).rejects.toThrow(/already taken/i)
-  })
 
+    await expect(createUser({ username: 'a', email: 'b', password: 'c' }))
+      .rejects.toThrow(/already taken/i)
+  })
 })
 
+// Tests for the change username api service
+describe('change username API service', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('puts the new username and returns the updated user', async () => {
+    const responseBody = { id: 7, username: 'alicia', email: 'a@x.com' }
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => responseBody })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(changeUsername(7, { username: 'alicia' })).resolves.toEqual(responseBody)
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/users/7/username', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'alicia' }),
+    })
+  })
+
+  it('reports a taken username when the server responds with 409', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 409 }))
+
+    await expect(changeUsername(7, { username: 'bob' })).rejects.toThrow('That username is already taken.')
+  })
+
+  it('reports a username problem when the server responds with 400', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 400 }))
+
+    await expect(changeUsername(7, { username: '' })).rejects.toThrow(/username/i)
+  })
+
+  it('reports a missing user when the server responds with 404', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }))
+
+    await expect(changeUsername(7, { username: 'alicia' })).rejects.toThrow('User not found.')
+  })
+})

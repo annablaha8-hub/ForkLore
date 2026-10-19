@@ -85,6 +85,15 @@ public class User {
         return username;
     }
 
+    /**
+     * Changes the login name. The new name must still be unique.
+     *
+     * @param username the new username
+     */
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
     public String getEmail() {
         return email;
     }
