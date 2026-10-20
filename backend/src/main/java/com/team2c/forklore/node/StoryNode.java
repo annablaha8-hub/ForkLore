@@ -25,15 +25,23 @@ public class StoryNode {
     @Column(name = "story_id", nullable = false)
     private Long storyId;
 
-    /** The ID of the author of the story node. Set automatically to the ID of the user who created the story node. */
+    /**
+     * The ID of the author of the story node. Set automatically to the ID of the user who created
+     * the story node.
+     */
     @Column(name = "author_id", nullable = false)
     private Long authorId;
 
-    /** The title of the story node. Should be a unique, short title/descriptor of the node set by the author. */
+    /**
+     * The title of the story node. Should be a unique, short title/descriptor set by the author.
+     */
     @Column(nullable = false, length = 1000)
     private String title;
 
-    /** The content of the story node. Holds the text content of the story node created by the author and can be edited by author and collaborators.*/
+    /**
+     * The content of the story node. Holds text created by the author and can be edited by the
+     * author and collaborators.
+     */
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
