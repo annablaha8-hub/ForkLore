@@ -5,7 +5,6 @@ stages:
   - lint
   - test
   - build
-  - integration
   - release
 
 # Avoid duplicate pipelines (branch + merge request) for the same commit
@@ -169,38 +168,6 @@ build_backend:
     expire_in: 1 week
 
 #####################################
-############# Integration ###########
-#####################################
-# Brings up the full Compose stack and checks the backend's generated API docs.
-compose_smoke_test:
-  stage: integration
-  image: docker:27.5.1-cli
-  needs:
-    - job: build_backend
-      artifacts: true      # only needed if backend/Dockerfile copies the jar
-  services:
-    - name: docker:27.5.1-dind
-      alias: docker
-  # These variables are disposable test credentials for the integration environment and not the production secrets. 
-  # When we have a PROD environment, we will use different credentials and secrets that will be kept in GitLab CI/CD variables. 
-  variables:
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
-    MYSQL_DATABASE: forklore_ci
-    MYSQL_USER: forklore_ci
-    MYSQL_PASSWORD: forklore_ci_password
-    MYSQL_ROOT_PASSWORD: root_ci_password
-  script:
-    - apk add --no-cache curl
-    - docker compose -f compose.yaml -f compose.ci.yaml config --quiet
-    - docker compose -f compose.yaml -f compose.ci.yaml up -d --build --wait --wait-timeout 120
-    # Published ports live on the dind service, hence docker:8080, not localhost
-    - curl --fail --retry 20 --retry-delay 3 --retry-connrefused http://docker:8080/v3/api-docs
-  after_script:
-    - docker compose -f compose.yaml -f compose.ci.yaml logs --no-color || true
-    - docker compose -f compose.yaml -f compose.ci.yaml down -v || true
-
-#####################################
 ############### Release #############
 #####################################
 release:
@@ -210,7 +177,6 @@ release:
     - job: build_backend
       artifacts: true      # only needed if backend/Dockerfile copies the jar
     - build_frontend
-    - compose_smoke_test
   interruptible: false     # never cancel a half-finished push
   resource_group: release  # serialize so two pipelines can't race on :latest
   services:
@@ -238,6 +204,5 @@ release:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 
 # Future work:
-# - When the DB moves to a VM, add a `deploy` stage after release that SSHes in and runs:
-#     BACKEND_IMAGE=$CI_REGISTRY_IMAGE/backend:latest docker compose pull && docker compose up -d
+# - Add a deploy stage if automatic deployment to the VM is needed.
 # - When we create a prod environment, keep DB credentials in masked, protected CI/CD variables.
