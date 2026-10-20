@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { changeUsername, createStory, createUser, getStories, login } from './api'
+import { changePassword, changeUsername, createStory, createUser, getStories, login } from './api'
 
 // This is the test for the login api service. It verifies that the login function correctly posts 
 // credentials to the server and handles responses appropriately. 
@@ -150,5 +150,47 @@ describe('change username API service', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }))
 
     await expect(changeUsername(7, { username: 'alicia' })).rejects.toThrow('User not found.')
+  })
+})
+
+// Tests for the change password api service
+describe('change password API service', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('puts the current and new passwords', async () => {
+    // A successful change returns 204 with no body, so the mock has no json method
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 204 })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await changePassword(7, { currentPassword: 'old-pw', newPassword: 'new-pw' })
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/users/7/password', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword: 'old-pw', newPassword: 'new-pw' }),
+    })
+  })
+
+  it('reports a wrong current password when the server responds with 401', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401 }))
+
+    await expect(changePassword(7, { currentPassword: 'wrong', newPassword: 'new-pw' }))
+      .rejects.toThrow(/current password is incorrect/i)
+  })
+
+  it('reports a password problem when the server responds with 400', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 400 }))
+
+    await expect(changePassword(7, { currentPassword: 'old-pw', newPassword: 'old-pw' }))
+      .rejects.toThrow(/password/i)
+  })
+
+  it('falls back to a generic message for other errors', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }))
+
+    await expect(changePassword(7, { currentPassword: 'old-pw', newPassword: 'new-pw' }))
+      .rejects.toThrow()
   })
 })
