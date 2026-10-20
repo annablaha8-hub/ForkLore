@@ -51,6 +51,10 @@ public class StoryEdge {
         this.displayOrder = displayOrder;
     }
 
+    public Long getId() {
+        return id;
+    }
+
     public Long getStoryId() {
         return storyId;
     }
