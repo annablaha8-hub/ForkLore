@@ -36,4 +36,22 @@ public interface StoryEdgeRepository extends JpaRepository<StoryEdge, Long> {
     @Query("select coalesce(max(e.displayOrder), -1) from StoryEdge e "
             + "where e.storyId = :storyId and e.fromNodeId = :fromNodeId")
     int findMaxDisplayOrder(@Param("storyId") Long storyId, @Param("fromNodeId") Long fromNodeId);
+
+    /**
+     * Checks if an edge exists leaving a node. Checks if a node has children.
+     *
+     * @param storyId the story's id
+     * @param fromNodeId the parent node's id
+     * @return true if an edge exists, false otherwise
+     */
+    boolean existsByStoryIdAndFromNodeId(Long storyId, Long fromNodeId);
+
+    /**
+     * Finds all edges leaving a node. This will be useful for deletion of a node and its edges.
+     *
+     * @param storyId the story's id
+     * @param toNodeId the node's id
+     * @return the edges, possibly empty
+     */
+    List<StoryEdge> findByStoryIdAndToNodeId(Long storyId, Long toNodeId);
 }
