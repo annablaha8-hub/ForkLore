@@ -29,11 +29,14 @@ class StoryEdgeRepositoryTest {
         storyEdges.saveAndFlush(new StoryEdge(1L, 10L, 11L, "Climb the stairs", 0));
         StoryEdge blank = storyEdges.saveAndFlush(new StoryEdge(1L, 10L, 12L, null, 1));
 
+        // Use a set so assertions ignores order for the purposes of a simpler test.
         Set<String> labels = storyEdges.findByStoryId(1L).stream()
                 .map(StoryEdge::getLabel)
                 .collect(Collectors.toSet());
 
-        assertEquals(Set.of("Climb the stairs", null), labels);
+        assertEquals(2, labels.size());
+        assertTrue(labels.contains("Climb the stairs"));
+        assertTrue(labels.contains(null));
         assertNull(storyEdges.findById(blank.getId()).orElseThrow().getLabel());
     }
 
