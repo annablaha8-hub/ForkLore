@@ -1,5 +1,6 @@
 package com.team2c.forklore.node;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -7,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.team2c.forklore.edge.StoryEdgeRepository;
 import com.team2c.forklore.story.Story;
 import com.team2c.forklore.story.StoryRepository;
 import com.team2c.forklore.user.User;
@@ -47,6 +49,9 @@ class StoryNodeControllerTest {
     private StoryRepository stories;
 
     @Autowired
+    private StoryEdgeRepository edges;
+
+    @Autowired
     private UserRepository users;
 
     private User author;
@@ -55,8 +60,8 @@ class StoryNodeControllerTest {
     private StoryNode existing;
 
     /**
-     * Alice owns two stories. The first holds one node, "Opening"; the second has no nodes and is
-     * used to check that a node cannot be reached through the wrong story.
+     * Alice owns two stories. The first holds one start node, "Opening"; the second has no nodes
+     * and is used for first-chapter creation and wrong-story checks.
      */
     @BeforeEach
     void seed() {
@@ -65,6 +70,8 @@ class StoryNodeControllerTest {
         otherStory = stories.save(new Story(author.getId(), "Other story", null));
         existing = storyNodes.saveAndFlush(
                 new StoryNode(story.getId(), author.getId(), "Opening", "Once upon a time"));
+        story.setStartNodeId(existing.getId());
+        story = stories.saveAndFlush(story);
     }
 
     /** Listing a story's nodes returns the nodes in that story. */
@@ -116,20 +123,40 @@ class StoryNodeControllerTest {
                 .andExpect(status().isNotFound());
     }
 
-    /** Creating a node returns 201 and stores it in the story from the URL. */
+    /** The first node in an empty story becomes the start node and has no edge. */
     @Test
-    void createsNode() throws Exception {
+    void createsStartNodeOnEmptyStory() throws Exception {
+        mockMvc.perform(post(nodesUrl(otherStory.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJson(author.getId(), "Opening", "Once upon a time", null,
+                                null)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.node.title").value("Opening"))
+                .andExpect(jsonPath("$.edge").value(nullValue()));
+
+        Story reloaded = stories.findById(otherStory.getId()).orElseThrow();
+        assertEquals(storyNodes.findByStoryId(otherStory.getId()).get(0).getId(),
+                reloaded.getStartNodeId());
+    }
+
+    /** Branching from a node creates the child and an edge in one request. */
+    @Test
+    void createsBranchWithEdge() throws Exception {
         mockMvc.perform(post(nodesUrl(story.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(createJson(author.getId(), "Chapter 2", "The plot thickens")))
+                        .content(createJson(author.getId(), "Chapter 2", "The plot thickens",
+                                existing.getId(), "Open the door")))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").isNumber())
-                .andExpect(jsonPath("$.storyId").value(story.getId()))
-                .andExpect(jsonPath("$.authorId").value(author.getId()))
-                .andExpect(jsonPath("$.title").value("Chapter 2"))
-                .andExpect(jsonPath("$.createdAt").exists());
+                .andExpect(jsonPath("$.node.id").isNumber())
+                .andExpect(jsonPath("$.node.storyId").value(story.getId()))
+                .andExpect(jsonPath("$.node.authorId").value(author.getId()))
+                .andExpect(jsonPath("$.node.title").value("Chapter 2"))
+                .andExpect(jsonPath("$.edge.fromNodeId").value(existing.getId()))
+                .andExpect(jsonPath("$.edge.label").value("Open the door"))
+                .andExpect(jsonPath("$.edge.displayOrder").value(0));
 
         assertEquals(2, storyNodes.findByStoryId(story.getId()).size());
+        assertEquals(1, edges.findByStoryId(story.getId()).size());
     }
 
     /** A node may be created before any text is written. */
@@ -137,8 +164,30 @@ class StoryNodeControllerTest {
     void createsNodeWithEmptyContent() throws Exception {
         mockMvc.perform(post(nodesUrl(story.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(createJson(author.getId(), "Draft", "")))
+                        .content(createJson(author.getId(), "Draft", "", existing.getId(), null)))
                 .andExpect(status().isCreated());
+    }
+
+    /** Later chapters must name the parent they branch from. */
+    @Test
+    void createRejectsMissingFromNodeWhenStoryHasNodes() throws Exception {
+        mockMvc.perform(post(nodesUrl(story.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJson(author.getId(), "Orphan", "Text", null, null)))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(1, storyNodes.findByStoryId(story.getId()).size());
+        assertEquals(0, edges.findByStoryId(story.getId()).size());
+    }
+
+    /** Branching from a node in another story is rejected. */
+    @Test
+    void createRejectsUnknownFromNode() throws Exception {
+        mockMvc.perform(post(nodesUrl(story.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJson(author.getId(), "Chapter 2", "Text", MISSING_ID,
+                                "Go")))
+                .andExpect(status().isBadRequest());
     }
 
     /** A blank title is rejected. */
@@ -146,7 +195,8 @@ class StoryNodeControllerTest {
     void createRejectsBlankTitle() throws Exception {
         mockMvc.perform(post(nodesUrl(story.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(createJson(author.getId(), "   ", "Some text")))
+                        .content(createJson(author.getId(), "   ", "Some text", existing.getId(),
+                                null)))
                 .andExpect(status().isBadRequest());
     }
 
@@ -155,7 +205,8 @@ class StoryNodeControllerTest {
     void createRejectsMissingAuthor() throws Exception {
         mockMvc.perform(post(nodesUrl(story.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"Chapter 2\",\"content\":\"Text\"}"))
+                        .content("{\"title\":\"Chapter 2\",\"content\":\"Text\",\"fromNodeId\":%d}"
+                                .formatted(existing.getId())))
                 .andExpect(status().isBadRequest());
     }
 
@@ -164,7 +215,8 @@ class StoryNodeControllerTest {
     void createRejectsUnknownAuthor() throws Exception {
         mockMvc.perform(post(nodesUrl(story.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(createJson(MISSING_ID, "Chapter 2", "Text")))
+                        .content(createJson(MISSING_ID, "Chapter 2", "Text", existing.getId(),
+                                null)))
                 .andExpect(status().isBadRequest());
 
         assertEquals(1, storyNodes.findByStoryId(story.getId()).size());
@@ -175,7 +227,7 @@ class StoryNodeControllerTest {
     void createReturns404ForMissingStory() throws Exception {
         mockMvc.perform(post(nodesUrl(MISSING_ID))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(createJson(author.getId(), "Chapter 2", "Text")))
+                        .content(createJson(author.getId(), "Chapter 2", "Text", null, null)))
                 .andExpect(status().isNotFound());
 
         assertEquals(0, storyNodes.findByStoryId(MISSING_ID).size());
@@ -234,9 +286,19 @@ class StoryNodeControllerTest {
     }
 
     /** Builds the JSON body that the create endpoint expects. */
-    private String createJson(long authorId, String title, String content) {
-        return "{\"authorId\":%d,\"title\":\"%s\",\"content\":\"%s\"}"
-                .formatted(authorId, title, content);
+    private String createJson(long authorId, String title, String content, Long fromNodeId,
+            String label) {
+        StringBuilder json = new StringBuilder();
+        json.append("{\"authorId\":").append(authorId)
+                .append(",\"title\":\"").append(title).append('"')
+                .append(",\"content\":\"").append(content).append('"');
+        if (fromNodeId != null) {
+            json.append(",\"fromNodeId\":").append(fromNodeId);
+        }
+        if (label != null) {
+            json.append(",\"label\":\"").append(label).append('"');
+        }
+        return json.append('}').toString();
     }
 
     /** Builds the JSON body that the update endpoint expects. */
