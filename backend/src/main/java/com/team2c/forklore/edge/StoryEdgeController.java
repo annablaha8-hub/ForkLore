@@ -1,6 +1,7 @@
 package com.team2c.forklore.edge;
 
 import com.team2c.forklore.node.StoryNodeRepository;
+import com.team2c.forklore.story.Story;
 import com.team2c.forklore.story.StoryRepository;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -93,20 +94,33 @@ public class StoryEdgeController {
     /**
      * Deletes an edge. The two nodes are left in place.
      *
+     * <p>The destination must already have another incoming edge, so deleting this one cannot
+     * leave it unreachable. The start node is the exception: it stays reachable with no incoming
+     * edges.
+     *
      * @param storyId the story the edge must belong to
      * @param edgeId the edge's id
-     * @return 204 if deleted, or 404 if the story or edge does not exist
+     * @return 204 if deleted, 400 if the destination would be left with no incoming edge, or 404
+     *     if the story or edge does not exist
      */
     @DeleteMapping("/{edgeId}")
     public ResponseEntity<Void> deleteEdge(@PathVariable Long storyId, @PathVariable Long edgeId) {
         if (!stories.existsById(storyId)) {
             return ResponseEntity.notFound().build();
         }
-        return edges.findByIdAndStoryId(edgeId, storyId)
-                .map(edge -> {
-                    edges.delete(edge);
-                    return ResponseEntity.noContent().<Void>build();
-                })
-                .orElseGet(() -> ResponseEntity.notFound().build());
+        StoryEdge edge = edges.findByIdAndStoryId(edgeId, storyId).orElse(null);
+        if (edge == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        // Check if the destination would be left with no incoming edge. The start node is the exception: it stays reachable with no incoming edges.
+        Story story = stories.findById(storyId).orElseThrow();
+        boolean destinationIsStart = edge.getToNodeId().equals(story.getStartNodeId());
+        int incoming = edges.findByStoryIdAndToNodeId(storyId, edge.getToNodeId()).size();
+        if (!destinationIsStart && incoming < 2) {
+            return ResponseEntity.badRequest().build();
+        }
+        edges.delete(edge);
+        return ResponseEntity.noContent().build();
     }
 }

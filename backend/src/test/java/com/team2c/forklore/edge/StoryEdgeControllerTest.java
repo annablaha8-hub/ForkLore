@@ -122,17 +122,30 @@ class StoryEdgeControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
-    /** Deleting an edge removes only the connection. */
+    /** An edge can be removed when the destination still has another way in. */
     @Test
-    void deletesEdge() throws Exception {
+    void deletesEdgeWhenDestinationKeepsAnotherParent() throws Exception {
+        StoryEdge climb = edges.saveAndFlush(
+                new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
+        edges.saveAndFlush(new StoryEdge(story.getId(), cellar.getId(), tower.getId(), "Back up", 0));
+
+        mockMvc.perform(delete(edgeUrl(story.getId(), climb.getId())))
+                .andExpect(status().isNoContent());
+
+        assertEquals(1, edges.findByStoryId(story.getId()).size());
+        assertEquals(3, storyNodes.findByStoryId(story.getId()).size());
+    }
+
+    /** Deleting the only edge into a node would leave that node unreachable. */
+    @Test
+    void deleteRejectsOnlyIncomingEdge() throws Exception {
         StoryEdge edge = edges.saveAndFlush(
                 new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
 
         mockMvc.perform(delete(edgeUrl(story.getId(), edge.getId())))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isBadRequest());
 
-        assertEquals(0, edges.findByStoryId(story.getId()).size());
-        assertEquals(3, storyNodes.findByStoryId(story.getId()).size());
+        assertEquals(1, edges.findByStoryId(story.getId()).size());
     }
 
     /** Deleting an edge that does not exist returns 404. */

@@ -2,12 +2,15 @@ package com.team2c.forklore.node;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.team2c.forklore.edge.StoryEdge;
 import com.team2c.forklore.edge.StoryEdgeRepository;
 import com.team2c.forklore.story.Story;
 import com.team2c.forklore.story.StoryRepository;
@@ -266,6 +269,47 @@ class StoryNodeControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson("Hijacked", "Hijacked")))
                 .andExpect(status().isNotFound());
+    }
+
+    /** The start node cannot be deleted. */
+    @Test
+    void deleteRejectsStartNode() throws Exception {
+        mockMvc.perform(delete(nodeUrl(story.getId(), existing.getId())))
+                .andExpect(status().isBadRequest());
+
+        assertTrue(storyNodes.findById(existing.getId()).isPresent());
+        assertEquals(existing.getId(), stories.findById(story.getId()).orElseThrow().getStartNodeId());
+    }
+
+    /** A leaf that is not the start node is deleted along with the edges that pointed at it. */
+    @Test
+    void deletesLeafNode() throws Exception {
+        StoryNode leaf = storyNodes.saveAndFlush(
+                new StoryNode(story.getId(), author.getId(), "Ending", "The end."));
+        edges.saveAndFlush(new StoryEdge(story.getId(), existing.getId(), leaf.getId(), "Finish", 0));
+
+        mockMvc.perform(delete(nodeUrl(story.getId(), leaf.getId())))
+                .andExpect(status().isNoContent());
+
+        assertTrue(storyNodes.findById(leaf.getId()).isEmpty());
+        assertEquals(0, edges.findByStoryId(story.getId()).size());
+    }
+
+    /** A node that still branches to other chapters cannot be deleted. */
+    @Test
+    void deleteRejectsNodeWithChildren() throws Exception {
+        StoryNode middle = storyNodes.saveAndFlush(
+                new StoryNode(story.getId(), author.getId(), "Middle", "A turn."));
+        StoryNode leaf = storyNodes.saveAndFlush(
+                new StoryNode(story.getId(), author.getId(), "Ending", "The end."));
+        edges.saveAndFlush(new StoryEdge(story.getId(), existing.getId(), middle.getId(), "Go", 0));
+        edges.saveAndFlush(new StoryEdge(story.getId(), middle.getId(), leaf.getId(), "Finish", 0));
+
+        mockMvc.perform(delete(nodeUrl(story.getId(), middle.getId())))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(3, storyNodes.findByStoryId(story.getId()).size());
+        assertEquals(2, edges.findByStoryId(story.getId()).size());
     }
 
     /** Editing a node in a story that does not exist returns 404. */

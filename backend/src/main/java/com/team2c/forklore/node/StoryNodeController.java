@@ -193,14 +193,15 @@ public class StoryNodeController {
      *
      * @param storyId the story the node must belong to
      * @param nodeId the node's id
-     * @return 204 if the node and its edges were deleted, 400 if the node has children, or 404 if
-     *     the story does not exist or the node is not in it
+     * @return 204 if the node and its incoming edges were deleted, 400 if the node is the start
+     *     node or still has children, or 404 if the story does not exist or the node is not in it
      */
     @DeleteMapping("/{nodeId}")
     @Transactional
     public ResponseEntity<Void> deleteStoryNode(@PathVariable Long storyId,
             @PathVariable Long nodeId) {
-        if (!stories.existsById(storyId)) {
+        Story story = stories.findById(storyId).orElse(null);
+        if (story == null) {
             return ResponseEntity.notFound().build();
         }
 
@@ -209,21 +210,18 @@ public class StoryNodeController {
             return ResponseEntity.notFound().build();
         }
 
-        // Leaf-only: cannot delete a node that still has branches
+        // Start node cannot be deleted. 
+        // TODO: In a later sprint, we might want to allow deleting (but immediately replacing it with a new empty start node).
+        if (nodeId.equals(story.getStartNodeId())) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        // Leaf-only: cannot delete a node that still has branches.
         if (edges.existsByStoryIdAndFromNodeId(storyId, nodeId)) {
             return ResponseEntity.badRequest().build();
         }
 
-        // Remove choices that pointed at this leaf
         edges.deleteAll(edges.findByStoryIdAndToNodeId(storyId, nodeId));
-
-        // Clear start pointer if needed
-        Story story = stories.findById(storyId).orElseThrow();
-        if (nodeId.equals(story.getStartNodeId())) {
-            story.setStartNodeId(null);
-            stories.save(story);
-        }
-
         storyNodes.delete(node);
         return ResponseEntity.noContent().build();
     }
