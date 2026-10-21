@@ -1,0 +1,208 @@
+#####################################
+############### Setup ###############
+#####################################
+stages:
+  - lint
+  - test
+  - build
+  - release
+
+# Avoid duplicate pipelines (branch + merge request) for the same commit
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+include:
+  - template: Jobs/SAST.gitlab-ci.yml
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
+
+default:
+  tags:
+    - dind
+  interruptible: true      # newer pushes cancel older, still-running pipelines
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - scheduler_failure
+  timeout: 20m
+
+variables:
+  RELEASE_TAG: release-$CI_PIPELINE_IID
+  GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  FF_USE_FASTZIP: "true"
+
+#####################################
+############# Templates #############
+#####################################
+.node:
+  image: node:22-alpine
+  cache:
+    key:
+      files:
+        - frontend/package-lock.json
+    paths:
+      - frontend/.npm/
+  before_script:
+    - cd frontend
+    - npm ci --cache .npm --prefer-offline
+
+.gradle:
+  image: eclipse-temurin:21-jdk
+  cache:
+    # Keyed on build files (not branch) so new branches reuse the cache
+    key:
+      files:
+        - backend/build.gradle*
+        - backend/gradle/wrapper/gradle-wrapper.properties
+    paths:
+      - .gradle/caches/
+      - .gradle/wrapper/
+  before_script:
+    - cd backend
+
+#####################################
+############## Linting ##############
+#####################################
+lint_frontend:
+  extends: .node
+  stage: lint
+  script:
+    - npm run lint
+
+lint_backend:
+  extends: .gradle
+  stage: lint
+  script:
+    - ./gradlew checkstyleMain checkstyleTest --no-daemon
+
+#####################################
+############## Testing ##############
+#####################################
+unit_test_frontend:
+  extends: .node
+  stage: test
+  needs: []   # start immediately, don't wait for lint
+  script:
+    - npm test -- --run --reporter=default --reporter=junit --outputFile.junit=junit.xml
+  artifacts:
+    when: always
+    reports:
+      junit: frontend/junit.xml
+
+database_schema_test:
+  stage: test
+  needs: []
+  image: mysql:8.4
+  services:
+    - name: mysql:8.4
+      alias: mysql
+  variables:
+    MYSQL_DATABASE: forklore_ci
+    MYSQL_USER: forklore_ci
+    MYSQL_PASSWORD: forklore_ci_password
+    MYSQL_ROOT_PASSWORD: root_ci_password
+  script:
+    - export MYSQL_PWD="$MYSQL_PASSWORD"
+    # Wait in case the port opens before MySQL accepts logins
+    - for i in $(seq 1 30); do mysqladmin --host=mysql --user="$MYSQL_USER" ping --silent && break; sleep 2; done
+    - mysql --host=mysql --user="$MYSQL_USER" "$MYSQL_DATABASE" < database/schema.sql
+    - |
+      TABLE_COUNT="$(mysql --host=mysql --user="$MYSQL_USER" "$MYSQL_DATABASE" \
+        --batch --skip-column-names \
+        --execute='SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = "BASE TABLE";')"
+      echo "Found $TABLE_COUNT tables"
+      test "$TABLE_COUNT" -eq 5
+
+unit_test_backend:
+  extends: .gradle
+  stage: test
+  needs: []
+  services:
+    - name: mysql:8.4
+      alias: mysql
+  variables:
+    MYSQL_DATABASE: forklore_ci
+    MYSQL_USER: forklore_ci
+    MYSQL_PASSWORD: forklore_ci_password
+    MYSQL_ROOT_PASSWORD: root_ci_password
+    DB_URL: jdbc:mysql://mysql:3306/forklore_ci
+    DB_USER: forklore_ci
+    DB_PASSWORD: forklore_ci_password
+  script:
+    - ./gradlew cleanTest test --no-daemon
+  artifacts:
+    when: always
+    reports:
+      junit: backend/build/test-results/test/*.xml
+
+#####################################
+############### Builds ##############
+#####################################
+# Frontend runs via `npm run dev` for now, so this job only verifies the
+# production build compiles. dist/ becomes useful once a frontend image exists.
+build_frontend:
+  extends: .node
+  stage: build
+  dependencies: []
+  script:
+    - npm run build
+  artifacts:
+    paths:
+      - frontend/dist/
+    expire_in: 1 week
+
+build_backend:
+  extends: .gradle
+  stage: build
+  dependencies: []
+  script:
+    - ./gradlew bootJar --build-cache
+  artifacts:
+    paths:
+      - backend/build/libs/*.jar
+    expire_in: 1 week
+
+#####################################
+############### Release #############
+#####################################
+release:
+  stage: release
+  image: docker:27.5.1-cli
+  needs:
+    - job: build_backend
+      artifacts: true      # only needed if backend/Dockerfile copies the jar
+    - build_frontend
+  interruptible: false     # never cancel a half-finished push
+  resource_group: release  # serialize so two pipelines can't race on :latest
+  services:
+    - name: docker:27.5.1-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+    IMAGE: "$CI_REGISTRY_IMAGE/backend"
+  script:
+    - printf '%s' "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker pull "$IMAGE:latest" || true   # layer cache from the previous release
+    - >
+      docker build
+      --file backend/Dockerfile
+      --cache-from "$IMAGE:latest"
+      --build-arg BUILDKIT_INLINE_CACHE=1
+      --label "org.opencontainers.image.revision=$CI_COMMIT_SHA"
+      --tag "$IMAGE:$RELEASE_TAG"
+      --tag "$IMAGE:$CI_COMMIT_SHORT_SHA"
+      --tag "$IMAGE:latest"
+      backend
+    - docker push --all-tags "$IMAGE"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+# Future work:
+# - Add a deploy stage if automatic deployment to the VM is needed.
+# - When we create a prod environment, keep DB credentials in masked, protected CI/CD variables.
