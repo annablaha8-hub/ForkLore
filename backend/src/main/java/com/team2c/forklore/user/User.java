@@ -85,12 +85,39 @@ public class User {
         return username;
     }
 
+    /**
+     * Changes the login name. The new name must still be unique.
+     *
+     * @param username the new username
+     */
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
     public String getEmail() {
         return email;
     }
 
+    /**
+     * Changes the email address. The new address must still be unique.
+     *
+     * @param email the new email address
+     */
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
     public String getPasswordHash() {
         return passwordHash;
+    }
+
+    /**
+     * Replaces the stored password hash. The password is never stored directly.
+     *
+     * @param passwordHash the already-hashed new password, never the plain text
+     */
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
 
     public LocalDateTime getCreatedAt() {

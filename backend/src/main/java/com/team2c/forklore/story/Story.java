@@ -113,6 +113,15 @@ public class Story {
         return startNodeId;
     }
 
+    /**
+     * Sets the node where reading starts. Used when the first chapter is created.
+     *
+     * @param startNodeId the id of the start node, or null to clear it
+     */
+    public void setStartNodeId(Long startNodeId) {
+        this.startNodeId = startNodeId;
+    }
+
     public String getTitle() {
         return title;
     }

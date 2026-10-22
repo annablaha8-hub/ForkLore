@@ -5,7 +5,6 @@ stages:
   - lint
   - test
   - build
-  - release
 
 # Avoid duplicate pipelines (branch + merge request) for the same commit
 workflow:
@@ -31,7 +30,6 @@ default:
   timeout: 20m
 
 variables:
-  RELEASE_TAG: release-$CI_PIPELINE_IID
   GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   GRADLE_OPTS: "-Dorg.gradle.daemon=false"
   FF_USE_FASTZIP: "true"
@@ -167,42 +165,6 @@ build_backend:
       - backend/build/libs/*.jar
     expire_in: 1 week
 
-#####################################
-############### Release #############
-#####################################
-release:
-  stage: release
-  image: docker:27.5.1-cli
-  needs:
-    - job: build_backend
-      artifacts: true      # only needed if backend/Dockerfile copies the jar
-    - build_frontend
-  interruptible: false     # never cancel a half-finished push
-  resource_group: release  # serialize so two pipelines can't race on :latest
-  services:
-    - name: docker:27.5.1-dind
-      alias: docker
-  variables:
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
-    IMAGE: "$CI_REGISTRY_IMAGE/backend"
-  script:
-    - printf '%s' "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker pull "$IMAGE:latest" || true   # layer cache from the previous release
-    - >
-      docker build
-      --file backend/Dockerfile
-      --cache-from "$IMAGE:latest"
-      --build-arg BUILDKIT_INLINE_CACHE=1
-      --label "org.opencontainers.image.revision=$CI_COMMIT_SHA"
-      --tag "$IMAGE:$RELEASE_TAG"
-      --tag "$IMAGE:$CI_COMMIT_SHORT_SHA"
-      --tag "$IMAGE:latest"
-      backend
-    - docker push --all-tags "$IMAGE"
-  rules:
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-
 # Future work:
-# - Add a deploy stage if automatic deployment to the VM is needed.
+# - Restore image publishing and add a deploy stage when the VM is ready to run the backend.
 # - When we create a prod environment, keep DB credentials in masked, protected CI/CD variables.
