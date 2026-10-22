@@ -75,7 +75,7 @@ MySQL is required for tests.
 GitLab CI runs frontend linting, frontend tests, backend tests against H2 and MySQL, and a separate MySQL schema check. It also builds the frontend and backend, runs GitLab SAST and secret-detection scans. Compose smoke testing is omitted because the CI runner has reliability issues with Docker Compose; the database tests use isolated CI MySQL services and do not connect to the VM. Frontend
 and backend test results are published as JUnit reports. Backend tests use `cleanTest` so Gradle cannot reuse results from a previous run and skip the real-MySQL integration test.
 
-Pipelines run for merge requests and branches; when a branch has an open merge request, its duplicate branch pipeline is skipped. Publishing the backend image is limited to the default branch and waits for the builds. CI jobs require a GitLab runner tagged `dind`; Docker-in-Docker is used by the image publishing job.
+Pipelines run for merge requests and branches; when a branch has an open merge request, its duplicate branch pipeline is skipped. Image publishing is temporarily disabled because the backend does not yet have a VM deployment target. The lint, test, and build jobs continue to run. CI jobs require a GitLab runner tagged `dind`. Image publishing and deployment can be restored when the VM is ready to run the backend.
 
 ``` mermaid
 erDiagram
