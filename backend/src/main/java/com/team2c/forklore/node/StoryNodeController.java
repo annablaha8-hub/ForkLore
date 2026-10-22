@@ -1,14 +1,20 @@
 package com.team2c.forklore.node;
 
+import com.team2c.forklore.edge.StoryEdge;
+import com.team2c.forklore.edge.StoryEdgeController.EdgeResponse;
+import com.team2c.forklore.edge.StoryEdgeRepository;
+import com.team2c.forklore.story.Story;
 import com.team2c.forklore.story.StoryRepository;
 import com.team2c.forklore.user.UserRepository;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,8 +25,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/stories/{storyId}/nodes")
 public class StoryNodeController {
 
-    /** JSON body sent by the client when creating a node. */
-    public record CreateNodeRequest(Long authorId, String title, String content) {
+    /**
+     * JSON body sent by the client when creating a node.
+     *
+     * <p>{@code fromNodeId} is omitted for the story's first chapter. For every later chapter it
+     * is the node the author branched from, and an edge is created automatically.
+     */
+    public record CreateNodeRequest(Long authorId, String title, String content, Long fromNodeId,
+            String label) {
     }
 
     /** JSON body sent by the client when the editor saves a node. */
@@ -37,7 +49,15 @@ public class StoryNodeController {
         }
     }
 
+    /**
+     * JSON body returned after creating a node. {@code edge} is null when this was the story's
+     * first chapter.
+     */
+    public record CreateNodeResponse(NodeResponse node, EdgeResponse edge) {
+    }
+
     private final StoryNodeRepository storyNodes;
+    private final StoryEdgeRepository edges;
     private final StoryRepository stories;
     private final UserRepository users;
 
@@ -45,12 +65,14 @@ public class StoryNodeController {
      * Creates the controller. Spring supplies all arguments automatically.
      *
      * @param storyNodes the repository used to read and write nodes
-     * @param stories the repository used to check that the story exists
+     * @param edges the repository used to create the branch edge
+     * @param stories the repository used to check that the story exists and set the start node
      * @param users the repository used to check that the author exists
      */
-    public StoryNodeController(StoryNodeRepository storyNodes, StoryRepository stories,
-            UserRepository users) {
+    public StoryNodeController(StoryNodeRepository storyNodes, StoryEdgeRepository edges,
+            StoryRepository stories, UserRepository users) {
         this.storyNodes = storyNodes;
+        this.edges = edges;
         this.stories = stories;
         this.users = users;
     }
@@ -91,24 +113,53 @@ public class StoryNodeController {
     /**
      * Creates a new node in a story.
      *
+     * <p>With no {@code fromNodeId}, the node becomes the story's start chapter (only allowed when
+     * the story has none yet). With a {@code fromNodeId}, the node is created and an edge is
+     * added from that parent, which is what the graph "branch" button uses.
+     *
      * @param storyId the story to add the node to
-     * @param request the author, title and content
-     * @return 201 with the saved node, 400 if a field is missing, the title is blank or the
-     *     author does not exist, or 404 if the story does not exist
+     * @param request the author, title, content, optional parent node and choice label
+     * @return 201 with the node and optional edge, 400 if the request is invalid, or 404 if the
+     *     story does not exist
      */
     @PostMapping
-    public ResponseEntity<NodeResponse> createStoryNode(@PathVariable Long storyId,
+    @Transactional
+    public ResponseEntity<CreateNodeResponse> createStoryNode(@PathVariable Long storyId,
             @RequestBody CreateNodeRequest request) {
-        if (!stories.existsById(storyId)) {
+        Story story = stories.findById(storyId).orElse(null);
+        if (story == null) {
             return ResponseEntity.notFound().build();
         }
         if (request.authorId() == null || !isValid(request.title(), request.content())
                 || !users.existsById(request.authorId())) {
             return ResponseEntity.badRequest().build();
         }
+
+        // If the node is the story's first chapter, set the start node and create the node
+        if (request.fromNodeId() == null) {
+            if (story.getStartNodeId() != null || !storyNodes.findByStoryId(storyId).isEmpty()) {
+                return ResponseEntity.badRequest().build();
+            }
+            StoryNode saved = storyNodes.save(
+                    new StoryNode(storyId, request.authorId(), request.title(), request.content()));
+            story.setStartNodeId(saved.getId());
+            stories.saveAndFlush(story);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(new CreateNodeResponse(NodeResponse.of(saved), null));
+        }
+
+        if (storyNodes.findByIdAndStoryId(request.fromNodeId(), storyId).isEmpty()) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        // If the node is not the story's first chapter, create the node and the edge with requested parent node
         StoryNode saved = storyNodes.save(
                 new StoryNode(storyId, request.authorId(), request.title(), request.content()));
-        return ResponseEntity.status(HttpStatus.CREATED).body(NodeResponse.of(saved));
+        int displayOrder = edges.findMaxDisplayOrder(storyId, request.fromNodeId()) + 1;
+        StoryEdge edge = edges.save(new StoryEdge(storyId, request.fromNodeId(), saved.getId(),
+                request.label(), displayOrder));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new CreateNodeResponse(NodeResponse.of(saved), EdgeResponse.of(edge)));
     }
 
     /**
@@ -135,6 +186,44 @@ public class StoryNodeController {
                     return ResponseEntity.ok(NodeResponse.of(storyNodes.saveAndFlush(node)));
                 })
                 .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    /**
+     * Deletes a node and its edges.
+     *
+     * @param storyId the story the node must belong to
+     * @param nodeId the node's id
+     * @return 204 if the node and its incoming edges were deleted, 400 if the node is the start
+     *     node or still has children, or 404 if the story does not exist or the node is not in it
+     */
+    @DeleteMapping("/{nodeId}")
+    @Transactional
+    public ResponseEntity<Void> deleteStoryNode(@PathVariable Long storyId,
+            @PathVariable Long nodeId) {
+        Story story = stories.findById(storyId).orElse(null);
+        if (story == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        StoryNode node = storyNodes.findByIdAndStoryId(nodeId, storyId).orElse(null);
+        if (node == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        // Start node cannot be deleted. 
+        // TODO: In a later sprint, we might want to allow deleting (but immediately replacing it with a new empty start node).
+        if (nodeId.equals(story.getStartNodeId())) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        // Leaf-only: cannot delete a node that still has branches.
+        if (edges.existsByStoryIdAndFromNodeId(storyId, nodeId)) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        edges.deleteAll(edges.findByStoryIdAndToNodeId(storyId, nodeId));
+        storyNodes.delete(node);
+        return ResponseEntity.noContent().build();
     }
 
     private static boolean isValid(String title, String content) {
