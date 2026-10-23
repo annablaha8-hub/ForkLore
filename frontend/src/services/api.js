@@ -84,6 +84,39 @@ export function changeUsername(userId, { username }) {
   })
 }
 
+// Loads every chapter in a story.
+export function getNodes(storyId) {
+  return request(`/api/stories/${storyId}/nodes`, {}, {
+    404: 'Story not found.',
+  })
+}
+
+// Loads every choice connecting chapters in a story.
+export function getEdges(storyId) {
+  return request(`/api/stories/${storyId}/edges`, {}, {
+    404: 'Story not found.',
+  })
+}
+
+/**
+ * Creates a chapter. fromNodeId is omitted only for the opening chapter. Every later chapter
+ * must name the chapter it branches from, and the edge label is the choice text.
+ */
+export function createNode(storyId, { authorId, title, content, fromNodeId, label }) {
+  const body = { authorId, title, content: content ?? '' }
+  if (fromNodeId != null) {
+    body.fromNodeId = fromNodeId
+    body.label = label ?? null
+  }
+  return request(`/api/stories/${storyId}/nodes`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  }, {
+    400: 'Check the chapter title, and branch from an existing chapter.',
+    404: 'Story not found.',
+  })
+}
+
 // This function creates a new user account and returns the created user (without the password)
 export function createUser({ username, email, password }) {
   return request('/api/users', {
