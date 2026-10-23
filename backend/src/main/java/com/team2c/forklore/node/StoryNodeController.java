@@ -211,7 +211,8 @@ public class StoryNodeController {
         }
 
         // Start node cannot be deleted. 
-        // TODO: In a later sprint, we might want to allow deleting (but immediately replacing it with a new empty start node).
+        // TODO: In a later sprint, we might want to allow deleting 
+        // (but immediately replacing it with a new empty start node).
         if (nodeId.equals(story.getStartNodeId())) {
             return ResponseEntity.badRequest().build();
         }
