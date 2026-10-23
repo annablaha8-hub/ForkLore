@@ -1,0 +1,54 @@
+.story-graph {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.story-graph-compact {
+  flex-direction: column;
+  width: 280px;
+}
+
+.story-graph-node {
+  width: 220px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.story-graph-compact .story-graph-node {
+  width: 100%;
+}
+
+.story-graph-node-selected {
+  border-color: #1976d2;
+}
+
+.story-graph-node-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.story-graph-start {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.story-graph-branches {
+  margin: 8px 0;
+  padding-left: 18px;
+}
+
+.story-graph-add {
+  width: 100%;
+}
