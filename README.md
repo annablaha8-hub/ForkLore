@@ -55,7 +55,7 @@ The backend and database run on our team's CS VM (`cs506x2c.cs.wisc.edu`) in Doc
 |---|---|---|
 | Local backend + shared VM database | Default for development | Open the DB tunnel, then `docker compose up --build` |
 | Local backend + local database | Offline work, or experiments that shouldn't touch shared data | `docker compose -f compose.yaml -f compose.local.yaml up --build` |
-| VM backend (deployed) | Shared demo / integration testing | Deployed by CI on merge to `main` (see [Deployment](#deployment-to-the-cs-vm)); reach it through an SSH tunnel |
+| VM backend | Shared demo / integration testing, when manually deployed | A maintainer must update it separately from CI (see [Manual deployment to the CS VM](#manual-deployment-to-the-cs-vm)); reach it through an SSH tunnel |
 
 
 ## Database
@@ -158,45 +158,29 @@ If you change `MYSQL_USER` / `MYSQL_PASSWORD` in `.env`, set `DB_USER` / `DB_PAS
 `./gradlew test` uses in-memory H2 (`backend/src/test/resources/application.properties`), so no
 MySQL is required for tests.
 
-## Deployment to the CS VM
+## Manual deployment to the CS VM
  
-The backend and database run together from `compose.vm.yaml` in `~/private/forklore` on the VM, under the Docker Compose project name `forklore`. The VM builds the backend image from the repo (`./backend`), so nothing is built or copied from a laptop.
+The backend and database run together from `compose.vm.yaml` in `~/private/forklore` on the VM, under the Docker Compose project name `forklore`. The VM builds the backend image from the repo (`./backend`), so nothing is built or copied from a laptop. Deployments are not automatic: the GitLab pipeline does not connect to the VM or update it. A maintainer must log in to the VM and run the manual deployment steps below after changes are ready.
  
 | Service | Container | VM port |
 |---|---|---|
 | MySQL 8.4 | `forklore-db` | `53306` (maps to 3306 in the container) |
 | Spring Boot backend | `forklore-backend` | `8080` |
  
-### Automatic deploys (CI)
- 
-Merging to `main` runs the full pipeline. If every lint, test and build job passes, the `deploy_vm` job connects to the VM over SSH and:
- 
-1. runs `git pull --ff-only origin main` in `~/private/forklore`,
-2. runs `docker compose -f compose.vm.yaml -p forklore up --build -d`,
-3. waits for `/actuator/health` on the VM to respond, and fails the job (printing the backend logs) if it never does.
-Only one deploy runs at a time, and a newer push never cancels a deploy that is in progress. The backend restarts briefly on every deploy, so avoid merging to `main` during a demo.
- 
-The job needs these GitLab CI/CD variables (Settings → CI/CD → Variables):
- 
-| Variable | Type | Notes |
-|---|---|---|
-| `VM_SSH_KEY` | File | Private key for a CI-only keypair. The public half is in `~/.ssh/authorized_keys` on the VM. Never reuse a personal key. |
-| `VM_USER` | Variable | CS login that owns `~/private/forklore` |
-| `VM_HOST` | Variable | `cs506x2c.cs.wisc.edu` |
- 
-The VM clone pulls from GitLab with a read-only deploy key (Settings → Repository → Deploy keys). The VM's `.env` is not in Git; if it's lost, recreate it from `.env.example` with the real passwords.
- 
-> Requirement: the GitLab runner must be able to reach the VM over SSH. If the deploy job times out connecting, ask the CS lab (`lab@cs.wisc.edu`) what is reachable, or use the manual deploy below.
- 
-### Manual deploy
+### Manual deployment
+
+Pipelines run lint, tests, and builds, but a successful pipeline does not deploy the application. Merging to `main` does not update the VM. The person deploying needs working interactive SSH access to the VM and permission to update the project there. CI SSH-key variables are not used.
  
 ```
 ssh <your-cs-login>@cs506x2c.cs.wisc.edu
 cd ~/private/forklore
 git pull --ff-only origin main
 docker compose -f compose.vm.yaml -p forklore up --build -d
-docker logs -f forklore-backend      # wait for "Started ..."; Ctrl+C to stop following
+curl -f http://localhost:8080/actuator/health
+docker logs --tail=100 forklore-backend
 ```
+
+The VM clone uses a read-only GitLab deploy key to fetch the repository (Settings → Repository → Deploy keys); this is separate from SSH authentication to log in to the VM. The VM's `.env` is not in Git; if it's lost, recreate it from `.env.example` with the real passwords.
  
 ### Reaching the deployed backend
  
@@ -216,7 +200,7 @@ ssh -L 53306:localhost:53306 -L 8081:localhost:8080 <your-cs-login>@cs506x2c.cs.
 ### Maintainers: how the VM database is run
 
 - Location on the VM: `~/private/forklore`
-- Start/update: `docker compose up -d` 
+- Start/update: `docker compose -f compose.vm.yaml -p forklore up -d`
 - Host port: `53306` (maps to MySQL's 3306 inside the container)
 - **Never run `docker compose down -v`** on the VM; it can delete the database volume. Plain `docker compose -f compose.vm.yaml -p forklore down` is safe.
 - Database data lives in a Docker volume, not in the repo. Back it up before risky changes:
@@ -299,7 +283,7 @@ erDiagram
 GitLab CI runs frontend linting, frontend tests, backend tests against H2 and MySQL, and a separate MySQL schema check. It also builds the frontend and backend, runs GitLab SAST and secret-detection scans. Compose smoke testing is omitted because the CI runner has reliability issues with Docker Compose; the database tests use isolated CI MySQL services and do not connect to the VM. Frontend
 and backend test results are published as JUnit reports. Backend tests use `cleanTest` so Gradle cannot reuse results from a previous run and skip the real-MySQL integration test.
 
-Pipelines run for merge requests and branches; when a branch has an open merge request, its duplicate branch pipeline is skipped. Image publishing is temporarily disabled because the backend does not yet have a VM deployment target. The lint, test, and build jobs continue to run. CI jobs require a GitLab runner tagged `dind`. Image publishing and deployment can be restored when the VM is ready to run the backend.
+Pipelines run for merge requests and branches; when a branch has an open merge request, its duplicate branch pipeline is skipped. The pipeline has lint, test, and build stages only: it does not publish container images or deploy to the VM. CI jobs require a GitLab runner tagged `dind`. A passing pipeline validates the changes but leaves the VM unchanged; see [Manual deployment to the CS VM](#manual-deployment-to-the-cs-vm) to update it.
 
 #### Class Diagram
 

@@ -5,7 +5,6 @@ stages:
   - lint
   - test
   - build
-  - deploy
 
 # Avoid duplicate pipelines (branch + merge request) for the same commit
 workflow:
@@ -165,42 +164,3 @@ build_backend:
     paths:
       - backend/build/libs/*.jar
     expire_in: 1 week
-
-#####################################
-############# Deployment ############
-#####################################
-deploy_vm:
-  stage: deploy
-  image: alpine:latest
-  needs: [lint_frontend, lint_backend, unit_test_frontend, database_schema_test, unit_test_backend, build_backend]
-  interruptible: false          # a newer push must not cancel a deploy mid-way
-  resource_group: vm-deploy     # never run two deploys at once
-  timeout: 15m
-  environment:
-    name: vm
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-  before_script:
-    - apk add --no-cache openssh-client curl
-    - eval $(ssh-agent -s)
-    - chmod 400 "$VM_SSH_KEY"
-    - ssh-add "$VM_SSH_KEY"
-    - mkdir -p ~/.ssh
-    - chmod 700 ~/.ssh
-    - ssh-keyscan -H "$VM_HOST" >> ~/.ssh/known_hosts
-  script:
-    - |
-      ssh "$VM_USER@$VM_HOST" 'bash -s' <<'EOF'
-      set -euo pipefail
-      cd ~/private/forklore-app
-      git pull --ff-only origin main
-      docker compose -f compose.vm.yaml -p forklore up --build -d
-      for i in $(seq 1 30); do
-        if curl -s -o /dev/null http://localhost:8080/actuator/health; then
-          curl -sf http://localhost:8080/actuator/health && echo && echo "backend is up" && exit 0
-        fi
-        sleep 5
-      done
-      docker compose -f compose.vm.yaml -p forklore logs --tail=50 backend
-      exit 1
-      EOF
