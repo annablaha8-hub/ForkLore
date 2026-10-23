@@ -47,6 +47,16 @@ A <-->|HTTP| B
 B <--> C
 ```
 
+## Environments
+ 
+The backend and database run on our team's CS VM (`cs506x2c.cs.wisc.edu`) in Docker. The frontend runs locally. You can also run the backend locally, against either the shared VM database or your own local database.
+ 
+| Mode | When to use it | How |
+|---|---|---|
+| Local backend + shared VM database | Default for development | Open the DB tunnel, then `docker compose up --build` |
+| Local backend + local database | Offline work, or experiments that shouldn't touch shared data | `docker compose -f compose.yaml -f compose.local.yaml up --build` |
+| VM backend (deployed) | Shared demo / integration testing | Deployed by CI on merge to `main` (see [Deployment](#deployment-to-the-cs-vm)); reach it through an SSH tunnel |
+
 
 ## Database
 
@@ -148,11 +158,81 @@ If you change `MYSQL_USER` / `MYSQL_PASSWORD` in `.env`, set `DB_USER` / `DB_PAS
 `./gradlew test` uses in-memory H2 (`backend/src/test/resources/application.properties`), so no
 MySQL is required for tests.
 
+## Deployment to the CS VM
+ 
+The backend and database run together from `compose.vm.yaml` in `~/private/forklore` on the VM, under the Docker Compose project name `forklore`. The VM builds the backend image from the repo (`./backend`), so nothing is built or copied from a laptop.
+ 
+| Service | Container | VM port |
+|---|---|---|
+| MySQL 8.4 | `forklore-db` | `53306` (maps to 3306 in the container) |
+| Spring Boot backend | `forklore-backend` | `8080` |
+ 
+### Automatic deploys (CI)
+ 
+Merging to `main` runs the full pipeline. If every lint, test and build job passes, the `deploy_vm` job connects to the VM over SSH and:
+ 
+1. runs `git pull --ff-only origin main` in `~/private/forklore`,
+2. runs `docker compose -f compose.vm.yaml -p forklore up --build -d`,
+3. waits for `/actuator/health` on the VM to respond, and fails the job (printing the backend logs) if it never does.
+Only one deploy runs at a time, and a newer push never cancels a deploy that is in progress. The backend restarts briefly on every deploy, so avoid merging to `main` during a demo.
+ 
+The job needs these GitLab CI/CD variables (Settings → CI/CD → Variables):
+ 
+| Variable | Type | Notes |
+|---|---|---|
+| `VM_SSH_KEY` | File | Private key for a CI-only keypair. The public half is in `~/.ssh/authorized_keys` on the VM. Never reuse a personal key. |
+| `VM_USER` | Variable | CS login that owns `~/private/forklore` |
+| `VM_HOST` | Variable | `cs506x2c.cs.wisc.edu` |
+ 
+The VM clone pulls from GitLab with a read-only deploy key (Settings → Repository → Deploy keys). The VM's `.env` is not in Git; if it's lost, recreate it from `.env.example` with the real passwords.
+ 
+> Requirement: the GitLab runner must be able to reach the VM over SSH. If the deploy job times out connecting, ask the CS lab (`lab@cs.wisc.edu`) what is reachable, or use the manual deploy below.
+ 
+### Manual deploy
+ 
+```
+ssh <your-cs-login>@cs506x2c.cs.wisc.edu
+cd ~/private/forklore
+git pull --ff-only origin main
+docker compose -f compose.vm.yaml -p forklore up --build -d
+docker logs -f forklore-backend      # wait for "Started ..."; Ctrl+C to stop following
+```
+ 
+### Reaching the deployed backend
+ 
+The VM backend is reached through an SSH tunnel. Use local port `8081` so it doesn't clash with a local backend on `8080`:
+ 
+```
+ssh -L 8081:localhost:8080 <your-cs-login>@cs506x2c.cs.wisc.edu
+curl http://localhost:8081/actuator/health
+```
+ 
+You can open both tunnels in one command:
+ 
+```
+ssh -L 53306:localhost:53306 -L 8081:localhost:8080 <your-cs-login>@cs506x2c.cs.wisc.edu
+```
+
 ### Maintainers: how the VM database is run
 
 - Location on the VM: `~/private/forklore`
 - Start/update: `docker compose up -d` 
 - Host port: `53306` (maps to MySQL's 3306 inside the container)
+- **Never run `docker compose down -v`** on the VM; it can delete the database volume. Plain `docker compose -f compose.vm.yaml -p forklore down` is safe.
+- Database data lives in a Docker volume, not in the repo. Back it up before risky changes:
+```
+docker exec forklore-db mysqldump -uroot -p --single-transaction forklore > ~/private/forklore-backup.sql
+```
+ 
+- Check status and logs:
+```
+docker compose -f compose.vm.yaml -p forklore ps
+docker logs --tail=100 forklore-backend
+```
+ 
+- Old images build up over time. Reclaim space with `docker image prune -f`.
+- Don't commit `.env`, and don't expose the DB port publicly. Access is only through the SSH tunnel.
+
 
 ### Database Diagram
 
