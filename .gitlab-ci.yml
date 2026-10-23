@@ -190,7 +190,8 @@ deploy_vm:
     - chmod 700 ~/.ssh
     - ssh-keyscan -H "$VM_HOST" >> ~/.ssh/known_hosts
   script:
-    - |
+    - ssh -vvv -o BatchMode=yes -o ConnectTimeout=15 "$VM_USER@$VM_HOST" "echo SSH_LOGIN_SUCCESS"
+    - 
       ssh -o BatchMode=yes -o ConnectTimeout=15 "$VM_USER@$VM_HOST" "BRANCH='$CI_COMMIT_BRANCH' bash -s" <<'EOF'
       set -eu
       cd ~/private/forklore
