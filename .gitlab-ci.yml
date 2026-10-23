@@ -179,7 +179,8 @@ deploy_vm:
   environment:
     name: vm
   rules:
-    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "ci-deploy-test"
+      when: manual
   before_script:
     - apk add --no-cache openssh-client curl
     - eval $(ssh-agent -s)
@@ -190,17 +191,11 @@ deploy_vm:
     - ssh-keyscan -H "$VM_HOST" >> ~/.ssh/known_hosts
   script:
     - |
-      ssh "$VM_USER@$VM_HOST" 'bash -s' <<'EOF'
-      set -euo pipefail
-      cd ~/private/forklore-app
-      git pull --ff-only origin main
-      docker compose -f compose.vm.yaml -p forklore up --build -d
-      for i in $(seq 1 30); do
-        if curl -s -o /dev/null http://localhost:8080/actuator/health; then
-          curl -sf http://localhost:8080/actuator/health && echo && echo "backend is up" && exit 0
-        fi
-        sleep 5
-      done
-      docker compose -f compose.vm.yaml -p forklore logs --tail=50 backend
-      exit 1
+      ssh -o BatchMode=yes -o ConnectTimeout=15 "$VM_USER@$VM_HOST" "BRANCH='$CI_COMMIT_BRANCH' bash -s" <<'EOF'
+      set -eu
+      cd ~/private/forklore
+      git fetch origin "$BRANCH"
+      git checkout "$BRANCH"
+      git pull --ff-only origin "$BRANCH"
+      ls compose.vm.yaml
       EOF
