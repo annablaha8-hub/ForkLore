@@ -35,14 +35,16 @@ function StoryGraphPage() {
         </Button>
       )}
       {!isLoading && !error && nodes.length > 0 && (
-        <StoryGraph
-          nodes={nodes}
-          edges={edges}
-          layout="full"
-          selectedNodeId={selectedNodeId}
-          onSelectNode={setSelectedNodeId}
-          onAddBranch={setBranchFromNodeId}
-        />
+        <div className="story-graph-page">
+          <StoryGraph
+            nodes={nodes}
+            edges={edges}
+            layout="full"
+            selectedNodeId={selectedNodeId}
+            onSelectNode={setSelectedNodeId}
+            onAddBranch={setBranchFromNodeId}
+          />
+        </div>
       )}
       <AddNodeDialog
         open={isOpeningFormOpen}

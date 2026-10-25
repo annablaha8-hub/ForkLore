@@ -1,24 +1,53 @@
+.story-graph-page {
+  overflow: auto;
+  padding-bottom: 24px;
+}
+
 .story-graph {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  align-items: flex-start;
+  position: relative;
 }
 
 .story-graph-compact {
-  flex-direction: column;
-  width: 280px;
+  max-width: 100%;
+}
+
+.story-graph-edges {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.story-graph-arrow {
+  fill: none;
+  stroke: #757575;
+  stroke-width: 1.5;
+}
+
+.story-graph-arrow-head {
+  fill: #757575;
+}
+
+.story-graph-label {
+  font-size: 12px;
+  fill: #fafafa;
+  /* stroke: #fff; */
+  stroke-width: 4px;
+  paint-order: stroke;
 }
 
 .story-graph-node {
-  width: 220px;
+  position: absolute;
+  box-sizing: border-box;
+  width: var(--node-width);
+  height: var(--node-height);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   border: 1px solid #ccc;
   border-radius: 8px;
   padding: 12px;
-}
-
-.story-graph-compact .story-graph-node {
-  width: 100%;
+  background: #1e1e1e;
 }
 
 .story-graph-node-selected {
@@ -42,11 +71,6 @@
 .story-graph-start {
   font-size: 0.75rem;
   text-transform: uppercase;
-}
-
-.story-graph-branches {
-  margin: 8px 0;
-  padding-left: 18px;
 }
 
 .story-graph-add {
