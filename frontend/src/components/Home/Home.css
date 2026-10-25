@@ -113,6 +113,7 @@
   border-radius: 12px;
   border-top: 5px solid #9e9e9e;
   transition: transform 0.15s, box-shadow 0.15s;
+  cursor: pointer;
 }
 
 .story-card:hover {
@@ -151,6 +152,8 @@
 
 .story-card-title {
   font-weight: 700;
+  color: inherit;
+  text-decoration: none;
 }
 
 .story-card-description {
