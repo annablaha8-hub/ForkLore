@@ -8,7 +8,6 @@ import { useState } from 'react'
  */
 function AddNodeDialog({ open, fromNodeId, onClose, onSubmit }) {
   const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
   const [label, setLabel] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -16,7 +15,6 @@ function AddNodeDialog({ open, fromNodeId, onClose, onSubmit }) {
 
   const resetForm = () => {
     setTitle('')
-    setContent('')
     setLabel('')
     setError('')
   }
@@ -37,7 +35,6 @@ function AddNodeDialog({ open, fromNodeId, onClose, onSubmit }) {
       await onSubmit({
         fromNodeId,
         title,
-        content,
         label: isOpeningChapter ? null : label,
       })
       resetForm()
@@ -74,15 +71,6 @@ function AddNodeDialog({ open, fromNodeId, onClose, onSubmit }) {
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             disabled={isSubmitting}
-          />
-          <TextField
-            id="chapter-content"
-            label="Chapter text"
-            value={content}
-            onChange={(event) => setContent(event.target.value)}
-            disabled={isSubmitting}
-            multiline
-            minRows={3}
           />
           {error && <p role="alert">{error}</p>}
         </DialogContent>

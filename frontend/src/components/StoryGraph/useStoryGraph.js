@@ -57,7 +57,7 @@ export function useStoryGraph(storyId) {
     const created = await createNode(storyId, {
       authorId: user.id,
       title,
-      content,
+      content: content ?? '',
       fromNodeId,
       label,
     })

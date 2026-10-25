@@ -1,4 +1,13 @@
+.story-graph-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 .story-graph-page {
+  width: 100%;
+  display: flex;
+  justify-content: center;
   overflow: auto;
   padding-bottom: 24px;
 }

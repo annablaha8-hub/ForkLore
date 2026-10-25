@@ -1,10 +1,15 @@
-import { Button, Typography } from '@mui/material'
+import { Box, Button, Container, Typography } from '@mui/material'
 import { useState } from 'react'
-import { useLocation, useParams } from 'react-router'
+import { Link as RouterLink, useLocation, useParams } from 'react-router'
 
+import logo from '../../assets/logo.png'
+import { useAuth } from '../../auth/useAuth'
+import UserMenu from '../UserMenu/UserMenu'
+import '../Home/Home.css'
 import AddNodeDialog from './AddNodeDialog'
 import StoryGraph from './StoryGraph'
 import { useStoryGraph } from './useStoryGraph'
+import './StoryGraph.css'
 
 /**
  * Standalone story page. Clicking a story on the home page opens this route.
@@ -13,6 +18,7 @@ import { useStoryGraph } from './useStoryGraph'
 function StoryGraphPage() {
   const { storyId } = useParams()
   const { state } = useLocation()
+  const { user } = useAuth()
   const { nodes, edges, error, isLoading, addChapter } = useStoryGraph(storyId)
   const [selectedNodeId, setSelectedNodeId] = useState(null)
   // null means the dialog is closed. A number is the chapter being branched from.
@@ -23,29 +29,52 @@ function StoryGraphPage() {
   const title = state?.title || 'Story'
 
   return (
-    <main style={{ padding: 24 }}>
-      <Typography variant="h4" component="h1" gutterBottom>
-        {title}
-      </Typography>
-      {isLoading && <p>Loading chapters...</p>}
-      {error && <p role="alert">{error}</p>}
-      {!isLoading && !error && nodes.length === 0 && (
-        <Button variant="contained" onClick={() => setIsOpeningFormOpen(true)}>
-          Add opening chapter
-        </Button>
-      )}
-      {!isLoading && !error && nodes.length > 0 && (
-        <div className="story-graph-page">
-          <StoryGraph
-            nodes={nodes}
-            edges={edges}
-            layout="full"
-            selectedNodeId={selectedNodeId}
-            onSelectNode={setSelectedNodeId}
-            onAddBranch={setBranchFromNodeId}
-          />
-        </div>
-      )}
+    <Container maxWidth={false} className="home">
+      <Box className="home-banner">
+        <Box className="home-banner-text">
+          <RouterLink to="/" aria-label="Back to stories">
+            <img src={logo} alt="" className="home-logo-small" />
+          </RouterLink>
+          <Box>
+            <Typography variant="h4" component="h1" className="home-welcome">
+              {title}
+            </Typography>
+            <Typography className="home-subtitle">
+              Choose a chapter, or add a branch.
+            </Typography>
+          </Box>
+        </Box>
+        <Box className="home-banner-actions">
+          <Button component={RouterLink} to="/" className="home-create">
+            Your stories
+          </Button>
+          {user ? <UserMenu /> : (
+            <Button component={RouterLink} to="/login" variant="contained">Log in</Button>
+          )}
+        </Box>
+      </Box>
+
+      <Box className="story-graph-stage">
+        {isLoading && <p>Loading chapters...</p>}
+        {error && <p role="alert">{error}</p>}
+        {!isLoading && !error && nodes.length === 0 && (
+          <Button variant="contained" onClick={() => setIsOpeningFormOpen(true)}>
+            Add opening chapter
+          </Button>
+        )}
+        {!isLoading && !error && nodes.length > 0 && (
+          <div className="story-graph-page">
+            <StoryGraph
+              nodes={nodes}
+              edges={edges}
+              layout="full"
+              selectedNodeId={selectedNodeId}
+              onSelectNode={setSelectedNodeId}
+              onAddBranch={setBranchFromNodeId}
+            />
+          </div>
+        )}
+      </Box>
       <AddNodeDialog
         open={isOpeningFormOpen}
         fromNodeId={null}
@@ -58,7 +87,7 @@ function StoryGraphPage() {
         onClose={() => setBranchFromNodeId(null)}
         onSubmit={addChapter}
       />
-    </main>
+    </Container>
   )
 }
 
