@@ -9,32 +9,30 @@ import { createNode, getEdges, getNodes } from '../../services/api'
  */
 export function useStoryGraph(storyId) {
   const { user } = useAuth()
-  const [nodes, setNodes] = useState([])
-  const [edges, setEdges] = useState([])
-  const [error, setError] = useState('')
-  const [isLoading, setIsLoading] = useState(true)
+  // Null until the request for this story finishes. A different storyId means that request
+  // is still in flight, so loading falls out of the comparison instead of a setState in the effect.
+  const [loaded, setLoaded] = useState(null)
+  const isCurrent = loaded?.storyId === storyId
+  const nodes = isCurrent ? loaded.nodes : []
+  const edges = isCurrent ? loaded.edges : []
+  const error = isCurrent ? loaded.error : ''
 
   useEffect(() => {
     let ignore = false
-    setIsLoading(true)
     Promise.all([getNodes(storyId), getEdges(storyId)])
       .then(([loadedNodes, loadedEdges]) => {
         if (!ignore) {
-          setNodes(loadedNodes)
-          setEdges(loadedEdges)
-          setError('')
+          setLoaded({ storyId, nodes: loadedNodes, edges: loadedEdges, error: '' })
         }
       })
       .catch((requestError) => {
         if (!ignore) {
-          setNodes([])
-          setEdges([])
-          setError(requestError instanceof Error ? requestError.message : 'Unable to load the story.')
-        }
-      })
-      .finally(() => {
-        if (!ignore) {
-          setIsLoading(false)
+          setLoaded({
+            storyId,
+            nodes: [],
+            edges: [],
+            error: requestError instanceof Error ? requestError.message : 'Unable to load the story.',
+          })
         }
       })
     return () => {
@@ -61,12 +59,18 @@ export function useStoryGraph(storyId) {
       fromNodeId,
       label,
     })
-    setNodes((current) => [...current, created.node])
-    if (created.edge) {
-      setEdges((current) => [...current, created.edge])
-    }
+    setLoaded((current) => {
+      const currentNodes = current?.storyId === storyId ? current.nodes : []
+      const currentEdges = current?.storyId === storyId ? current.edges : []
+      return {
+        storyId,
+        nodes: [...currentNodes, created.node],
+        edges: created.edge ? [...currentEdges, created.edge] : currentEdges,
+        error: '',
+      }
+    })
     return created
   }, [nodes.length, storyId, user])
 
-  return { nodes, edges, error, isLoading, addChapter }
+  return { nodes, edges, error, isLoading: !isCurrent, addChapter }
 }
