@@ -48,19 +48,97 @@ B <--> C
 ```
 
 
-#### Database
+## Database
 
-MySQL 8.4 runs in Docker. The Spring Boot backend connects to it with Hibernate (JPA); tables are
+MySQL 8.4 runs in Docker on the CS team VM. The Spring Boot backend connects to it with Hibernate (JPA); tables are
 created/updated from entities (`spring.jpa.hibernate.ddl-auto=update`).
 
-Run locally:
+### Prerequisites
 
-Open up Docker Desktop locally before running `docker compose up`
+- Campus VPN connected (required for SSH to the VM)
+- Docker and Docker Compose
+- Your CS login, and access to the team VM (`<your-cs-login>@cs506x2c.cs.wisc.edu`)
+- The database password 
+
+### One-time setup
+
+1. Copy the example env file and fill it in:
+
+```
+   cp .env.example .env
+```
+
+   | Variable | Value |
+   |---|---|
+   |`MYSQL_ROOT_PASSWORD` | shared root password |
+   | `MYSQL_DATABASE` | `forklore` |
+   | `MYSQL_USER` | shared user for db|
+   | `MYSQL_PASSWORD` | the shared app-user password (from the team lead) |
+
+
+### Every time you work on the project
+
+1. Connect to the campus VPN.
+2. Open the SSH tunnel and **leave that terminal open**:
+
+```
+   ssh -L 53306:localhost:53306 <your-cs-login>@cs506x2c.cs.wisc.edu
+```
+
+   On Linux, use `-L 0.0.0.0:53306:localhost:53306` instead, so the backend
+   container can reach the tunnel.
+
+3. In another terminal, start the app:
+
+```
+   docker compose up --build
+```
+
+The backend is at http://localhost:8080.
+
+### Check the connection
+
+If you want to confirm your connection:
+
+1. Via the Backend Health Endpoint:
+Visit http://localhost:8080/actuator/health in your browser or run 
+
+``` 
+curl http://localhost:8080/actuator/health
+```
+
+Look for "db": {"status": "UP"} in the JSON response payload.
+
+2. Via MySQL CLI
+(You have to have the mysql command-line client installed on your computer)
+With the tunnel open , query remote tables 
+
+```
+mysql -h 127.0.0.1 -P 53306 -u forklore -p forklore -e "show tables;"
+
+```
+
+### Running a local database instead (optional)
+
+To work offline, or to experiment without affecting the shared data, use a
+local MySQL container. No tunnel is needed:
+
+```
+docker compose -f compose.yaml -f compose.local.yaml up --build
+```
+
+Local data lives in the `db_data` Docker volume. To reset it:
+
+```
+docker compose -f compose.yaml -f compose.local.yaml down -v
+```
+
+Here `-v` only deletes your local volume. Don't use it against the VM.
+
 
 ```sh
 cp .env.example .env          # then edit the passwords
-docker compose up -d db       # start MySQL on localhost:3306
-cd backend && ./gradlew bootRun
+docker compose -f compose.yaml -f compose.local.yaml up --build       # start MySQL on localhost:3306
 ```
 
 If you change `MYSQL_USER` / `MYSQL_PASSWORD` in `.env`, set `DB_USER` / `DB_PASSWORD` (and
@@ -70,12 +148,13 @@ If you change `MYSQL_USER` / `MYSQL_PASSWORD` in `.env`, set `DB_USER` / `DB_PAS
 `./gradlew test` uses in-memory H2 (`backend/src/test/resources/application.properties`), so no
 MySQL is required for tests.
 
-#### CI/CD
+### Maintainers: how the VM database is run
 
-GitLab CI runs frontend linting, frontend tests, backend tests against H2 and MySQL, and a separate MySQL schema check. It also builds the frontend and backend, runs GitLab SAST and secret-detection scans. Compose smoke testing is omitted because the CI runner has reliability issues with Docker Compose; the database tests use isolated CI MySQL services and do not connect to the VM. Frontend
-and backend test results are published as JUnit reports. Backend tests use `cleanTest` so Gradle cannot reuse results from a previous run and skip the real-MySQL integration test.
+- Location on the VM: `~/private/forklore`
+- Start/update: `docker compose up -d` 
+- Host port: `53306` (maps to MySQL's 3306 inside the container)
 
-Pipelines run for merge requests and branches; when a branch has an open merge request, its duplicate branch pipeline is skipped. Image publishing is temporarily disabled because the backend does not yet have a VM deployment target. The lint, test, and build jobs continue to run. CI jobs require a GitLab runner tagged `dind`. Image publishing and deployment can be restored when the VM is ready to run the backend.
+### Database Diagram
 
 ``` mermaid
 erDiagram
@@ -135,7 +214,12 @@ erDiagram
     STORY_NODES ||--o{ STORY_EDGES : "outbound from"
     STORY_NODES ||--o{ STORY_EDGES : "inbound to"
 ```
+#### CI/CD
 
+GitLab CI runs frontend linting, frontend tests, backend tests against H2 and MySQL, and a separate MySQL schema check. It also builds the frontend and backend, runs GitLab SAST and secret-detection scans. Compose smoke testing is omitted because the CI runner has reliability issues with Docker Compose; the database tests use isolated CI MySQL services and do not connect to the VM. Frontend
+and backend test results are published as JUnit reports. Backend tests use `cleanTest` so Gradle cannot reuse results from a previous run and skip the real-MySQL integration test.
+
+Pipelines run for merge requests and branches; when a branch has an open merge request, its duplicate branch pipeline is skipped. Image publishing is temporarily disabled because the backend does not yet have a VM deployment target. The lint, test, and build jobs continue to run. CI jobs require a GitLab runner tagged `dind`. Image publishing and deployment can be restored when the VM is ready to run the backend.
 
 #### Class Diagram
 
