@@ -164,7 +164,3 @@ build_backend:
     paths:
       - backend/build/libs/*.jar
     expire_in: 1 week
-
-# Future work:
-# - Restore image publishing and add a deploy stage when the VM is ready to run the backend.
-# - When we create a prod environment, keep DB credentials in masked, protected CI/CD variables.
