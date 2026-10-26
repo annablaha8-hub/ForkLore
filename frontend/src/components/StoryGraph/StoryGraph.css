@@ -1,3 +1,5 @@
+/* Cards are positioned by layoutStoryGraph. This file only paints them. */
+
 .story-graph-stage {
   display: flex;
   flex-direction: column;
@@ -24,7 +26,7 @@
   position: absolute;
   inset: 0;
   overflow: visible;
-  pointer-events: none;
+  pointer-events: none; /* Clicks pass through the arrows to the chapter cards. */
 }
 
 .story-graph-arrow {
@@ -40,9 +42,7 @@
 .story-graph-label {
   font-size: 12px;
   fill: #fafafa;
-  /* stroke: #fff; */
   stroke-width: 4px;
-  paint-order: stroke;
 }
 
 .story-graph-node {

@@ -3,8 +3,12 @@ import { useState } from 'react'
 
 /**
  * Form for a new chapter.
- * fromNodeId is null only for the opening chapter, which has no incoming choice.
- * For every other chapter it is the id of the chapter the new one branches from.
+ *
+ * @param open whether the dialog is visible
+ * @param fromNodeId null only for the opening chapter, which has no incoming choice.
+ *   For every other chapter it is the id of the chapter the new one branches from.
+ * @param onClose called after cancel or a successful save. Ignored while a save is in flight.
+ * @param onSubmit called with { fromNodeId, title, label }. label is null for the opening chapter.
  */
 function AddNodeDialog({ open, fromNodeId, onClose, onSubmit }) {
   const [title, setTitle] = useState('')
@@ -19,6 +23,7 @@ function AddNodeDialog({ open, fromNodeId, onClose, onSubmit }) {
     setError('')
   }
 
+  /** Clears the fields and closes. A click on Cancel during a save does nothing. */
   const handleClose = () => {
     if (isSubmitting) {
       return

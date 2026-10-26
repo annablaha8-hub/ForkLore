@@ -12,7 +12,10 @@ import { useStoryGraph } from './useStoryGraph'
 import './StoryGraph.css'
 
 /**
- * Standalone story page. Clicking a story on the home page opens this route.
+ * Standalone story page at /stories/:storyId. Clicking a story on the home page opens this route.
+ *
+ * The title comes from navigation state because there is no single-story request yet.
+ * Selecting a chapter only highlights it; opening the editor comes later.
  * fromNodeId passed to the dialog is null only while the story has no chapters.
  */
 function StoryGraphPage() {

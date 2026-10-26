@@ -5,20 +5,22 @@ import { createNode, getEdges, getNodes } from '../../services/api'
 
 /**
  * Loads a story's chapters and choices, and adds a chapter.
- * fromNodeId is null only when the story has no chapters yet. That call creates the start chapter.
+ *
+ * @param storyId id from the route. The page is loading until the stored result is for this id,
+ *   which covers the first visit and a switch to another story.
+ * @returns chapters, choices, error, isLoading, and addChapter
  */
 export function useStoryGraph(storyId) {
   const { user } = useAuth()
-  // Null until the request for this story finishes. A different storyId means that request
-  // is still in flight, so loading falls out of the comparison instead of a setState in the effect.
-  const [loaded, setLoaded] = useState(null)
+  const [loaded, setLoaded] = useState(null) // Null until the request for this story finishes.
+  // Hide a previous story's chapters while this story's request is still running.
   const isCurrent = loaded?.storyId === storyId
   const nodes = isCurrent ? loaded.nodes : []
   const edges = isCurrent ? loaded.edges : []
   const error = isCurrent ? loaded.error : ''
 
   useEffect(() => {
-    let ignore = false
+    let ignore = false // Drop the response if this story was left before it arrived.
     Promise.all([getNodes(storyId), getEdges(storyId)])
       .then(([loadedNodes, loadedEdges]) => {
         if (!ignore) {
@@ -40,6 +42,10 @@ export function useStoryGraph(storyId) {
     }
   }, [storyId])
 
+  /**
+   * Creates a chapter. fromNodeId is null only when the story has no chapters yet.
+   * content is optional and is stored as an empty string when the caller omits it.
+   */
   const addChapter = useCallback(async ({ fromNodeId, title, content, label }) => {
     if (!user) {
       throw new Error('Log in to add a chapter.')

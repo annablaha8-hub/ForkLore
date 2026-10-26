@@ -8,8 +8,13 @@ import './StoryGraph.css'
  * This component does not load data. The page passes chapters in and decides what a click does,
  * so the same graph can fill a page or sit beside the editor.
  *
- * onAddBranch is called with the id of the chapter the new one should branch from.
- * That id is never null: the opening chapter is created by the page, not by this button.
+ * @param nodes chapters to draw. Only the title is shown; the chapter text stays in the editor.
+ * @param edges choices between chapters. A blank label is omitted.
+ * @param layout "full" on the story page, "compact" beside the editor
+ * @param selectedNodeId chapter whose card is highlighted, or null
+ * @param onSelectNode called with the id of the clicked chapter
+ * @param onAddBranch called with the id of the chapter the new one should branch from.
+ *   That id is never null: the opening chapter is created by the page, not by this button.
  */
 function StoryGraph({
   nodes,
@@ -19,8 +24,10 @@ function StoryGraph({
   onSelectNode,
   onAddBranch,
 }) {
+  // useId can contain ":", which is not valid inside an SVG url(#id) reference.
   const markerId = useId().replace(/:/g, '')
   const { positions, width, height, nodeWidth, nodeHeight } = layoutStoryGraph(nodes, edges, layout)
+  // Chapters named as a destination already have an incoming choice, so they are not the start.
   const childIds = new Set(edges.map((edge) => edge.toNodeId))
 
   return (
@@ -42,6 +49,7 @@ function StoryGraph({
         {edges.map((edge) => {
           const from = positions.get(edge.fromNodeId)
           const to = positions.get(edge.toNodeId)
+          // Skip a choice whose chapter is missing, or a choice that returns to the same chapter.
           if (!from || !to || edge.fromNodeId === edge.toNodeId) {
             return null
           }
@@ -94,7 +102,11 @@ function StoryGraph({
   )
 }
 
-/** Midpoint of the arrow curve, where the choice text sits. */
+/**
+ * Midpoint of the arrow curve, where the choice text sits.
+ * The 36 matches the control-point offset used to draw the arrow, and the weights are a
+ * cubic curve sampled halfway along.
+ */
 function pointOnCurve(x1, y1, x2, y2) {
   const c1y = y1 + 36
   const c2y = y2 - 36
