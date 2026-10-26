@@ -49,6 +49,7 @@ class StoryEdgeControllerTest {
     private UserRepository users;
 
     private Story story;
+    private Story otherStory;
     private StoryNode opening;
     private StoryNode tower;
     private StoryNode cellar;
@@ -57,6 +58,7 @@ class StoryEdgeControllerTest {
     void seed() {
         User author = users.save(new User("alice", "alice@example.com", "hash"));
         story = stories.save(new Story(author.getId(), "Lighthouse", null));
+        otherStory = stories.save(new Story(author.getId(), "Other story", null));
         opening = storyNodes.saveAndFlush(
                 new StoryNode(story.getId(), author.getId(), "Arrival", "You arrive."));
         tower = storyNodes.saveAndFlush(
@@ -153,6 +155,18 @@ class StoryEdgeControllerTest {
     void deleteReturns404ForMissingEdge() throws Exception {
         mockMvc.perform(delete(edgeUrl(story.getId(), MISSING_ID)))
                 .andExpect(status().isNotFound());
+    }
+
+    /** An edge cannot be deleted through another story's URL. */
+    @Test
+    void deleteReturns404ForWrongStory() throws Exception {
+        StoryEdge edge = edges.saveAndFlush(
+                new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
+
+        mockMvc.perform(delete(edgeUrl(otherStory.getId(), edge.getId())))
+                .andExpect(status().isNotFound());
+
+        assertEquals(1, edges.findByStoryId(story.getId()).size());
     }
 
     // Helper methods
