@@ -5,6 +5,7 @@ import { AuthProvider } from './auth/AuthContext'
 import Home from './components/Home/Home'
 import Login from './components/Login/Login'
 import SignUp from './components/SignUp/SignUp'
+import StoryGraphPage from './components/StoryGraph/StoryGraphPage'
 import theme from './theme'
 
 // This is the main app function that sets up the routing and authentication context.
@@ -19,6 +20,7 @@ function App() {
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<SignUp />} />
+            <Route path="/stories/:storyId" element={<StoryGraphPage />} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>

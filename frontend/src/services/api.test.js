@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { changePassword, changeUsername, createStory, createUser, getStories, login } from './api'
+import {
+  changePassword,
+  changeUsername,
+  createNode,
+  createStory,
+  createUser,
+  getEdges,
+  getNodes,
+  getStories,
+  login,
+} from './api'
 
 // This is the test for the login api service. It verifies that the login function correctly posts 
 // credentials to the server and handles responses appropriately. 
@@ -192,5 +202,91 @@ describe('change password API service', () => {
 
     await expect(changePassword(7, { currentPassword: 'old-pw', newPassword: 'new-pw' }))
       .rejects.toThrow()
+  })
+})
+
+// Tests for loading and creating chapters
+describe('story graph API service', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('gets the chapters of a story', async () => {
+    const responseBody = [{ id: 1, title: 'Arrival', content: '' }]
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => responseBody })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getNodes(3)).resolves.toEqual(responseBody)
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/3/nodes', {
+      headers: { 'Content-Type': 'application/json' },
+    })
+  })
+
+  it('gets the choices of a story', async () => {
+    const responseBody = [{ id: 10, fromNodeId: 1, toNodeId: 2, label: 'Climb', displayOrder: 0 }]
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => responseBody })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getEdges(3)).resolves.toEqual(responseBody)
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/3/edges', {
+      headers: { 'Content-Type': 'application/json' },
+    })
+  })
+
+  it('reports a missing story when loading chapters', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }))
+
+    await expect(getNodes(3)).rejects.toThrow('Story not found.')
+  })
+
+  it('posts the opening chapter without a parent', async () => {
+    const responseBody = { node: { id: 1, title: 'Arrival', content: '' }, edge: null }
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => responseBody })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(createNode(3, { authorId: 7, title: 'Arrival' })).resolves.toEqual(responseBody)
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/3/nodes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ authorId: 7, title: 'Arrival', content: '' }),
+    })
+  })
+
+  it('posts a branch with the chapter it leaves and the choice text', async () => {
+    const responseBody = {
+      node: { id: 2, title: 'Tower', content: '' },
+      edge: { id: 10, fromNodeId: 1, toNodeId: 2, label: 'Climb', displayOrder: 0 },
+    }
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => responseBody })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(createNode(3, {
+      authorId: 7,
+      title: 'Tower',
+      content: 'Hidden climb.',
+      fromNodeId: 1,
+      label: 'Climb',
+    })).resolves.toEqual(responseBody)
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/3/nodes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        authorId: 7,
+        title: 'Tower',
+        content: 'Hidden climb.',
+        fromNodeId: 1,
+        label: 'Climb',
+      }),
+    })
+  })
+
+  it('reports a chapter problem when the server responds with 400', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 400 }))
+
+    await expect(createNode(3, { authorId: 7, title: '' })).rejects.toThrow(/chapter title/i)
   })
 })

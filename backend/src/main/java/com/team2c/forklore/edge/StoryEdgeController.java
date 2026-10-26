@@ -19,14 +19,21 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/stories/{storyId}/edges")
 public class StoryEdgeController {
 
-    /** JSON body sent when linking two existing nodes. */
+    /**
+     * JSON body sent when linking two chapters that already exist.
+     *
+     * @param fromNodeId the chapter the reader is leaving
+     * @param toNodeId the chapter the reader arrives at
+     * @param label the choice text, or null when there is none
+     */
     public record CreateEdgeRequest(Long fromNodeId, Long toNodeId, String label) {
     }
 
-    /** JSON body returned for an edge. */
+    /** JSON body returned for one choice. */
     public record EdgeResponse(Long id, Long storyId, Long fromNodeId, Long toNodeId, String label,
             int displayOrder) {
 
+        /** Copies a saved edge into the JSON shape returned to the client. */
         public static EdgeResponse of(StoryEdge edge) {
             return new EdgeResponse(edge.getId(), edge.getStoryId(), edge.getFromNodeId(),
                     edge.getToNodeId(), edge.getLabel(), edge.getDisplayOrder());
@@ -66,11 +73,14 @@ public class StoryEdgeController {
     }
 
     /**
-     * Creates an edge between two existing nodes in a story.
+     * Creates a choice between two chapters that already exist.
      *
-     * @param storyId the story both nodes must belong to
-     * @param request the parent node, child node, and optional choice label
-     * @return 201 with the edge, 400 if the request is invalid, or 404 if the story does not exist
+     * <p>The new choice is placed after the choices that already leave the same chapter.
+     * A request that names the same chapter twice, or a chapter from another story, is rejected.
+     *
+     * @param storyId the story both chapters must belong to
+     * @param request the chapter being left, the chapter being arrived at, and the choice text
+     * @return 201 with the choice, 400 if the request is invalid, or 404 if the story does not exist
      */
     @PostMapping
     public ResponseEntity<EdgeResponse> createEdge(@PathVariable Long storyId,
@@ -78,6 +88,7 @@ public class StoryEdgeController {
         if (!stories.existsById(storyId)) {
             return ResponseEntity.notFound().build();
         }
+        // Missing chapter, a choice that returns to the same chapter, or a chapter from another story.
         if (request.fromNodeId() == null || request.toNodeId() == null
                 || request.fromNodeId().equals(request.toNodeId())
                 || storyNodes.findByIdAndStoryId(request.fromNodeId(), storyId).isEmpty()
@@ -85,6 +96,7 @@ public class StoryEdgeController {
             return ResponseEntity.badRequest().build();
         }
 
+        // First choice leaving this chapter is 0, because the lookup returns -1 when there are none.
         int displayOrder = edges.findMaxDisplayOrder(storyId, request.fromNodeId()) + 1;
         StoryEdge saved = edges.save(new StoryEdge(storyId, request.fromNodeId(), request.toNodeId(),
                 request.label(), displayOrder));

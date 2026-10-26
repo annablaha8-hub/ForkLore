@@ -1,0 +1,87 @@
+/* Cards are positioned by layoutStoryGraph. This file only paints them. */
+
+.story-graph-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.story-graph-page {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  overflow: auto;
+  padding-bottom: 24px;
+}
+
+.story-graph {
+  position: relative;
+}
+
+.story-graph-compact {
+  max-width: 100%;
+}
+
+.story-graph-edges {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none; /* Clicks pass through the arrows to the chapter cards. */
+}
+
+.story-graph-arrow {
+  fill: none;
+  stroke: #757575;
+  stroke-width: 1.5;
+}
+
+.story-graph-arrow-head {
+  fill: #757575;
+}
+
+.story-graph-label {
+  font-size: 12px;
+  fill: #fafafa;
+  stroke-width: 4px;
+}
+
+.story-graph-node {
+  position: absolute;
+  box-sizing: border-box;
+  width: var(--node-width);
+  height: var(--node-height);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  padding: 12px;
+  background: #1e1e1e;
+}
+
+.story-graph-node-selected {
+  border-color: #1976d2;
+}
+
+.story-graph-node-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.story-graph-start {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.story-graph-add {
+  width: 100%;
+}

@@ -52,7 +52,7 @@ describe('Home', () => {
     renderHome(alice)
 
     expect(screen.getByText('Welcome alice')).toBeInTheDocument()
-    expect(await screen.findByText('Lighthouse')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /lighthouse/i })).toHaveAttribute('href', '/stories/1')
     expect(screen.getByRole('button', { name: '+ Create Story' })).toBeInTheDocument()
   })
 

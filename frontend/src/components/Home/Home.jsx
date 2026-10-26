@@ -1,4 +1,4 @@
-import { Box, Button, Card, CardContent, Chip, Container, Stack, Typography } from '@mui/material'
+import { Box, Button, Card, CardActionArea, CardContent, Chip, Container, Stack, Typography } from '@mui/material'
 import { useEffect, useState } from 'react'
 import { Link as RouterLink } from 'react-router'
 
@@ -144,21 +144,27 @@ function Home() {
       <Box className="story-grid">
         {stories.map((story) => (
           <Card key={story.id} variant="outlined" className={`story-card story-card-${story.status.toLowerCase()}`}>
-            <CardContent className="story-card-content">
-              <Box className="story-card-top">
-                <Chip size="small" color="primary" label={story.role} />
-                <Typography variant="caption" className="story-card-status">
-                  {story.status.toLowerCase()}
+            <CardActionArea
+              component={RouterLink}
+              to={`/stories/${story.id}`}
+              state={{ title: story.title }}
+            >
+              <CardContent className="story-card-content">
+                <Box className="story-card-top">
+                  <Chip size="small" color="primary" label={story.role} />
+                  <Typography variant="caption" className="story-card-status">
+                    {story.status.toLowerCase()}
+                  </Typography>
+                </Box>
+                <Typography variant="h6" component="h3" className="story-card-title">
+                  {story.title}
                 </Typography>
-              </Box>
-              <Typography variant="h6" component="h3" className="story-card-title">
-                {story.title}
-              </Typography>
-              <Typography color="text.secondary" className="story-card-description">
-                {story.description || 'No description yet.'}
-              </Typography>
-              <Chip size="small" variant="outlined" label={story.visibility.toLowerCase()} />
-            </CardContent>
+                <Typography color="text.secondary" className="story-card-description">
+                  {story.description || 'No description yet.'}
+                </Typography>
+                <Chip size="small" variant="outlined" label={story.visibility.toLowerCase()} />
+              </CardContent>
+            </CardActionArea>
           </Card>
         ))}
       </Box>
