@@ -26,10 +26,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class StoryNodeController {
 
     /**
-     * JSON body sent by the client when creating a node.
+     * JSON body sent by the client when creating a chapter.
      *
-     * <p>{@code fromNodeId} is omitted for the story's first chapter. For every later chapter it
-     * is the node the author branched from, and an edge is created automatically.
+     * @param authorId the user writing the chapter
+     * @param title required chapter title
+     * @param content chapter text; an empty string is allowed, null is not
+     * @param fromNodeId omitted only for the opening chapter; otherwise the chapter being branched from
+     * @param label choice text for the new branch, ignored when {@code fromNodeId} is omitted
      */
     public record CreateNodeRequest(Long authorId, String title, String content, Long fromNodeId,
             String label) {
@@ -43,6 +46,7 @@ public class StoryNodeController {
     public record NodeResponse(Long id, Long storyId, Long authorId, String title, String content,
             LocalDateTime createdAt, LocalDateTime updatedAt) {
 
+        /** Copies a saved chapter into the JSON shape returned to the client. */
         static NodeResponse of(StoryNode node) {
             return new NodeResponse(node.getId(), node.getStoryId(), node.getAuthorId(),
                     node.getTitle(), node.getContent(), node.getCreatedAt(), node.getUpdatedAt());
@@ -152,9 +156,10 @@ public class StoryNodeController {
             return ResponseEntity.badRequest().build();
         }
 
-        // If the node is not the story's first chapter, create the node and the edge with requested parent node
+        // A later chapter is saved together with the choice that reaches it.
         StoryNode saved = storyNodes.save(
                 new StoryNode(storyId, request.authorId(), request.title(), request.content()));
+        // First choice leaving this chapter is 0, because the lookup returns -1 when there are none.
         int displayOrder = edges.findMaxDisplayOrder(storyId, request.fromNodeId()) + 1;
         StoryEdge edge = edges.save(new StoryEdge(storyId, request.fromNodeId(), saved.getId(),
                 request.label(), displayOrder));
@@ -227,6 +232,10 @@ public class StoryNodeController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * A chapter needs a non-blank title. The body may be empty, since the graph is only a table
+     * of contents until the editor exists, but it may not be missing.
+     */
     private static boolean isValid(String title, String content) {
         return title != null && !title.isBlank() && content != null;
     }

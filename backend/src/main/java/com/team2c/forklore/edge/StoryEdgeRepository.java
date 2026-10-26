@@ -38,20 +38,22 @@ public interface StoryEdgeRepository extends JpaRepository<StoryEdge, Long> {
     int findMaxDisplayOrder(@Param("storyId") Long storyId, @Param("fromNodeId") Long fromNodeId);
 
     /**
-     * Checks if an edge exists leaving a node. Checks if a node has children.
+     * Reports whether a chapter still has branches. Used to refuse deleting a chapter that is
+     * not a leaf.
      *
      * @param storyId the story's id
-     * @param fromNodeId the parent node's id
-     * @return true if an edge exists, false otherwise
+     * @param fromNodeId the chapter that would be deleted
+     * @return true when any choice leaves that chapter
      */
     boolean existsByStoryIdAndFromNodeId(Long storyId, Long fromNodeId);
 
     /**
-     * Finds all edges leaving a node. This will be useful for deletion of a node and its edges.
+     * Finds every choice that arrives at a chapter. Used when deleting a leaf, and when checking
+     * that deleting one choice would not leave the chapter unreachable.
      *
      * @param storyId the story's id
-     * @param toNodeId the node's id
-     * @return the edges, possibly empty
+     * @param toNodeId the chapter being arrived at, not the chapter being left
+     * @return the incoming choices, possibly empty
      */
     List<StoryEdge> findByStoryIdAndToNodeId(Long storyId, Long toNodeId);
 }
