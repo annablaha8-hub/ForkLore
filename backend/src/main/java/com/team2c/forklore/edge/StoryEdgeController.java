@@ -113,7 +113,8 @@ public class StoryEdgeController {
             return ResponseEntity.notFound().build();
         }
 
-        // Check if the destination would be left with no incoming edge. The start node is the exception: it stays reachable with no incoming edges.
+        // Check if the destination would be left with no incoming edge. 
+        // The start node is the exception: it stays reachable with no incoming edges.
         Story story = stories.findById(storyId).orElseThrow();
         boolean destinationIsStart = edge.getToNodeId().equals(story.getStartNodeId());
         int incoming = edges.findByStoryIdAndToNodeId(storyId, edge.getToNodeId()).size();

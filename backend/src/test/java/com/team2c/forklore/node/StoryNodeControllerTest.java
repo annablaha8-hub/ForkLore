@@ -295,6 +295,46 @@ class StoryNodeControllerTest {
         assertEquals(0, edges.findByStoryId(story.getId()).size());
     }
 
+    /** Deleting a leaf removes all its incoming edges, including edges from multiple parents. */
+    @Test
+    void deletesLeafAndAllIncomingEdges() throws Exception {
+        StoryNode secondParent = storyNodes.saveAndFlush(
+                new StoryNode(story.getId(), author.getId(), "Branch", "A second route."));
+        StoryNode leaf = storyNodes.saveAndFlush(
+                new StoryNode(story.getId(), author.getId(), "Ending", "The end."));
+        edges.saveAndFlush(
+                new StoryEdge(story.getId(), existing.getId(), secondParent.getId(), "Branch", 0));
+        edges.saveAndFlush(
+                new StoryEdge(story.getId(), existing.getId(), leaf.getId(), "First route", 1));
+        edges.saveAndFlush(
+                new StoryEdge(story.getId(), secondParent.getId(), leaf.getId(), "Second route", 0));
+
+        mockMvc.perform(delete(nodeUrl(story.getId(), leaf.getId())))
+                .andExpect(status().isNoContent());
+
+        assertTrue(storyNodes.findById(leaf.getId()).isEmpty());
+        assertEquals(1, edges.findByStoryId(story.getId()).size());
+        assertEquals(secondParent.getId(), edges.findByStoryId(story.getId()).get(0).getToNodeId());
+    }
+
+    /** A node cannot be deleted through another story's URL. */
+    @Test
+    void deleteReturns404ForWrongStory() throws Exception {
+        mockMvc.perform(delete(nodeUrl(otherStory.getId(), existing.getId())))
+                .andExpect(status().isNotFound());
+
+        assertTrue(storyNodes.findById(existing.getId()).isPresent());
+    }
+
+    /** Deleting an unknown node returns 404 without changing the story. */
+    @Test
+    void deleteReturns404ForMissingNode() throws Exception {
+        mockMvc.perform(delete(nodeUrl(story.getId(), MISSING_ID)))
+                .andExpect(status().isNotFound());
+
+        assertEquals(1, storyNodes.findByStoryId(story.getId()).size());
+    }
+
     /** A node that still branches to other chapters cannot be deleted. */
     @Test
     void deleteRejectsNodeWithChildren() throws Exception {
