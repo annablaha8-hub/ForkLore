@@ -1,10 +1,9 @@
 package com.team2c.forklore.collaborator;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
@@ -17,7 +16,7 @@ public class Collaborator {
     @EmbeddedId
     private CollaboratorId id;
 
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = CollaboratorRoleConverter.class)
     @Column(nullable = false)
     private CollaboratorRole role;
 
