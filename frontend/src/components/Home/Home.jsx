@@ -1,4 +1,4 @@
-import { Box, Button, Card, CardActionArea, CardContent, Chip, Container, Stack, Typography } from '@mui/material'
+import { Box, Button, Card, CardActionArea, CardActions, CardContent, Chip, Container, Stack, Typography } from '@mui/material'
 import { useEffect, useState } from 'react'
 import { Link as RouterLink } from 'react-router'
 
@@ -6,6 +6,7 @@ import logo from '../../assets/logo.png'
 import { useAuth } from '../../auth/useAuth'
 import { getStories } from '../../services/api'
 import CreateStoryDialog from '../CreateStoryDialog/CreateStoryDialog'
+import EditStoryDialog from '../EditStoryDialog/EditStoryDialog'
 import UserMenu from '../UserMenu/UserMenu'
 import './Home.css'
 
@@ -25,6 +26,7 @@ function Home() {
   // never sees the previous user's list while their own is loading
   const [loaded, setLoaded] = useState({ userId: null, stories: [], error: '' })
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [editingStory, setEditingStory] = useState(null)
   // How visible the header banner is. It fades as the page scrolls down, and CSS brings it back
   // to full strength while the pointer is over it
   const [headerOpacity, setHeaderOpacity] = useState(1)
@@ -165,6 +167,17 @@ function Home() {
                 <Chip size="small" variant="outlined" label={story.visibility.toLowerCase()} />
               </CardContent>
             </CardActionArea>
+            {story.role !== 'viewer' && (
+              <CardActions>
+                <Button
+                  size="small"
+                  aria-label={`Edit ${story.title}`}
+                  onClick={() => setEditingStory(story)}
+                >
+                  Edit
+                </Button>
+              </CardActions>
+            )}
           </Card>
         ))}
       </Box>
@@ -174,6 +187,22 @@ function Home() {
         onClose={() => setIsDialogOpen(false)}
         onCreated={(story) => setLoaded({ userId: user.id, stories: [story, ...stories], error: '' })}
       />
+
+      {editingStory && (
+        <EditStoryDialog
+          key={editingStory.id}
+          open
+          story={editingStory}
+          onClose={() => setEditingStory(null)}
+          onUpdated={(updated) =>
+            setLoaded({
+              userId: user.id,
+              stories: stories.map((s) => (s.id === updated.id ? updated : s)),
+              error: '',
+            })
+          }
+        />
+      )}
     </Container>
   )
 }
