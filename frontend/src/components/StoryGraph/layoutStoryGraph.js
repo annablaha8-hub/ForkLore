@@ -1,7 +1,7 @@
 /** Card sizes for the full-page graph and the smaller graph that will sit beside the editor. */
 const LAYOUTS = {
-  full: { nodeWidth: 220, nodeHeight: 132, gapX: 56, gapY: 88 },
-  compact: { nodeWidth: 200, nodeHeight: 124, gapX: 28, gapY: 64 },
+  full: { nodeWidth: 220, nodeHeight: 172, gapX: 56, gapY: 88 },
+  compact: { nodeWidth: 200, nodeHeight: 164, gapX: 28, gapY: 64 },
 }
 
 /**

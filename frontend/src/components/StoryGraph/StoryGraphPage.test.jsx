@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,6 +7,10 @@ import StoryGraphPage from './StoryGraphPage'
 
 const alice = { id: 7, username: 'alice' }
 
+/**
+ * Renders the StoryGraphPage component with the given user.
+ * @param {Object} user - The user object to provide in the AuthContext.
+ */
 function renderPage(user = alice) {
   render(
     <AuthContext.Provider value={{ user, setUser: vi.fn() }}>
@@ -19,17 +23,43 @@ function renderPage(user = alice) {
   )
 }
 
-function stubFetch({ nodes = [], edges = [], created, ok = true, status = 200 } = {}) {
-  vi.stubGlobal('fetch', vi.fn((url, options = {}) => {
-    const body = options.method === 'POST'
-      ? created
-      : String(url).includes('/edges') ? edges : nodes
+/**
+ * Stubs the global fetch function to return predefined responses for nodes and edges.
+ * @param {Object} options - The options for the fetch mock.
+ * @param {Array} options.nodes - The nodes to return for GET requests to /nodes.
+ * @param {Array} options.edges - The edges to return for GET requests to /edges.
+ * @param {Object} options.created - The response to return for POST requests.
+ * @param {Object} options.updated - The response to return for PUT requests.
+ * @param {Object} options.connected - The response to return for POST requests to /edges.
+ * @returns The fetch mock function.
+ */
+function stubFetch({
+  nodes = [],
+  edges = [],
+  created,
+  updated,
+  connected,
+  ok = true,
+  status = 200,
+} = {}) {
+  const fetchMock = vi.fn((url, options = {}) => {
+    const isEdges = String(url).includes('/edges')
+    if (options.method === 'DELETE') {
+      return Promise.resolve({ ok, status: 204 })
+    }
+    const body = options.method === 'PUT'
+      ? updated
+      : options.method === 'POST'
+        ? isEdges ? connected : created
+        : isEdges ? edges : nodes
     return Promise.resolve({
       ok,
       status,
       json: async () => body,
     })
-  }))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
 }
 
 describe('StoryGraphPage', () => {
@@ -113,5 +143,76 @@ describe('StoryGraphPage', () => {
 
     expect(await screen.findByText('Tower')).toBeInTheDocument()
     expect(screen.getByText('Climb')).toBeInTheDocument()
+  })
+
+  it('edits a chapter title and content', async () => {
+    const updated = { id: 2, title: 'High Tower', content: 'Old.' }
+    const fetchMock = stubFetch({
+      nodes: [{ id: 1, title: 'Arrival', content: '' }, { id: 2, title: 'Tower', content: 'Old.' }],
+      edges: [{ id: 10, fromNodeId: 1, toNodeId: 2, label: 'Climb' }],
+      updated,
+    })
+    renderPage()
+
+    await screen.findByText('Tower')
+    const towerCard = screen.getByText('Tower').closest('article')
+    fireEvent.click(within(towerCard).getByRole('button', { name: /edit/i }))
+    expect(screen.getByLabelText(/chapter title/i)).toHaveValue('Tower')
+    expect(screen.queryByLabelText(/chapter content/i)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/chapter title/i), { target: { value: 'High Tower' } })
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+
+    expect(await screen.findByText('High Tower')).toBeInTheDocument()
+    expect(screen.getByText('High Tower').closest('article')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/3/nodes/2', expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({ title: 'High Tower', content: 'Old.' }),
+    }))
+    expect(screen.queryByRole('heading', { name: 'Edit chapter' })).not.toBeInTheDocument()
+  })
+
+  it('confirms deletion of a leaf chapter and updates the graph', async () => {
+    stubFetch({
+      nodes: [{ id: 1, title: 'Arrival', content: '' }, { id: 2, title: 'Tower', content: '' }],
+      edges: [{ id: 10, fromNodeId: 1, toNodeId: 2, label: 'Climb' }],
+    })
+    renderPage()
+
+    await screen.findByText('Tower')
+    const towerCard = screen.getByText('Tower').closest('article')
+    fireEvent.click(within(towerCard).getByRole('button', { name: /delete chapter tower/i }))
+    expect(screen.getByRole('heading', { name: /delete chapter/i })).toBeInTheDocument()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /delete chapter/i }))
+    })
+
+    expect(screen.queryByText('Tower')).not.toBeInTheDocument()
+    expect(screen.getByText('Arrival')).toBeInTheDocument()
+  })
+
+  it('connects existing chapters when the destination already has an incoming choice', async () => {
+    stubFetch({
+      nodes: [
+        { id: 1, title: 'Arrival', content: '' },
+        { id: 2, title: 'Tower', content: '' },
+        { id: 3, title: 'Cellar', content: '' },
+      ],
+      edges: [
+        { id: 10, fromNodeId: 1, toNodeId: 2, label: 'Climb' },
+        { id: 11, fromNodeId: 1, toNodeId: 3, label: 'Descend' },
+      ],
+      connected: { id: 12, fromNodeId: 2, toNodeId: 3, label: 'Return', displayOrder: 0 },
+    })
+    renderPage()
+
+    await screen.findByText('Tower')
+    const towerCard = screen.getByText('Tower').closest('article')
+    fireEvent.click(within(towerCard).getByRole('button', { name: /connect/i }))
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /destination chapter/i }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Cellar' }))
+    fireEvent.change(screen.getByLabelText(/choice text/i), { target: { value: 'Return' } })
+    fireEvent.click(screen.getByRole('button', { name: /connect chapters/i }))
+
+    expect(await screen.findByText('Return')).toBeInTheDocument()
   })
 })

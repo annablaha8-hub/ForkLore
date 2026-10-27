@@ -15,6 +15,9 @@ import './StoryGraph.css'
  * @param onSelectNode called with the id of the clicked chapter
  * @param onAddBranch called with the id of the chapter the new one should branch from.
  *   That id is never null: the opening chapter is created by the page, not by this button.
+ * @param onEditNode called with the id of the chapter to edit
+ * @param onDeleteNode called with the id of an eligible leaf chapter to delete
+ * @param onConnectNode called with the id of the source chapter for an existing-node connection
  */
 function StoryGraph({
   nodes,
@@ -23,12 +26,16 @@ function StoryGraph({
   selectedNodeId,
   onSelectNode,
   onAddBranch,
+  onEditNode,
+  onDeleteNode,
+  onConnectNode,
 }) {
   // useId can contain ":", which is not valid inside an SVG url(#id) reference.
   const markerId = useId().replace(/:/g, '')
   const { positions, width, height, nodeWidth, nodeHeight } = layoutStoryGraph(nodes, edges, layout)
   // Chapters named as a destination already have an incoming choice, so they are not the start.
   const childIds = new Set(edges.map((edge) => edge.toNodeId))
+  const parentIds = new Set(edges.map((edge) => edge.fromNodeId))
 
   return (
     <div
@@ -81,6 +88,7 @@ function StoryGraph({
           return null
         }
         const isStart = !childIds.has(node.id)
+        const isLeaf = !parentIds.has(node.id)
         const isSelected = node.id === selectedNodeId
         return (
           <article
@@ -92,9 +100,39 @@ function StoryGraph({
               {isStart && <span className="story-graph-start">Start</span>}
               <span>{node.title}</span>
             </button>
-            <button type="button" className="story-graph-add" onClick={() => onAddBranch(node.id)}>
-              + Add branch
-            </button>
+            <div className="story-graph-actions">
+              <button
+                type="button"
+                aria-label={`Add branch from ${node.title}`}
+                onClick={() => onAddBranch(node.id)}
+              >
+                + Add branch
+              </button>
+              <button
+                type="button"
+                aria-label={`Edit chapter ${node.title}`}
+                onClick={() => onEditNode(node.id)}
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                aria-label={`Connect from ${node.title}`}
+                onClick={() => onConnectNode(node.id)}
+              >
+                Connect
+              </button>
+              {!isStart && isLeaf && (
+                <button
+                  type="button"
+                  className="story-graph-delete"
+                  aria-label={`Delete chapter ${node.title}`}
+                  onClick={() => onDeleteNode(node.id)}
+                >
+                  Delete
+                </button>
+              )}
+            </div>
           </article>
         )
       })}
