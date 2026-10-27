@@ -9,6 +9,7 @@ import {
   getNodes,
   getStories,
   login,
+  updateStory,
 } from './api'
 
 // This is the test for the login api service. It verifies that the login function correctly posts 
