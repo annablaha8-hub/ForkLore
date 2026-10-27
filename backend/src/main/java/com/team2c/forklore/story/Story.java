@@ -145,4 +145,18 @@ public class Story {
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
     }
+
+
+    /**
+     * Replaces the fields an author can change from the story editor.
+     *
+     * @param title the new title
+     * @param description the new description, may be null
+     * @param status the new publication state
+     */
+    public void edit(String title, String description, StoryStatus status) {
+        this.title = title;
+        this.description = description;
+        this.status = status;
+    }
 }
