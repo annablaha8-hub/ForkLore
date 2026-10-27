@@ -290,3 +290,27 @@ describe('story graph API service', () => {
     await expect(createNode(3, { authorId: 7, title: '' })).rejects.toThrow(/chapter title/i)
   })
 })
+
+// Tests for updating story meta data
+describe('update story API service', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('puts the new fields and returns the updated story', async () => {
+    const responseBody = { id: 3, title: 'New', status: 'PUBLISHED' }
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => responseBody })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(updateStory(7, 3, { title: 'New', description: 'd', status: 'PUBLISHED' }))
+      .resolves.toEqual(responseBody)
+    expect(fetchMock).toHaveBeenCalledWith('/api/users/7/stories/3', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'New', description: 'd', status: 'PUBLISHED' }),
+    })
+  })
+
+  it('reports a permission problem on 403', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }))
+    await expect(updateStory(7, 3, { title: 'x', status: 'DRAFT' })).rejects.toThrow(/permission/i)
+  })
+})
