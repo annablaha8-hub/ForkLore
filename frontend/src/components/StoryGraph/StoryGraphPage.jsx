@@ -100,7 +100,9 @@ function StoryGraphPage() {
               {title}
             </Typography>
             <Typography className="home-subtitle">
-              Choose a chapter, or add a branch.
+              Choose a chapter, or add a branch. The start chapter cannot be deleted; only leaf
+              chapters can be deleted. Connections between existing chapters require a destination
+              that already has an incoming choice.
             </Typography>
           </Box>
         </Box>

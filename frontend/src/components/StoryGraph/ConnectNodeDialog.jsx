@@ -54,6 +54,10 @@ function ConnectNodeDialog({ sourceNode, candidates, onClose, onSubmit }) {
         <DialogTitle>Connect existing chapters</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
           <p>From: {sourceNode?.title}</p>
+          <p>
+            Choose a different chapter that already has an incoming choice. This avoids creating
+            a disconnected start or splitting the story graph.
+          </p>
           {candidates.length > 0 ? (
             <TextField
               required

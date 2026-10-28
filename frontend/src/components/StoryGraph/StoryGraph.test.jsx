@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -84,6 +85,30 @@ describe('StoryGraph', () => {
     expect(onDeleteNode).toHaveBeenCalledWith(2)
   })
 
+  it('does not offer deletion for a chapter with children', () => {
+    const start = { id: 1, title: 'Arrival' }
+    const middle = { id: 2, title: 'Tower' }
+    const leaf = { id: 3, title: 'Cellar' }
+    render(
+      <StoryGraph
+        nodes={[start, middle, leaf]}
+        edges={[
+          { id: 10, fromNodeId: 1, toNodeId: 2 },
+          { id: 11, fromNodeId: 2, toNodeId: 3 },
+        ]}
+        onSelectNode={vi.fn()}
+        onAddBranch={vi.fn()}
+        onEditNode={vi.fn()}
+        onDeleteNode={vi.fn()}
+        onConnectNode={vi.fn()}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: /delete chapter arrival/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /delete chapter tower/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /delete chapter cellar/i })).toBeInTheDocument()
+  })
+
   it('leaves a blank choice off the arrow', () => {
     const { container } = render(
       <StoryGraph
@@ -109,5 +134,15 @@ describe('StoryGraph', () => {
     )
 
     expect(container.querySelector('.story-graph')).toHaveClass('story-graph-compact')
+  })
+
+  it('defines readable light and dark graph color tokens', () => {
+    const stylesheet = readFileSync('src/components/StoryGraph/StoryGraph.css', 'utf8')
+
+    expect(stylesheet).toContain('--graph-card: #fff')
+    expect(stylesheet).toContain('--graph-delete: #b3261e')
+    expect(stylesheet).toContain('@media (prefers-color-scheme: dark)')
+    expect(stylesheet).toContain('--graph-card: #1e1e1e')
+    expect(stylesheet).toContain('--graph-delete: #ffb4ab')
   })
 })

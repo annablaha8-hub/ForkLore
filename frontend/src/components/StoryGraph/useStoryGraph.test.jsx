@@ -24,17 +24,26 @@ function renderGraphHook(user = alice, storyId = 1) {
 
 /**
  * Stubs the global fetch function to return predefined responses for nodes and edges.
- * @param {Object} options - The options for the fetch mock.
- * @param {Array} options.nodes - The nodes to return for GET requests to /nodes.
- * @param {Array} options.edges - The edges to return for GET requests to /edges.
- * @param {Object} options.created - The response to return for POST requests.
- * @param {Object} options.updated - The response to return for PUT requests.
- * @param {Object} options.connected - The response to return for POST requests to /edges.
- * @returns The fetch mock function.
+ * @param {Object} options configured mock data and an optional failing mutation
+ * @returns the fetch mock function
  */
-function stubFetch({ nodes = [], edges = [], created, updated, connected } = {}) {
+function stubFetch({
+  nodes = [],
+  edges = [],
+  created,
+  updated,
+  connected,
+  failure,
+} = {}) {
   const fetchMock = vi.fn((url, options = {}) => {
     const isEdges = String(url).includes('/edges')
+    if (
+      failure
+      && options.method === failure.method
+      && (!failure.path || String(url).includes(failure.path))
+    ) {
+      return Promise.resolve({ ok: false, status: failure.status ?? 400 })
+    }
     if (options.method === 'DELETE') {
       return Promise.resolve({ ok: true, status: 204 })
     }
@@ -198,6 +207,35 @@ describe('useStoryGraph', () => {
     })
   })
 
+  it('deletes a leaf and every incoming choice when it has multiple parents', async () => {
+    const fetchMock = stubFetch({
+      nodes: [
+        { id: 1, title: 'Arrival' },
+        { id: 2, title: 'Tower' },
+        { id: 3, title: 'Cellar' },
+        { id: 4, title: 'Ending' },
+      ],
+      edges: [
+        { id: 10, fromNodeId: 1, toNodeId: 2 },
+        { id: 11, fromNodeId: 1, toNodeId: 3 },
+        { id: 12, fromNodeId: 2, toNodeId: 4 },
+        { id: 13, fromNodeId: 3, toNodeId: 4 },
+      ],
+    })
+    const { result } = renderGraphHook()
+    await waitFor(() => expect(result.current.nodes).toHaveLength(4))
+
+    await act(async () => {
+      await result.current.removeChapter(4)
+    })
+
+    expect(result.current.nodes.map((node) => node.id)).toEqual([1, 2, 3])
+    expect(result.current.edges.map((edge) => edge.id)).toEqual([10, 11])
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/nodes/4', expect.objectContaining({
+      method: 'DELETE',
+    }))
+  })
+
   it.each([
     ['the start chapter', [{ id: 1, title: 'Arrival' }], [], 1],
     [
@@ -263,5 +301,58 @@ describe('useStoryGraph', () => {
       '/api/stories/1/edges',
       expect.objectContaining({ method: 'POST' }),
     )
+  })
+
+  it.each([
+    ['a self-connection', 2, 2, /different existing chapter/i],
+    ['a duplicate connection', 1, 2, /already connected/i],
+  ])('refuses %s', async (_description, fromNodeId, toNodeId, message) => {
+    const fetchMock = stubFetch({
+      nodes: [{ id: 1, title: 'Arrival' }, { id: 2, title: 'Tower' }],
+      edges: [{ id: 10, fromNodeId: 1, toNodeId: 2 }],
+    })
+    const { result } = renderGraphHook()
+    await waitFor(() => expect(result.current.nodes).toHaveLength(2))
+
+    await expect(act(async () => {
+      await result.current.connectChapters({ fromNodeId, toNodeId, label: 'Again' })
+    })).rejects.toThrow(message)
+    expect(result.current.edges).toEqual([{ id: 10, fromNodeId: 1, toNodeId: 2 }])
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      '/api/stories/1/edges',
+      expect.objectContaining({ method: 'POST' }),
+    )
+  })
+
+  it.each([
+    ['edit', { method: 'PUT', path: '/nodes/2' }],
+    ['delete', { method: 'DELETE', path: '/nodes/2' }],
+    ['connect', { method: 'POST', path: '/edges' }],
+  ])('keeps graph data unchanged when a %s request fails', async (action, failure) => {
+    const nodes = [
+      { id: 1, title: 'Arrival', content: '' },
+      { id: 2, title: 'Tower', content: 'Keep this text.' },
+      { id: 3, title: 'Cellar', content: '' },
+    ]
+    const edges = [
+      { id: 10, fromNodeId: 1, toNodeId: 2 },
+      { id: 11, fromNodeId: 1, toNodeId: 3 },
+    ]
+    stubFetch({ nodes, edges, failure: { ...failure, status: 500 } })
+    const { result } = renderGraphHook()
+    await waitFor(() => expect(result.current.nodes).toHaveLength(3))
+
+    await expect(act(async () => {
+      if (action === 'edit') {
+        await result.current.editChapter(2, { title: 'Changed' })
+      } else if (action === 'delete') {
+        await result.current.removeChapter(2)
+      } else {
+        await result.current.connectChapters({ fromNodeId: 2, toNodeId: 3, label: 'Return' })
+      }
+    })).rejects.toThrow('Request failed with status 500.')
+
+    expect(result.current.nodes).toEqual(nodes)
+    expect(result.current.edges).toEqual(edges)
   })
 })
