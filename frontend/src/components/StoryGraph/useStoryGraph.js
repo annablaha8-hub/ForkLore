@@ -4,11 +4,11 @@ import { useAuth } from '../../auth/useAuth'
 import { createNode, getEdges, getNodes } from '../../services/api'
 
 /**
- * Loads a story's chapters and choices, and adds a chapter.
+ * Loads a story's chapters and choices, adds a chapter, and applies saved edits to a chapter or a choice.
  *
  * @param storyId id from the route. The page is loading until the stored result is for this id,
  *   which covers the first visit and a switch to another story.
- * @returns chapters, choices, error, isLoading, and addChapter
+ * @returns chapters, choices, error, isLoading, addChapter, updateChapter, and updateChoice
  */
 export function useStoryGraph(storyId) {
   const { user } = useAuth()
@@ -78,5 +78,31 @@ export function useStoryGraph(storyId) {
     return created
   }, [nodes.length, storyId, user])
 
-  return { nodes, edges, error, isLoading: !isCurrent, addChapter }
+  /** Replaces a chapter with its saved version so the graph shows the new title. */
+  const updateChapter = useCallback((updated) => {
+    setLoaded((current) => {
+      if (current?.storyId !== storyId) {
+        return current
+      }
+      return {
+        ...current,
+        nodes: current.nodes.map((node) => (node.id === updated.id ? updated : node)),
+      }
+    })
+  }, [storyId])
+
+  /** Replaces a choice with its saved version so the graph shows the new branch text. */
+  const updateChoice = useCallback((updated) => {
+    setLoaded((current) => {
+      if (current?.storyId !== storyId) {
+        return current
+      }
+      return {
+        ...current,
+        edges: current.edges.map((edge) => (edge.id === updated.id ? updated : edge)),
+      }
+    })
+  }, [storyId])
+
+  return { nodes, edges, error, isLoading: !isCurrent, addChapter, updateChapter, updateChoice }
 }
