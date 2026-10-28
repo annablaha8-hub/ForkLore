@@ -68,11 +68,6 @@ function ConnectNodeDialog({ sourceNode, candidates, onClose, onSubmit }) {
               value={toNodeId}
               onChange={(event) => setToNodeId(event.target.value)}
               disabled={isSubmitting}
-              SelectProps={{
-                SelectDisplayProps: {
-                  'aria-disabled': isSubmitting ? 'true' : undefined,
-                },
-              }}
             >
               {
                // Render the list of candidate destination chapters

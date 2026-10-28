@@ -113,7 +113,8 @@ describe('ConnectNodeDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /connect chapters/i }))
 
     expect(await screen.findByRole('button', { name: /connecting/i })).toBeDisabled()
-    expect(screen.getByLabelText(/destination chapter/i)).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('combobox', { name: /destination chapter/i }))
+      .toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByLabelText(/choice text/i)).toBeDisabled()
 
     const dialog = screen.getByRole('dialog', { name: /connect existing chapters/i })
