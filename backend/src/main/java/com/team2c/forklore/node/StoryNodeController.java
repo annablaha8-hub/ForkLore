@@ -6,6 +6,7 @@ import com.team2c.forklore.edge.StoryEdgeRepository;
 import com.team2c.forklore.story.Story;
 import com.team2c.forklore.story.StoryRepository;
 import com.team2c.forklore.user.UserRepository;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -24,6 +25,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/stories/{storyId}/nodes")
 public class StoryNodeController {
+
+    /**
+     * Largest chapter text, in UTF-8 bytes, that the {@code content} TEXT column can hold. Counted
+     * in bytes because accented letters and emoji take more than one byte each.
+     */
+    static final int MAX_CONTENT_BYTES = 65_535;
 
     /**
      * JSON body sent by the client when creating a chapter.
@@ -123,8 +130,8 @@ public class StoryNodeController {
      *
      * @param storyId the story to add the node to
      * @param request the author, title, content, optional parent node and choice label
-     * @return 201 with the node and optional edge, 400 if the request is invalid, or 404 if the
-     *     story does not exist
+     * @return 201 with the node and optional edge, 400 if the request is invalid (including content
+     *     over {@value #MAX_CONTENT_BYTES} bytes), or 404 if the story does not exist
      */
     @PostMapping
     @Transactional
@@ -173,8 +180,9 @@ public class StoryNodeController {
      * @param storyId the story the node must belong to
      * @param nodeId the node's id
      * @param request the new title and content
-     * @return 200 with the updated node, 400 if a field is missing or the title is blank, or 404
-     *     if the story does not exist or the node is not in it
+     * @return 200 with the updated node, 400 if a field is missing, the title is blank, or the content
+     *     is over {@value #MAX_CONTENT_BYTES} bytes, or 404 if the story does not exist or the
+     *     node is not in it
      */
     @PutMapping("/{nodeId}")
     public ResponseEntity<NodeResponse> updateStoryNode(@PathVariable Long storyId,
@@ -233,10 +241,12 @@ public class StoryNodeController {
     }
 
     /**
-     * A chapter needs a non-blank title. The body may be empty, since the graph is only a table
-     * of contents until the editor exists, but it may not be missing.
+     * A chapter needs a non-blank title. The body may be empty, since a chapter can be created
+     * before any text is written, but it may not be missing or longer than
+     * {@link #MAX_CONTENT_BYTES} bytes.
      */
     private static boolean isValid(String title, String content) {
-        return title != null && !title.isBlank() && content != null;
+        return title != null && !title.isBlank() && content != null
+                && content.getBytes(StandardCharsets.UTF_8).length <= MAX_CONTENT_BYTES;
     }
 }
