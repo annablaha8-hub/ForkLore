@@ -146,34 +146,47 @@
   top: 6px;
   right: 7px;
   display: flex;
-  gap: 4px;
+  gap: 2px;
 }
 
-.story-graph-node-tools button {
-  padding: 2px 6px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg);
+.story-graph-node-tools .MuiIconButton-root {
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
   color: var(--text);
-  font: inherit;
-  font-size: 0.6875rem;
-  line-height: 1.4;
-  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
-.story-graph-node-tools button:hover {
+.story-graph-node-tools .MuiIconButton-root:hover {
   border-color: var(--accent);
+  background: var(--accent-bg);
   color: var(--accent);
 }
 
-.story-graph-node-tools button:focus-visible,
+.story-graph-node-tools .MuiIconButton-root:focus-visible,
 .story-graph-add:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-.story-graph-node-tools .story-graph-delete {
+.story-graph-node-tools .story-graph-delete.MuiIconButton-root {
   color: color-mix(in srgb, #b3261e 58%, var(--text-h));
+}
+
+.story-graph-node-tools .story-graph-delete.MuiIconButton-root:hover {
+  border-color: color-mix(in srgb, #b3261e 30%, var(--border));
+  background: color-mix(in srgb, #b3261e 10%, var(--bg));
+  color: #b3261e;
+}
+
+@media (hover: none) {
+  .story-graph-node-tools .MuiIconButton-root {
+    background: var(--bg);
+    border-color: var(--border);
+  }
 }
 
 .story-graph-add {

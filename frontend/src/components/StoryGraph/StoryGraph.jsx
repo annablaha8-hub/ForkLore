@@ -1,3 +1,7 @@
+import AddLinkIcon from '@mui/icons-material/AddLink'
+import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
+import IconButton from '@mui/material/IconButton'
+import Tooltip from '@mui/material/Tooltip'
 import { useId, useMemo } from 'react'
 
 import { layoutStoryEdges, layoutStoryGraph } from './layoutStoryGraph'
@@ -78,24 +82,29 @@ function StoryGraph({
               <span>{node.title}</span>
             </button>
             <div className="story-graph-node-tools">
-              <button
-                type="button"
-                aria-label={`Connect from ${node.title}`}
-                title="Connect to an existing chapter"
-                onClick={() => onConnectNode(node.id)}
-              >
-                Connect
-              </button>
-              {!isStart && isLeaf && (
-                <button
+              <Tooltip title="Connect to an existing chapter" enterTouchDelay={0}>
+                <IconButton
                   type="button"
-                  className="story-graph-delete"
-                  aria-label={`Delete chapter ${node.title}`}
-                  title="Delete leaf chapter"
-                  onClick={() => onDeleteNode(node.id)}
+                  className="story-graph-connect"
+                  aria-label={`Connect from ${node.title}`}
+                  onClick={() => onConnectNode(node.id)}
+                  size="small"
                 >
-                  Delete
-                </button>
+                  <AddLinkIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+              {!isStart && isLeaf && (
+                <Tooltip title="Delete leaf chapter" enterTouchDelay={0}>
+                  <IconButton
+                    type="button"
+                    className="story-graph-delete"
+                    aria-label={`Delete chapter ${node.title}`}
+                    onClick={() => onDeleteNode(node.id)}
+                    size="small"
+                  >
+                    <DeleteOutlinedIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
               )}
             </div>
             <button

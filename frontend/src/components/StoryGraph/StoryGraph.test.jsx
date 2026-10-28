@@ -82,6 +82,19 @@ describe('StoryGraph', () => {
     expect(onDeleteNode).toHaveBeenCalledWith(2)
   })
 
+  it('uses labeled icon buttons for connect and delete actions', () => {
+    renderGraph()
+
+    const connect = screen.getByRole('button', { name: 'Connect from Tower' })
+    const deleteChapter = screen.getByRole('button', { name: 'Delete chapter Tower' })
+    expect(connect).toHaveClass('story-graph-connect')
+    expect(deleteChapter).toHaveClass('story-graph-delete')
+    expect(connect.querySelector('svg')).toBeInTheDocument()
+    expect(deleteChapter.querySelector('svg')).toBeInTheDocument()
+    expect(connect).not.toHaveTextContent('Connect')
+    expect(deleteChapter).not.toHaveTextContent('Delete')
+  })
+
   it('does not offer deletion for a chapter with children', () => {
     const start = { id: 1, title: 'Arrival' }
     const middle = { id: 2, title: 'Tower' }
