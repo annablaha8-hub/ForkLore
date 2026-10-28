@@ -361,6 +361,83 @@ class StoryNodeControllerTest {
                 .andExpect(status().isNotFound());
     }
 
+    /** Markdown formatting is stored as plain text and comes back unchanged. */
+    @Test
+    void updateKeepsMarkdownContentUnchanged() throws Exception {
+        String markdown = "# Chapter\\n\\nSome **bold** and *italic* text.\\n\\n- one\\n- two";
+
+        mockMvc.perform(put(nodeUrl(story.getId(), existing.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("Opening", markdown)))
+                .andExpect(status().isOk());
+
+        assertEquals("# Chapter\n\nSome **bold** and *italic* text.\n\n- one\n- two",
+                storyNodes.findById(existing.getId()).orElseThrow().getContent());
+    }
+
+    /** Saving without a content field is rejected and leaves the node unchanged. */
+    @Test
+    void updateRejectsMissingContent() throws Exception {
+        mockMvc.perform(put(nodeUrl(story.getId(), existing.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Opening\"}"))
+                .andExpect(status().isBadRequest());
+
+        assertEquals("Once upon a time",
+                storyNodes.findById(existing.getId()).orElseThrow().getContent());
+    }
+
+    /** Content of exactly the largest size the column holds is accepted. */
+    @Test
+    void updateAcceptsContentAtSizeLimit() throws Exception {
+        String atLimit = "a".repeat(StoryNodeController.MAX_CONTENT_BYTES);
+
+        mockMvc.perform(put(nodeUrl(story.getId(), existing.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("Opening", atLimit)))
+                .andExpect(status().isOk());
+    }
+
+    /** Content one byte over the limit is rejected and leaves the node unchanged. */
+    @Test
+    void updateRejectsContentOverSizeLimit() throws Exception {
+        String overLimit = "a".repeat(StoryNodeController.MAX_CONTENT_BYTES + 1);
+
+        mockMvc.perform(put(nodeUrl(story.getId(), existing.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("Opening", overLimit)))
+                .andExpect(status().isBadRequest());
+
+        assertEquals("Once upon a time",
+                storyNodes.findById(existing.getId()).orElseThrow().getContent());
+    }
+
+    /** The limit counts UTF-8 bytes, so text with few characters but many bytes is rejected. */
+    @Test
+    void updateCountsBytesNotCharacters() throws Exception {
+        // 30,000 characters but 60,000 bytes fits; 40,000 characters is 80,000 bytes and does not.
+        mockMvc.perform(put(nodeUrl(story.getId(), existing.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("Opening", "é".repeat(30_000))))
+                .andExpect(status().isOk());
+        mockMvc.perform(put(nodeUrl(story.getId(), existing.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("Opening", "é".repeat(40_000))))
+                .andExpect(status().isBadRequest());
+    }
+
+    /** Creating a node with content over the limit is rejected. */
+    @Test
+    void createRejectsContentOverSizeLimit() throws Exception {
+        String overLimit = "a".repeat(StoryNodeController.MAX_CONTENT_BYTES + 1);
+
+        mockMvc.perform(post(nodesUrl(story.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJson(author.getId(), "Chapter 2", overLimit,
+                                existing.getId(), null)))
+                .andExpect(status().isBadRequest());
+    }
+
     private String nodesUrl(long storyId) {
         return "/api/stories/%d/nodes".formatted(storyId);
     }
