@@ -1,0 +1,125 @@
+import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRight'
+import { Box, Button, InputBase, Tooltip } from '@mui/material'
+
+import RichTextEditor from './RichTextEditor'
+import { MAX_CONTENT_BYTES, MAX_LABEL_LENGTH } from './useNodeEditor'
+import './NodeEditor.css'
+
+/**
+ * Left-hand panel for writing one chapter: a title, formatted text, and a Save button.
+ * The state comes from useNodeEditor so the page can also ask whether there are unsaved edits.
+ * Every choice that leads into the chapter is listed above the title, each with its own editable
+ * branch text. The opening chapter has none.
+ *
+ * @param nodeId the chapter being edited
+ * @param editor the object returned by useNodeEditor for this chapter
+ * @param chapterTitles the title of each chapter in the story, keyed by id, to name where each
+ *   choice comes from
+ */
+function NodeEditorPanel({ nodeId, editor, chapterTitles = {} }) {
+  const {
+    isLoading, loadError, title, content, branches, setTitle, setContent, setLabel,
+    isDirty, isValid, bytes, isSaving, saveError, save,
+  } = editor
+
+  if (isLoading) {
+    return <Box className="node-editor"><p>Loading chapter...</p></Box>
+  }
+  if (loadError) {
+    return <Box className="node-editor"><p role="alert" className="node-editor-error">{loadError}</p></Box>
+  }
+
+  const isOverLimit = bytes > MAX_CONTENT_BYTES
+  let status = 'All changes saved'
+  let dotClass = 'node-editor-dot node-editor-dot-saved'
+  if (isSaving) {
+    status = 'Saving...'
+    dotClass = 'node-editor-dot node-editor-dot-saving'
+  } else if (isDirty) {
+    status = 'Unsaved changes'
+    dotClass = 'node-editor-dot node-editor-dot-dirty'
+  }
+
+  const handleSubmit = (event) => {
+    event.preventDefault()
+    save()
+  }
+
+  // Ctrl+S or Cmd+S saves, including while the cursor is in the text.
+  const handleKeyDown = (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault()
+      save()
+    }
+  }
+
+  return (
+    <Box component="form" className="node-editor" onSubmit={handleSubmit} onKeyDown={handleKeyDown}>
+      <Box className="node-editor-bar">
+        <span className="node-editor-status" role="status">
+          <span className={dotClass} aria-hidden="true" />
+          {status}
+        </span>
+        <Button
+          type="submit"
+          variant="contained"
+          size="small"
+          disableElevation
+          className="node-editor-save"
+          disabled={!isDirty || !isValid || isSaving}
+        >
+          {isSaving ? 'Saving...' : 'Save'}
+        </Button>
+      </Box>
+      {branches.length > 0 && (
+        <Box className="node-editor-branches">
+          {branches.map(({ edge, label }) => {
+            const from = chapterTitles[edge.fromNodeId] ?? 'another chapter'
+            return (
+              <Tooltip
+                key={edge.id}
+                title={`What the reader clicks in \u201c${from}\u201d to reach this chapter.`}
+                placement="top-start"
+                describeChild
+              >
+                {/* --label-chars lets the CSS size the text box to the label. */}
+                <Box className="node-editor-branch" style={{ '--label-chars': label.length }}>
+                  <SubdirectoryArrowRightIcon fontSize="small" aria-hidden="true" />
+                  <span className="node-editor-branch-from">{from}</span>
+                  <InputBase
+                    id={`node-branch-text-${edge.id}`}
+                    placeholder="Branch text"
+                    value={label}
+                    onChange={(event) => setLabel(edge.id, event.target.value)}
+                    slotProps={{
+                      input: { 'aria-label': `Branch text from ${from}`, maxLength: MAX_LABEL_LENGTH },
+                    }}
+                  />
+                </Box>
+              </Tooltip>
+            )
+          })}
+        </Box>
+      )}
+      <InputBase
+        required
+        fullWidth
+        id="node-title"
+        className="node-editor-title"
+        placeholder="Chapter title"
+        value={title}
+        onChange={(event) => setTitle(event.target.value)}
+        slotProps={{ input: { 'aria-label': 'Chapter title' } }}
+      />
+      <RichTextEditor key={nodeId} value={content} onChange={setContent} />
+      {isOverLimit && (
+        <p role="alert" className="node-editor-error">
+          This chapter is too long to save. Shorten it by {(bytes - MAX_CONTENT_BYTES).toLocaleString()} bytes.
+        </p>
+      )}
+      {saveError && <p role="alert" className="node-editor-error">{saveError}</p>}
+    </Box>
+  )
+}
+
+export default NodeEditorPanel

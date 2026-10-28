@@ -1,9 +1,8 @@
 package com.team2c.forklore.story;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -41,11 +40,11 @@ public class Story {
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = StoryStatusConverter.class)
     @Column(nullable = false)
     private StoryStatus status = StoryStatus.DRAFT;
 
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = StoryVisibilityConverter.class)
     @Column(nullable = false)
     private StoryVisibility visibility = StoryVisibility.PRIVATE;
 

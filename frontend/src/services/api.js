@@ -88,6 +88,34 @@ export function changeUsername(userId, { username }) {
   })
 }
 
+// Loads one story's details, including startNodeId (null until the opening chapter exists).
+export function getStory(storyId) {
+  return request(`/api/stories/${storyId}`, {}, {
+    404: 'Story not found.',
+  })
+}
+
+// Loads one chapter, including its text, so the editor can show it.
+export function getNode(storyId, nodeId) {
+  return request(`/api/stories/${storyId}/nodes/${nodeId}`, {}, {
+    404: 'Chapter not found.',
+  })
+}
+
+/**
+ * Saves a chapter's title and text. Both are always sent: the server replaces them together.
+ * content is Markdown and may not exceed 65,535 bytes.
+ */
+export function updateNode(storyId, nodeId, { title, content }) {
+  return request(`/api/stories/${storyId}/nodes/${nodeId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ title, content }),
+  }, {
+    400: 'Enter a chapter title. The chapter text may be at most 65,535 bytes.',
+    404: 'Chapter not found.',
+  })
+}
+
 // Loads every chapter in a story.
 export function getNodes(storyId) {
   return request(`/api/stories/${storyId}/nodes`, {}, {
@@ -99,6 +127,20 @@ export function getNodes(storyId) {
 export function getEdges(storyId) {
   return request(`/api/stories/${storyId}/edges`, {}, {
     404: 'Story not found.',
+  })
+}
+
+/**
+ * Changes the branch text (the choice shown on the arrow into a chapter). A blank label clears it.
+ * The label may be at most 250 characters.
+ */
+export function updateEdge(storyId, edgeId, { label }) {
+  return request(`/api/stories/${storyId}/edges/${edgeId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ label }),
+  }, {
+    400: 'The branch text may be at most 250 characters.',
+    404: 'Branch not found.',
   })
 }
 
@@ -118,17 +160,6 @@ export function createNode(storyId, { authorId, title, content, fromNodeId, labe
   }, {
     400: 'Check the chapter title, and branch from an existing chapter.',
     404: 'Story not found.',
-  })
-}
-
-/** Updates a chapter's title and content. */
-export function updateNode(storyId, nodeId, { title, content }) {
-  return request(`/api/stories/${storyId}/nodes/${nodeId}`, {
-    method: 'PUT',
-    body: JSON.stringify({ title, content }),
-  }, {
-    400: 'Please enter a chapter title.',
-    404: 'Chapter or story not found.',
   })
 }
 

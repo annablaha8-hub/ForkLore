@@ -1,50 +1,55 @@
-/* Cards are positioned by layoutStoryGraph. This file only paints them. */
-
-.story-graph-stage {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.story-graph-page {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  overflow: auto;
-  padding-bottom: 24px;
-}
-
+/* The graph canvas keeps its measured size; its panel owns scrolling. */
 .story-graph {
+  --graph-card: color-mix(in srgb, var(--bg) 94%, var(--text-h));
+  --graph-line: color-mix(in srgb, var(--text) 55%, transparent);
+  --graph-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 6px 16px -6px rgba(0, 0, 0, 0.18);
+
   position: relative;
+  flex: none;
+  margin: auto;
 }
 
 .story-graph-compact {
   max-width: 100%;
 }
 
-.story-graph-edges {
+.story-graph-edges,
+.story-graph-labels {
   position: absolute;
   inset: 0;
   overflow: visible;
-  pointer-events: none; /* Clicks pass through the arrows to the chapter cards. */
+  pointer-events: none;
+}
+
+.story-graph-labels {
+  z-index: 2;
 }
 
 .story-graph-arrow {
   fill: none;
-  stroke: var(--graph-edge);
+  stroke: var(--graph-line);
   stroke-width: 1.5;
+  stroke-linecap: round;
 }
 
 .story-graph-arrow-head {
-  fill: var(--graph-edge);
+  fill: var(--graph-line);
 }
 
 .story-graph-label {
-  font-size: 12px;
+  pointer-events: auto;
+}
+
+.story-graph-label rect {
+  fill: var(--bg);
+  stroke: var(--border);
+}
+
+.story-graph-label text {
   fill: var(--text-h);
-  stroke: var(--bg);
-  stroke-width: 5px;
-  paint-order: stroke;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 .story-graph-node {
@@ -52,90 +57,261 @@
   box-sizing: border-box;
   width: var(--node-width);
   height: var(--node-height);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 12px;
+  border-radius: 14px;
   background: var(--graph-card);
-  color: var(--text-h);
-  box-shadow: var(--shadow);
+  box-shadow: var(--graph-shadow);
+  transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
 }
 
-.story-graph-node-selected {
-  border-color: var(--graph-selected);
-  box-shadow: 0 0 0 2px var(--graph-selected);
+.story-graph-node:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-border);
+}
+
+.story-graph-node-selected,
+.story-graph-node-selected:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg), var(--graph-shadow);
 }
 
 .story-graph-node-body {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  justify-content: center;
+  gap: 6px;
   width: 100%;
-  padding: 0;
+  padding: 32px 16px 18px;
   border: 0;
+  border-radius: inherit;
   background: transparent;
+  color: var(--text-h);
   font: inherit;
-  color: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
   text-align: left;
   cursor: pointer;
 }
 
+.story-graph-node-body:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.story-graph-node-body > span:not(.story-graph-start) {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 .story-graph-start {
-  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
-.story-graph-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
+.story-graph-node-tools {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  right: 7px;
+  display: flex;
+  gap: 4px;
 }
 
-.story-graph-actions button {
-  min-width: 0;
-  padding: 3px 5px;
+.story-graph-node-tools button {
+  padding: 2px 6px;
   border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--graph-action-bg);
-  color: var(--text-h);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   line-height: 1.4;
   cursor: pointer;
 }
 
-.story-graph-actions button:hover {
-  background: var(--graph-action-hover);
+.story-graph-node-tools button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
-.story-graph-actions button:focus-visible {
-  outline: 2px solid var(--graph-selected);
-  outline-offset: 1px;
+.story-graph-node-tools button:focus-visible,
+.story-graph-add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-.story-graph-actions .story-graph-delete {
-  color: var(--graph-delete);
+.story-graph-node-tools .story-graph-delete {
+  color: color-mix(in srgb, #b3261e 58%, var(--text-h));
 }
 
-:root {
-  --graph-card: #fff;
-  --graph-edge: #757575;
-  --graph-selected: #1976d2;
-  --graph-action-bg: #f5f5f5;
-  --graph-action-hover: #e8eaf6;
-  --graph-delete: #b3261e;
+.story-graph-add {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translate(-50%, 50%);
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  color: var(--accent);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.15s;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --graph-card: #1e1e1e;
-    --graph-edge: #b0b0b0;
-    --graph-selected: #90caf9;
-    --graph-action-bg: #2b2b2b;
-    --graph-action-hover: #393939;
-    --graph-delete: #ffb4ab;
+.story-graph-add:hover,
+.story-graph-add:focus-visible {
+  background: var(--accent);
+  color: var(--bg);
+  transform: translate(-50%, 50%) scale(1.12);
+}
+
+/* The story page is one screen tall; each panel owns its own scrolling. */
+.story-page {
+  box-sizing: border-box;
+  height: 100svh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 16px;
+}
+
+.story-page .home-banner {
+  flex: none;
+  margin-bottom: 20px;
+  padding: 16px 28px;
+}
+
+.story-page .story-graph-stage {
+  flex: none;
+}
+
+.story-workspace {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+}
+
+.story-workspace [hidden] {
+  display: none !important;
+}
+
+.story-editor-column {
+  flex: 0 1 820px;
+  min-width: 320px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.graph-panel {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  display: flex;
+}
+
+.story-workspace-graph-collapsed .story-editor-column {
+  flex: 1 1 0;
+}
+
+.graph-panel-body {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  overflow: auto;
+  padding: 24px;
+  border-radius: 16px;
+  background-image: radial-gradient(color-mix(in srgb, var(--text) 22%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
+  background-attachment: local;
+}
+
+.graph-panel-body,
+.rich-text-scroll {
+  scrollbar-width: none;
+}
+
+.graph-panel-body::-webkit-scrollbar,
+.rich-text-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.panel-divider {
+  position: relative;
+  flex: 0 0 1px;
+  margin: 0 20px;
+  background: var(--border);
+}
+
+.panel-divider-buttons {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.panel-divider-buttons .MuiIconButton-root {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.panel-divider-buttons .MuiIconButton-root:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--bg);
+}
+
+@media (max-width: 900px) {
+  .story-workspace {
+    flex-direction: column;
+  }
+
+  .story-editor-column,
+  .graph-panel {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .panel-divider {
+    flex: 0 0 1px;
+    margin: 20px 0;
+  }
+
+  .panel-divider-buttons {
+    flex-direction: row;
+  }
+
+  .panel-divider-buttons .MuiSvgIcon-root {
+    transform: rotate(90deg);
   }
 }

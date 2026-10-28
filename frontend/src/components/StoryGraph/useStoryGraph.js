@@ -7,18 +7,17 @@ import {
   deleteNode,
   getEdges,
   getNodes,
-  updateNode,
 } from '../../services/api'
 
 const EMPTY_NODES = []
 const EMPTY_EDGES = []
 
 /**
- * Loads a story's chapters and choices and keeps graph mutations in sync.
+ * Loads a story's chapters and choices and applies graph mutations and editor saves.
  *
  * @param storyId id from the route. The page is loading until the stored result is for this id,
  *   which covers the first visit and a switch to another story.
- * @returns chapters, choices, error, isLoading, and graph mutation functions
+ * @returns chapters, choices, loading and error state, and graph mutation callbacks
  */
 export function useStoryGraph(storyId) {
   const { user } = useAuth()
@@ -88,32 +87,7 @@ export function useStoryGraph(storyId) {
     return created
   }, [nodes.length, storyId, user])
 
-  /**
-   * Allows editing an existing chapter in the story graph. Any chapter can be edited, but only 
-   * the title can be changed. 
-   * @param {string} nodeId - The ID of the chapter to edit.
-   * @param {{ title: string }} changes - The changes to apply to the chapter.
-   * @returns The updated chapter node.
-   */
-  const editChapter = useCallback(async (nodeId, { title }) => {
-    if (!user) {
-      throw new Error('Log in to edit a chapter.')
-    }
-    const nodeToEdit = nodes.find((node) => node.id === nodeId)
-    if (!nodeToEdit) {
-      throw new Error('Chapter not found.')
-    }
-
-    const updated = await updateNode(storyId, nodeId, { title, content: nodeToEdit.content })
-    setLoaded((current) => current?.storyId === storyId
-      ? {
-          ...current,
-          nodes: current.nodes.map((node) => node.id === nodeId ? updated : node),
-        }
-      : current)
-    return updated
-  }, [nodes, storyId, user])
-
+  /** Deletes an eligible leaf and its incoming choices on the server and in the local graph. */
   /**
    * Allows removing a chapter from the story graph.
    * @param {string} nodeId - The ID of the chapter to remove.
@@ -172,14 +146,41 @@ export function useStoryGraph(storyId) {
     return created
   }, [edges, nodes, storyId, user])
 
+  /** Replaces a chapter with its saved version so the graph shows the new title. */
+  const updateChapter = useCallback((updated) => {
+    setLoaded((current) => {
+      if (current?.storyId !== storyId) {
+        return current
+      }
+      return {
+        ...current,
+        nodes: current.nodes.map((node) => (node.id === updated.id ? updated : node)),
+      }
+    })
+  }, [storyId])
+
+  /** Replaces a choice with its saved version so the graph shows the new branch text. */
+  const updateChoice = useCallback((updated) => {
+    setLoaded((current) => {
+      if (current?.storyId !== storyId) {
+        return current
+      }
+      return {
+        ...current,
+        edges: current.edges.map((edge) => (edge.id === updated.id ? updated : edge)),
+      }
+    })
+  }, [storyId])
+
   return {
     nodes,
     edges,
     error,
     isLoading: !isCurrent,
     addChapter,
-    editChapter,
     removeChapter,
     connectChapters,
+    updateChapter,
+    updateChoice,
   }
 }

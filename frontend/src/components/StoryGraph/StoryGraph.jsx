@@ -1,6 +1,6 @@
-import { useId } from 'react'
+import { useId, useMemo } from 'react'
 
-import { layoutStoryGraph } from './layoutStoryGraph'
+import { layoutStoryEdges, layoutStoryGraph } from './layoutStoryGraph'
 import './StoryGraph.css'
 
 /**
@@ -15,7 +15,6 @@ import './StoryGraph.css'
  * @param onSelectNode called with the id of the clicked chapter
  * @param onAddBranch called with the id of the chapter the new one should branch from.
  *   That id is never null: the opening chapter is created by the page, not by this button.
- * @param onEditNode called with the id of the chapter to edit
  * @param onDeleteNode called with the id of an eligible leaf chapter to delete
  * @param onConnectNode called with the id of the source chapter for an existing-node connection
  */
@@ -26,13 +25,16 @@ function StoryGraph({
   selectedNodeId,
   onSelectNode,
   onAddBranch,
-  onEditNode,
   onDeleteNode,
   onConnectNode,
 }) {
   // useId can contain ":", which is not valid inside an SVG url(#id) reference.
   const markerId = useId().replace(/:/g, '')
-  const { positions, width, height, nodeWidth, nodeHeight } = layoutStoryGraph(nodes, edges, layout)
+  // Placing the pills is the slow part, so only redo it when the graph itself changes.
+  const { positions, width, height, nodeWidth, nodeHeight, drawnEdges } = useMemo(() => {
+    const graph = layoutStoryGraph(nodes, edges, layout)
+    return { ...graph, drawnEdges: layoutStoryEdges(edges, graph.positions, graph) }
+  }, [nodes, edges, layout])
   // Chapters named as a destination already have an incoming choice, so they are not the start.
   const childIds = new Set(edges.map((edge) => edge.toNodeId))
   const parentIds = new Set(edges.map((edge) => edge.fromNodeId))
@@ -53,34 +55,9 @@ function StoryGraph({
             <path d="M0,0 L8,4 L0,8 Z" className="story-graph-arrow-head" />
           </marker>
         </defs>
-        {edges.map((edge) => {
-          const from = positions.get(edge.fromNodeId)
-          const to = positions.get(edge.toNodeId)
-          // Skip a choice whose chapter is missing, or a choice that returns to the same chapter.
-          if (!from || !to || edge.fromNodeId === edge.toNodeId) {
-            return null
-          }
-          const x1 = from.x + nodeWidth / 2
-          const y1 = from.y + nodeHeight
-          const x2 = to.x + nodeWidth / 2
-          const y2 = to.y
-          const label = edge.label?.trim()
-          const mid = pointOnCurve(x1, y1, x2, y2)
-          return (
-            <g key={edge.id}>
-              <path
-                d={`M ${x1} ${y1} C ${x1} ${y1 + 36}, ${x2} ${y2 - 36}, ${x2} ${y2}`}
-                className="story-graph-arrow"
-                markerEnd={`url(#${markerId})`}
-              />
-              {label && (
-                <text x={mid.x} y={mid.y} className="story-graph-label" textAnchor="middle">
-                  {label}
-                </text>
-              )}
-            </g>
-          )
-        })}
+        {drawnEdges.map(({ edge, path }) => (
+          <path key={edge.id} d={path} className="story-graph-arrow" markerEnd={`url(#${markerId})`} />
+        ))}
       </svg>
       {nodes.map((node) => {
         const position = positions.get(node.id)
@@ -100,24 +77,11 @@ function StoryGraph({
               {isStart && <span className="story-graph-start">Start</span>}
               <span>{node.title}</span>
             </button>
-            <div className="story-graph-actions">
-              <button
-                type="button"
-                aria-label={`Add branch from ${node.title}`}
-                onClick={() => onAddBranch(node.id)}
-              >
-                + Add branch
-              </button>
-              <button
-                type="button"
-                aria-label={`Edit chapter ${node.title}`}
-                onClick={() => onEditNode(node.id)}
-              >
-                Edit
-              </button>
+            <div className="story-graph-node-tools">
               <button
                 type="button"
                 aria-label={`Connect from ${node.title}`}
+                title="Connect to an existing chapter"
                 onClick={() => onConnectNode(node.id)}
               >
                 Connect
@@ -127,31 +91,45 @@ function StoryGraph({
                   type="button"
                   className="story-graph-delete"
                   aria-label={`Delete chapter ${node.title}`}
+                  title="Delete leaf chapter"
                   onClick={() => onDeleteNode(node.id)}
                 >
                   Delete
                 </button>
               )}
             </div>
+            <button
+              type="button"
+              className="story-graph-add"
+              aria-label={`Add branch from ${node.title}`}
+              title="Add branch"
+              onClick={() => onAddBranch(node.id)}
+            >
+              +
+            </button>
           </article>
         )
       })}
+      {/* Above the cards, so a pill that has to touch one is still readable. */}
+      <svg className="story-graph-labels" width={width} height={height}>
+        {drawnEdges.map(({ edge, label }) => label && (
+          <g key={edge.id} className="story-graph-label">
+            {label.text !== label.fullText && <title>{label.fullText}</title>}
+            <rect
+              x={label.x - label.width / 2}
+              y={label.y - label.height / 2}
+              width={label.width}
+              height={label.height}
+              rx={label.height / 2}
+            />
+            <text x={label.x} y={label.y} textAnchor="middle" dominantBaseline="central">
+              {label.text}
+            </text>
+          </g>
+        ))}
+      </svg>
     </div>
   )
-}
-
-/**
- * Midpoint of the arrow curve, where the choice text sits.
- * The 36 matches the control-point offset used to draw the arrow, and the weights are a
- * cubic curve sampled halfway along.
- */
-function pointOnCurve(x1, y1, x2, y2) {
-  const c1y = y1 + 36
-  const c2y = y2 - 36
-  return {
-    x: (x1 + x2) / 2,
-    y: 0.125 * y1 + 0.375 * c1y + 0.375 * c2y + 0.125 * y2,
-  }
 }
 
 export default StoryGraph

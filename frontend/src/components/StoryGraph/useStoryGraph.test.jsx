@@ -164,27 +164,36 @@ describe('useStoryGraph', () => {
     })).rejects.toThrow(/log in/i)
   })
 
-  it('updates a chapter in the loaded graph', async () => {
-    const original = { id: 2, title: 'Tower', content: 'Old' }
-    const updated = { ...original, title: 'High Tower', content: 'New' }
-    const fetchMock = stubFetch({
-      nodes: [{ id: 1, title: 'Arrival', content: '' }, original],
-      edges: [{ id: 10, fromNodeId: 1, toNodeId: 2, label: 'Climb' }],
-      updated,
+  it('replaces a chapter with its saved version', async () => {
+    stubFetch({
+      nodes: [
+        { id: 1, title: 'Arrival', content: '' },
+        { id: 2, title: 'Tower', content: '' },
+      ],
     })
     const { result } = renderGraphHook()
     await waitFor(() => expect(result.current.nodes).toHaveLength(2))
 
-    await act(async () => {
-      await result.current.editChapter(2, { title: updated.title })
-    })
+    act(() => result.current.updateChapter({ id: 2, title: 'Tower (revised)', content: 'Text.' }))
 
-    expect(result.current.nodes[1]).toEqual(updated)
-    expect(result.current.edges).toHaveLength(1)
-    expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/nodes/2', expect.objectContaining({
-      method: 'PUT',
-      body: JSON.stringify({ title: updated.title, content: original.content }),
-    }))
+    expect(result.current.nodes).toEqual([
+      { id: 1, title: 'Arrival', content: '' },
+      { id: 2, title: 'Tower (revised)', content: 'Text.' },
+    ])
+  })
+
+  it('replaces a choice with its saved version', async () => {
+    const original = { id: 10, fromNodeId: 1, toNodeId: 2, label: 'Climb' }
+    stubFetch({
+      nodes: [{ id: 1, title: 'Arrival' }, { id: 2, title: 'Tower' }],
+      edges: [original],
+    })
+    const { result } = renderGraphHook()
+    await waitFor(() => expect(result.current.edges).toEqual([original]))
+
+    act(() => result.current.updateChoice({ ...original, label: 'Climb the stairs' }))
+
+    expect(result.current.edges).toEqual([{ ...original, label: 'Climb the stairs' }])
   })
 
   it('deletes a non-start leaf and its incoming choices', async () => {
@@ -286,7 +295,7 @@ describe('useStoryGraph', () => {
     }))
   })
 
-  it('refuses existing-node connections to a node with no incoming choice', async () => {
+  it('refuses a connection to a chapter with no incoming choice', async () => {
     const fetchMock = stubFetch({
       nodes: [{ id: 1, title: 'Arrival' }, { id: 2, title: 'Tower' }],
       edges: [{ id: 10, fromNodeId: 1, toNodeId: 2 }],
@@ -325,7 +334,6 @@ describe('useStoryGraph', () => {
   })
 
   it.each([
-    ['edit', { method: 'PUT', path: '/nodes/2' }],
     ['delete', { method: 'DELETE', path: '/nodes/2' }],
     ['connect', { method: 'POST', path: '/edges' }],
   ])('keeps graph data unchanged when a %s request fails', async (action, failure) => {
@@ -343,9 +351,7 @@ describe('useStoryGraph', () => {
     await waitFor(() => expect(result.current.nodes).toHaveLength(3))
 
     await expect(act(async () => {
-      if (action === 'edit') {
-        await result.current.editChapter(2, { title: 'Changed' })
-      } else if (action === 'delete') {
+      if (action === 'delete') {
         await result.current.removeChapter(2)
       } else {
         await result.current.connectChapters({ fromNodeId: 2, toNodeId: 3, label: 'Return' })

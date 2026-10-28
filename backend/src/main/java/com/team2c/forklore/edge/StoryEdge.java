@@ -66,6 +66,15 @@ public class StoryEdge {
         this.displayOrder = displayOrder;
     }
 
+    /**
+     * Replaces the choice text. Called when the author edits the branch text in the editor.
+     *
+     * @param label the new choice text, or null for none
+     */
+    public void relabel(String label) {
+        this.label = label;
+    }
+
     public Long getId() {
         return id;
     }
