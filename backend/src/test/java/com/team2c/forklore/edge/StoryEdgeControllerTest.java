@@ -1,9 +1,12 @@
 package com.team2c.forklore.edge;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -169,6 +172,109 @@ class StoryEdgeControllerTest {
         assertEquals(1, edges.findByStoryId(story.getId()).size());
     }
 
+    /** Editing an edge changes its text and nothing else. */
+    @Test
+    void updatesLabel() throws Exception {
+        StoryEdge edge = edges.saveAndFlush(
+                new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 3));
+
+        mockMvc.perform(put(edgeUrl(story.getId(), edge.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("Climb the stairs")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(edge.getId()))
+                .andExpect(jsonPath("$.label").value("Climb the stairs"))
+                .andExpect(jsonPath("$.fromNodeId").value(opening.getId()))
+                .andExpect(jsonPath("$.toNodeId").value(tower.getId()))
+                .andExpect(jsonPath("$.displayOrder").value(3));
+
+        assertEquals("Climb the stairs", edges.findById(edge.getId()).orElseThrow().getLabel());
+    }
+
+    /** Surrounding spaces are not kept. */
+    @Test
+    void updateTrimsLabel() throws Exception {
+        StoryEdge edge = edges.saveAndFlush(
+                new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
+
+        mockMvc.perform(put(edgeUrl(story.getId(), edge.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("  Go up  ")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.label").value("Go up"));
+    }
+
+    /** A blank or missing label clears the text. */
+    @Test
+    void updateClearsBlankLabel() throws Exception {
+        StoryEdge edge = edges.saveAndFlush(
+                new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
+
+        mockMvc.perform(put(edgeUrl(story.getId(), edge.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("   ")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.label").value(nullValue()));
+        assertNull(edges.findById(edge.getId()).orElseThrow().getLabel());
+
+        mockMvc.perform(put(edgeUrl(story.getId(), edge.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.label").value(nullValue()));
+    }
+
+    /** Text of exactly the largest length is accepted, one character more is rejected. */
+    @Test
+    void updateEnforcesLabelLength() throws Exception {
+        StoryEdge edge = edges.saveAndFlush(
+                new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
+
+        mockMvc.perform(put(edgeUrl(story.getId(), edge.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("a".repeat(StoryEdgeController.MAX_LABEL_LENGTH))))
+                .andExpect(status().isOk());
+        mockMvc.perform(put(edgeUrl(story.getId(), edge.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("a".repeat(StoryEdgeController.MAX_LABEL_LENGTH + 1))))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(StoryEdgeController.MAX_LABEL_LENGTH,
+                edges.findById(edge.getId()).orElseThrow().getLabel().length());
+    }
+
+    /** Editing an edge that does not exist returns 404. */
+    @Test
+    void updateReturns404ForMissingEdge() throws Exception {
+        mockMvc.perform(put(edgeUrl(story.getId(), MISSING_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("Climb")))
+                .andExpect(status().isNotFound());
+    }
+
+    /** Editing an edge in a story that does not exist returns 404. */
+    @Test
+    void updateReturns404ForMissingStory() throws Exception {
+        mockMvc.perform(put(edgeUrl(MISSING_ID, 1))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("Climb")))
+                .andExpect(status().isNotFound());
+    }
+
+    /** An edge cannot be edited through another story's URL. */
+    @Test
+    void updateReturns404ForWrongStory() throws Exception {
+        StoryEdge edge = edges.saveAndFlush(
+                new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
+
+        mockMvc.perform(put(edgeUrl(otherStory.getId(), edge.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("Hijacked")))
+                .andExpect(status().isNotFound());
+
+        assertEquals("Climb", edges.findById(edge.getId()).orElseThrow().getLabel());
+    }
+
     // Helper methods
     private String edgesUrl(long storyId) {
         return "/api/stories/%d/edges".formatted(storyId);
@@ -181,5 +287,9 @@ class StoryEdgeControllerTest {
     private String createJson(long fromNodeId, long toNodeId, String label) {
         return "{\"fromNodeId\":%d,\"toNodeId\":%d,\"label\":\"%s\"}"
                 .formatted(fromNodeId, toNodeId, label);
+    }
+
+    private String updateJson(String label) {
+        return "{\"label\":\"%s\"}".formatted(label);
     }
 }
