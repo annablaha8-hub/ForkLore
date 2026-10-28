@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import StoryGraph from './StoryGraph'
+import { ADD_BUTTON_RADIUS, layoutStoryGraph } from './layoutStoryGraph'
 
 const start = { id: 1, title: 'Arrival', content: 'The secret opening.' }
 const tower = { id: 2, title: 'Tower', content: 'The secret climb.' }
@@ -9,7 +10,7 @@ const tower = { id: 2, title: 'Tower', content: 'The secret climb.' }
 function renderGraph(props = {}) {
   const onSelectNode = vi.fn()
   const onAddBranch = vi.fn()
-  render(
+  const { container } = render(
     <StoryGraph
       nodes={[start, tower]}
       edges={[{ id: 10, fromNodeId: 1, toNodeId: 2, label: 'Climb the stairs', displayOrder: 0 }]}
@@ -18,7 +19,7 @@ function renderGraph(props = {}) {
       {...props}
     />,
   )
-  return { onSelectNode, onAddBranch }
+  return { container, onSelectNode, onAddBranch }
 }
 
 describe('StoryGraph', () => {
@@ -54,6 +55,76 @@ describe('StoryGraph', () => {
     expect(onAddBranch).toHaveBeenCalledWith(2)
     expect(screen.getByRole('button', { name: /^tower$/i }).closest('article'))
       .toHaveClass('story-graph-node-selected')
+  })
+
+  it('shows the add-branch control as a plain + button on each chapter', () => {
+    renderGraph()
+
+    const buttons = screen.getAllByRole('button', { name: 'Add branch' })
+    expect(buttons).toHaveLength(2)
+    for (const button of buttons) {
+      expect(button).toHaveTextContent(/^\+$/)
+      expect(button).toHaveClass('story-graph-add')
+    }
+    expect(screen.queryByText(/add branch/i)).not.toBeInTheDocument()
+  })
+
+  it('starts each arrow below the + button on the chapter it leaves', () => {
+    const { container } = render(
+      <StoryGraph
+        nodes={[start, tower]}
+        edges={[{ id: 10, fromNodeId: 1, toNodeId: 2, label: null, displayOrder: 0 }]}
+        onSelectNode={vi.fn()}
+        onAddBranch={vi.fn()}
+      />,
+    )
+    const { positions, nodeWidth, nodeHeight } = layoutStoryGraph([start, tower], [
+      { id: 10, fromNodeId: 1, toNodeId: 2, displayOrder: 0 },
+    ])
+    const from = positions.get(1)
+
+    const path = container.querySelector('.story-graph-arrow').getAttribute('d')
+
+    expect(path.startsWith(`M ${from.x + nodeWidth / 2} ${from.y + nodeHeight + ADD_BUTTON_RADIUS} `)).toBe(true)
+  })
+
+  it('draws the pills in a layer above the chapter cards and the arrows below them', () => {
+    const { container } = renderGraph()
+
+    const arrows = container.querySelector('.story-graph-edges')
+    const pills = container.querySelector('.story-graph-labels')
+    const lastCard = [...container.querySelectorAll('article')].at(-1)
+
+    // Later in the document paints on top, so a pill is never hidden behind a card.
+    expect(arrows.compareDocumentPosition(lastCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(lastCard.compareDocumentPosition(pills) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(pills.querySelector('.story-graph-label')).toBeInTheDocument()
+    expect(arrows.querySelector('.story-graph-label')).not.toBeInTheDocument()
+  })
+
+  it('draws the choice text in a pill on the arrow', () => {
+    const { container } = renderGraph()
+
+    const label = container.querySelector('.story-graph-label')
+    expect(label.querySelector('rect')).toBeInTheDocument()
+    expect(label.querySelector('text')).toHaveTextContent('Climb the stairs')
+  })
+
+  it('cuts very long choice text and keeps the full text as a tooltip', () => {
+    const longLabel = 'Follow the winding path past the old mill and over the river'
+    const { container } = render(
+      <StoryGraph
+        nodes={[start, tower]}
+        edges={[{ id: 10, fromNodeId: 1, toNodeId: 2, label: longLabel, displayOrder: 0 }]}
+        onSelectNode={vi.fn()}
+        onAddBranch={vi.fn()}
+      />,
+    )
+
+    const label = container.querySelector('.story-graph-label')
+    expect(label.querySelector('text').textContent).toMatch(/…$/)
+    expect(label.querySelector('text').textContent.length).toBeLessThan(longLabel.length)
+    expect(label.querySelector('title')).toHaveTextContent(longLabel)
   })
 
   it('leaves a blank choice off the arrow', () => {
