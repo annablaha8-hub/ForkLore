@@ -1,12 +1,29 @@
+/* Cards are positioned by layoutStoryGraph. This file only paints them. */
+
+.story-graph-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.story-graph-page {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  overflow: auto;
+  padding-bottom: 24px;
+}
+
 /* The graph canvas keeps its measured size; its panel owns scrolling. */
 .story-graph {
+  /* Colors come from the page theme, so the graph follows light and dark mode. */
   --graph-card: color-mix(in srgb, var(--bg) 94%, var(--text-h));
   --graph-line: color-mix(in srgb, var(--text) 55%, transparent);
   --graph-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 6px 16px -6px rgba(0, 0, 0, 0.18);
 
   position: relative;
-  flex: none;
-  margin: auto;
+  flex: none; /* The canvas keeps the size the layout gave it; the panel scrolls instead. */
+  margin: auto; /* Centered when smaller than the panel, and still scrollable from its edge when larger. */
 }
 
 .story-graph-compact {
@@ -18,9 +35,10 @@
   position: absolute;
   inset: 0;
   overflow: visible;
-  pointer-events: none;
+  pointer-events: none; /* Clicks pass through the arrows to the chapter cards. */
 }
 
+/* The pills are drawn above the cards; the arrows stay behind them. */
 .story-graph-labels {
   z-index: 2;
 }
@@ -37,7 +55,7 @@
 }
 
 .story-graph-label {
-  pointer-events: auto;
+  pointer-events: auto; /* So a cut-off label shows its full text in a tooltip. */
 }
 
 .story-graph-label rect {
@@ -162,9 +180,9 @@
   position: absolute;
   left: 50%;
   bottom: 0;
-  transform: translate(-50%, 50%);
+  transform: translate(-50%, 50%); /* Centered on the card's bottom edge. */
   z-index: 1;
-  width: 28px;
+  width: 28px; /* Twice ADD_BUTTON_RADIUS in layoutStoryGraph.js. */
   height: 28px;
   padding: 0;
   border: 1.5px solid var(--accent);
@@ -186,7 +204,10 @@
   transform: translate(-50%, 50%) scale(1.12);
 }
 
-/* The story page is one screen tall; each panel owns its own scrolling. */
+/*
+ * The story page is exactly one screen tall and never scrolls. The editor and the graph each
+ * scroll inside their own panel, and neither shows a scroll bar.
+ */
 .story-page {
   box-sizing: border-box;
   height: 100svh;
@@ -206,9 +227,10 @@
   flex: none;
 }
 
+/* Editor on the left, a divider line with collapse buttons, and the graph on the right. */
 .story-workspace {
   flex: 1 1 0;
-  min-height: 0;
+  min-height: 0; /* Lets the panels be shorter than their content. */
   display: flex;
   align-items: stretch;
 }
@@ -218,6 +240,7 @@
 }
 
 .story-editor-column {
+  /* The editor keeps a comfortable line length; the graph gets all the width that is left. */
   flex: 0 1 820px;
   min-width: 320px;
   min-height: 0;
@@ -233,6 +256,7 @@
   display: flex;
 }
 
+/* With the graph collapsed, the editor has the whole page and its text stays centered. */
 .story-workspace-graph-collapsed .story-editor-column {
   flex: 1 1 0;
 }
@@ -240,15 +264,17 @@
 .graph-panel-body {
   flex: 1 1 0;
   min-width: 0;
-  display: flex;
+  display: flex; /* With the canvas's auto margins, this centers the graph. */
   overflow: auto;
   padding: 24px;
   border-radius: 16px;
+  /* A faint dot grid that moves with the graph when it is scrolled. */
   background-image: radial-gradient(color-mix(in srgb, var(--text) 22%, transparent) 1px, transparent 1px);
   background-size: 20px 20px;
   background-attachment: local;
 }
 
+/* Scrolling still works with the wheel, trackpad, touch and keyboard; only the bars are hidden. */
 .graph-panel-body,
 .rich-text-scroll {
   scrollbar-width: none;
@@ -292,6 +318,7 @@
 }
 
 @media (max-width: 900px) {
+  /* The panels stack and share the height; the line runs across and the chevrons point up and down. */
   .story-workspace {
     flex-direction: column;
   }

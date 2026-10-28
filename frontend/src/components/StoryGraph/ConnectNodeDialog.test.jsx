@@ -34,7 +34,8 @@ function renderDialog({
 
 /**
  * Tests for the ConnectNodeDialog component
- * Checks the passed in nodes are displayed. The submit works as expected. The failure and success works
+ * Checks the passed in nodes are displayed. The submit works as expected. 
+ * The failure and success works
  * as expected. 
  */
 describe('ConnectNodeDialog', () => {
