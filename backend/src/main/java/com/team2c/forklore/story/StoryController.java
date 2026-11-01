@@ -1,12 +1,18 @@
 package com.team2c.forklore.story;
 
+import com.team2c.forklore.collaborator.CollaboratorRepository;
 import com.team2c.forklore.collaborator.CollaboratorRole;
+import com.team2c.forklore.edge.StoryEdgeRepository;
+import com.team2c.forklore.node.StoryNodeRepository;
 import com.team2c.forklore.user.UserRepository;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,7 +22,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-/** REST endpoints for stories, under {@code /api/users/{userId}/stories}. */
+/** REST endpoints for listing, creating and deleting a user's stories, under {@code /api/users/{userId}/stories}. */
 @RestController
 @RequestMapping("/api/users/{userId}/stories")
 public class StoryController {
@@ -34,16 +40,27 @@ public class StoryController {
 
     private final StoryRepository stories;
     private final UserRepository users;
+    private final StoryNodeRepository storyNodes;
+    private final StoryEdgeRepository edges;
+    private final CollaboratorRepository collaborators;
 
     /**
-     * Creates the controller. Spring supplies both arguments automatically.
+     * Creates the controller. Spring supplies all arguments automatically.
      *
      * @param stories the repository used to find stories
      * @param users the repository used to check that the user exists
+     * @param storyNodes the repository used to delete a story's chapters
+     * @param edges the repository used to delete a story's choices
+     * @param collaborators the repository used to delete a story's collaborators
      */
-    public StoryController(StoryRepository stories, UserRepository users) {
+    public StoryController(StoryRepository stories, UserRepository users,
+            StoryNodeRepository storyNodes, StoryEdgeRepository edges,
+            CollaboratorRepository collaborators) {
         this.stories = stories;
         this.users = users;
+        this.storyNodes = storyNodes;
+        this.edges = edges;
+        this.collaborators = collaborators;
     }
 
     /**
@@ -102,4 +119,43 @@ public class StoryController {
         Story saved = stories.save(new Story(userId, title, request.description(), visibility));
         return StorySummary.of(saved, "owner");
     }
+
+    /**
+     * Deletes a story together with its chapters, choices and collaborators. Only the owner may
+     * delete it.
+     *
+     * <p>The rows are removed child-first because the database has foreign keys to the story:
+     * the start chapter is cleared from the story, then choices, collaborators, chapters, and
+     * finally the story itself.
+     *
+     * @param userId the id of the user asking to delete; must be the owner
+     * @param storyId the story's id
+     * @return 204 once the story and everything in it is deleted
+     * @throws ResponseStatusException with 404 if the user or story does not exist, or 403 if the
+     *     user is not the owner
+     */
+    @DeleteMapping("/{storyId}")
+    @Transactional
+    public ResponseEntity<Void> deleteStory(@PathVariable Long userId, @PathVariable Long storyId) {
+        if (!users.existsById(userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+        }
+        Story story = stories.findById(storyId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Story not found"));
+        // userId comes from the URL until login creates a session, so this only stops honest mistakes.
+        if (!story.getOwnerId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can delete a story");
+        }
+
+        // stories.start_node_id points at a chapter, so it must be cleared before chapters go.
+        story.setStartNodeId(null);
+        stories.saveAndFlush(story);
+        edges.deleteAll(edges.findByStoryId(storyId));
+        collaborators.deleteAll(collaborators.findByIdStoryId(storyId));
+        storyNodes.deleteAll(storyNodes.findByStoryId(storyId));
+        stories.delete(story);
+        return ResponseEntity.noContent().build();
+    }
+
 }
+

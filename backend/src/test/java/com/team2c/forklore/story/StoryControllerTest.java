@@ -1,6 +1,9 @@
 package com.team2c.forklore.story;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -9,6 +12,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.team2c.forklore.collaborator.Collaborator;
 import com.team2c.forklore.collaborator.CollaboratorRepository;
 import com.team2c.forklore.collaborator.CollaboratorRole;
+import com.team2c.forklore.edge.StoryEdge;
+import com.team2c.forklore.edge.StoryEdgeRepository;
+import com.team2c.forklore.node.StoryNode;
+import com.team2c.forklore.node.StoryNodeRepository;
 import com.team2c.forklore.user.User;
 import com.team2c.forklore.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,7 +29,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Tests {@code GET} and {@code POST /api/users/{userId}/stories} through the full stack on in-memory H2.
+ * Tests listing, creating and deleting stories under {@code /api/users/{userId}/stories} through
+ * the full stack on in-memory H2.
  * Each test's data is rolled back.
  */
 @SpringBootTest
@@ -42,9 +50,17 @@ class StoryControllerTest {
     @Autowired
     private CollaboratorRepository collaborators;
 
+    @Autowired
+    private StoryNodeRepository storyNodes;
+
+    @Autowired
+    private StoryEdgeRepository edges;
+
     private User alice;
     private User bob;
     private User carol;
+    private Story aliceStory;
+    private Story bobStory;
 
     /**
      * Alice owns "Alice story" and edits "Bob story"; Bob owns "Bob story" and views
@@ -56,8 +72,8 @@ class StoryControllerTest {
         bob = users.save(new User("bob", "bob@example.com", "hash"));
         carol = users.save(new User("carol", "carol@example.com", "hash"));
 
-        Story aliceStory = stories.save(new Story(alice.getId(), "Alice story", null));
-        Story bobStory = stories.save(new Story(bob.getId(), "Bob story", "desc"));
+        aliceStory = stories.save(new Story(alice.getId(), "Alice story", null));
+        bobStory = stories.save(new Story(bob.getId(), "Bob story", "desc"));
 
         collaborators.save(new Collaborator(bobStory.getId(), alice.getId(), CollaboratorRole.EDITOR));
         collaborators.save(new Collaborator(aliceStory.getId(), bob.getId(), CollaboratorRole.VIEWER));
@@ -165,4 +181,74 @@ class StoryControllerTest {
     void createReturns404ForUnknownUser() throws Exception {
         createStory(999999, "{\"title\":\"Orphan\"}").andExpect(status().isNotFound());
     }
+
+    /** Sends a delete request for a story on behalf of a user. */
+    private ResultActions deleteStory(Object userId, Object storyId) throws Exception {
+        return mockMvc.perform(delete("/api/users/{userId}/stories/{storyId}", userId, storyId));
+    }
+
+    /** The owner deletes a story, and its chapters, choices and collaborators go with it. */
+    @Test
+    void ownerDeletesStoryAndEverythingInIt() throws Exception {
+        StoryNode opening = storyNodes.save(
+                new StoryNode(aliceStory.getId(), alice.getId(), "Opening", ""));
+        StoryNode tower = storyNodes.save(
+                new StoryNode(aliceStory.getId(), alice.getId(), "Tower", ""));
+        edges.save(new StoryEdge(aliceStory.getId(), opening.getId(), tower.getId(), "Climb", 0));
+        aliceStory.setStartNodeId(opening.getId());
+        stories.saveAndFlush(aliceStory);
+
+        deleteStory(alice.getId(), aliceStory.getId()).andExpect(status().isNoContent());
+
+        assertFalse(stories.existsById(aliceStory.getId()));
+        assertTrue(storyNodes.findByStoryId(aliceStory.getId()).isEmpty());
+        assertTrue(edges.findByStoryId(aliceStory.getId()).isEmpty());
+        assertTrue(collaborators.findByIdStoryId(aliceStory.getId()).isEmpty());
+    }
+
+    /** Deleting one story leaves the user's other stories, and other stories' rows, in place. */
+    @Test
+    void deleteLeavesOtherStoriesAlone() throws Exception {
+        deleteStory(alice.getId(), aliceStory.getId()).andExpect(status().isNoContent());
+
+        assertTrue(stories.existsById(bobStory.getId()));
+        assertEquals(1, collaborators.findByIdStoryId(bobStory.getId()).size());
+        mockMvc.perform(get("/api/users/{id}/stories", alice.getId()))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Bob story"));
+    }
+
+    /** A story with no chapters yet can be deleted. */
+    @Test
+    void deletesEmptyStory() throws Exception {
+        Story empty = stories.saveAndFlush(new Story(carol.getId(), "Empty", null));
+
+        deleteStory(carol.getId(), empty.getId()).andExpect(status().isNoContent());
+
+        assertFalse(stories.existsById(empty.getId()));
+    }
+
+    /** An editor collaborator is not the owner, so the story is kept and 403 is returned. */
+    @Test
+    void collaboratorCannotDeleteStory() throws Exception {
+        deleteStory(alice.getId(), bobStory.getId()).andExpect(status().isForbidden());
+
+        assertTrue(stories.existsById(bobStory.getId()));
+    }
+
+    /** A user with no link to the story also gets 403. */
+    @Test
+    void strangerCannotDeleteStory() throws Exception {
+        deleteStory(carol.getId(), aliceStory.getId()).andExpect(status().isForbidden());
+
+        assertTrue(stories.existsById(aliceStory.getId()));
+    }
+
+    /** An unknown story or unknown user returns 404. */
+    @Test
+    void deleteReturns404ForUnknownStoryOrUser() throws Exception {
+        deleteStory(alice.getId(), 999999).andExpect(status().isNotFound());
+        deleteStory(999999, aliceStory.getId()).andExpect(status().isNotFound());
+    }
 }
+
