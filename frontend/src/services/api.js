@@ -50,6 +50,18 @@ export function createStory(userId, { title, description, visibility }) {
   })
 }
 
+// This function changes a story's title, description and status and returns the updated story
+export function updateStory(userId, storyId, { title, description, status }) {
+  return request(`/api/users/${userId}/stories/${storyId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ title, description, status }),
+  }, {
+    400: 'Please enter a title of at most 1000 characters.',
+    403: 'You do not have permission to edit this story.',
+    404: 'Story not found.',
+  })
+}
+
 /**
  * Changes a user's password. Throws an Error with a message safe to show the user if the server
  * rejects the request.
