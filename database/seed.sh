@@ -18,4 +18,4 @@ if [ "$has_tables" != "2" ]; then
 fi
 
 mysql_run < database/seed.sql
-echo "Seeded users alice, bob, carol (password: demo1234)"
+echo "Seeded users alice, bob, carol (password: demo1234) and 6 stories"

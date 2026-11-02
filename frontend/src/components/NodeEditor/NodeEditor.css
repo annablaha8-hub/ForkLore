@@ -1,0 +1,252 @@
+.node-editor {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+/* Saved state on the left, Save on the right. */
+.node-editor-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.node-editor-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 0.8125rem;
+}
+
+.node-editor-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.node-editor-dot-saved {
+  background: #2e9e5b;
+}
+
+.node-editor-dot-dirty {
+  background: #e0a100;
+}
+
+.node-editor-dot-saving {
+  background: var(--accent);
+  animation: node-editor-pulse 1s ease-in-out infinite;
+}
+
+@keyframes node-editor-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.node-editor-save {
+  border-radius: 999px;
+  padding: 2px 18px;
+  text-transform: none;
+  font-weight: 600;
+}
+
+/* The choices that lead into this chapter, each a small pill above the title. */
+.node-editor-branches {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.node-editor-branch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 2px 14px 2px 10px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.node-editor-branch-from {
+  /* Long enough for most chapter titles; the tooltip on the pill names the chapter in full. */
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.node-editor-branch-from::after {
+  content: ':';
+}
+
+/*
+ * The text box is as wide as its label, up to 44 characters. On hover or focus it opens to the
+ * whole label, as far as the column allows, and closes again afterwards.
+ */
+.node-editor-branch .MuiInputBase-root {
+  flex: 0 1 auto;
+  min-width: 14ch;
+  max-width: 100%;
+  width: calc(min(var(--label-chars, 14), 44) * 1ch + 2ch);
+  font-size: 0.875rem;
+  color: var(--text-h);
+  transition: width 0.15s;
+}
+
+.node-editor-branch:hover .MuiInputBase-root,
+.node-editor-branch:focus-within .MuiInputBase-root {
+  width: calc(var(--label-chars, 14) * 1ch + 2ch);
+}
+
+.node-editor-branch input {
+  padding: 3px 0;
+  text-overflow: ellipsis;
+}
+
+.node-editor-branch input:focus {
+  text-overflow: clip;
+}
+
+.node-editor-title {
+  color: var(--text-h);
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.node-editor-title input {
+  padding: 4px 0;
+}
+
+.node-editor-title input::placeholder,
+.node-editor-branch input::placeholder {
+  opacity: 0.45;
+}
+
+.rich-text {
+  flex: 1 1 0; /* Fills what is left of the panel; the text scrolls inside. */
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.rich-text:focus-within {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+.rich-text-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 96%, var(--text-h));
+}
+
+.rich-text-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.rich-text-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  background: var(--border);
+}
+
+.rich-text-toolbar .MuiToggleButton-root {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: none;
+}
+
+.rich-text-toolbar .MuiToggleButton-root:hover {
+  background: var(--accent-bg);
+}
+
+.rich-text-toolbar .MuiToggleButton-root.Mui-selected {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.rich-text-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.rich-text-content {
+  min-height: 100%; /* Clicking the empty space below the text still puts the cursor in it. */
+  box-sizing: border-box;
+  padding: 20px 26px;
+  outline: none;
+  color: var(--text-h);
+  font-size: 1.05rem;
+  line-height: 1.75;
+}
+
+.rich-text-content > :first-child {
+  margin-top: 0;
+}
+
+.rich-text-content p {
+  margin: 0 0 0.9em;
+}
+
+.rich-text-content h1,
+.rich-text-content h2 {
+  margin: 1.2em 0 0.4em;
+  line-height: 1.25;
+}
+
+.rich-text-content h1 {
+  font-size: 1.6rem;
+}
+
+.rich-text-content h2 {
+  font-size: 1.3rem;
+}
+
+.rich-text-content ul,
+.rich-text-content ol {
+  margin: 0 0 0.9em;
+  padding-left: 1.5em;
+}
+
+.node-editor-error {
+  margin: 0;
+  color: #d32f2f;
+  font-size: 0.875rem;
+}
