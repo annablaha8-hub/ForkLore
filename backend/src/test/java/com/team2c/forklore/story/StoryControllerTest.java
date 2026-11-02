@@ -3,6 +3,7 @@ package com.team2c.forklore.story;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -165,4 +166,80 @@ class StoryControllerTest {
     void createReturns404ForUnknownUser() throws Exception {
         createStory(999999, "{\"title\":\"Orphan\"}").andExpect(status().isNotFound());
     }
+
+    private ResultActions updateStory(Object userId, Object storyId, String json) throws Exception {
+        return mockMvc.perform(put("/api/users/{u}/stories/{s}", userId, storyId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
+    }
+
+    private Long storyIdByTitle(String title) {
+        return stories.findAll().stream().filter(s -> s.getTitle().equals(title))
+                .findFirst().orElseThrow().getId();
+    }
+
+    /** The owner can change the title, description and status. */
+    @Test
+    void ownerEditsTitleDescriptionAndStatus() throws Exception {
+        Long id = storyIdByTitle("Alice story");
+
+        updateStory(alice.getId(), id,
+                "{\"title\":\"  Renamed  \",\"description\":\"new\",\"status\":\"PUBLISHED\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Renamed"))
+                .andExpect(jsonPath("$.description").value("new"))
+                .andExpect(jsonPath("$.status").value("PUBLISHED"))
+                .andExpect(jsonPath("$.role").value("owner"));
+
+        assertEquals("Renamed", stories.findById(id).orElseThrow().getTitle());
+    }
+
+    /** An editor collaborator can edit too. */
+    @Test
+    void editorCanEdit() throws Exception {
+        updateStory(alice.getId(), storyIdByTitle("Bob story"),
+                "{\"title\":\"By alice\",\"status\":\"DRAFT\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("editor"));
+    }
+
+    /** A viewer cannot edit. */
+    @Test
+    void viewerCannotEdit() throws Exception {
+        updateStory(bob.getId(), storyIdByTitle("Alice story"),
+                "{\"title\":\"Hijack\",\"status\":\"DRAFT\"}")
+                .andExpect(status().isForbidden());
+    }
+
+    /** A user with no relationship to the story cannot edit. */
+    @Test
+    void strangerCannotEdit() throws Exception {
+        updateStory(carol.getId(), storyIdByTitle("Alice story"),
+                "{\"title\":\"Hijack\",\"status\":\"DRAFT\"}")
+                .andExpect(status().isForbidden());
+    }
+
+    /** Blank titles, missing or unknown statuses and too-long titles return 400. */
+    @Test
+    void rejectsInvalidEdits() throws Exception {
+        Long id = storyIdByTitle("Alice story");
+        updateStory(alice.getId(), id, "{\"title\":\"  \",\"status\":\"DRAFT\"}")
+                .andExpect(status().isBadRequest());
+        updateStory(alice.getId(), id, "{\"title\":\"Ok\"}").andExpect(status().isBadRequest());
+        updateStory(alice.getId(), id, "{\"title\":\"Ok\",\"status\":\"NOPE\"}")
+                .andExpect(status().isBadRequest());
+        updateStory(alice.getId(), id,
+                "{\"title\":\"" + "a".repeat(1001) + "\",\"status\":\"DRAFT\"}")
+                .andExpect(status().isBadRequest());
+    }
+
+    /** Unknown user or story returns 404. */
+    @Test
+    void editReturns404ForUnknownUserOrStory() throws Exception {
+        updateStory(999999, storyIdByTitle("Alice story"), "{\"title\":\"x\",\"status\":\"DRAFT\"}")
+                .andExpect(status().isNotFound());
+        updateStory(alice.getId(), 999999, "{\"title\":\"x\",\"status\":\"DRAFT\"}")
+                .andExpect(status().isNotFound());
+    }
+
 }

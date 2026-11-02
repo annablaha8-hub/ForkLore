@@ -1,11 +1,11 @@
-import { Box, Button, Card, CardActionArea, CardContent, Chip, Container, Stack, Typography } from '@mui/material'
+import { Box, Button, Card, CardActionArea, CardActions, CardContent, Chip, Container, Stack, Typography } from '@mui/material'
 import { useEffect, useState } from 'react'
 import { Link as RouterLink } from 'react-router'
 
 import logo from '../../assets/logo.png'
 import { useAuth } from '../../auth/useAuth'
 import { getStories } from '../../services/api'
-import CreateStoryDialog from '../CreateStoryDialog/CreateStoryDialog'
+import StoryDialog from '../StoryDialog/StoryDialog'
 import UserMenu from '../UserMenu/UserMenu'
 import './Home.css'
 
@@ -24,7 +24,8 @@ function Home() {
   // Stories are stored with the id of the user they belong to, so a different user logging in
   // never sees the previous user's list while their own is loading
   const [loaded, setLoaded] = useState({ userId: null, stories: [], error: '' })
-  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  // null = closed, { story: null } = creating, { story } = editing that story
+  const [dialog, setDialog] = useState(null)
   // How visible the header banner is. It fades as the page scrolls down, and CSS brings it back
   // to full strength while the pointer is over it
   const [headerOpacity, setHeaderOpacity] = useState(1)
@@ -97,6 +98,16 @@ function Home() {
   const loadError = isCurrentUser ? loaded.error : ''
   const storyCountLabel = `${stories.length} ${stories.length === 1 ? 'story' : 'stories'}`
 
+  // Called with the story the server returned after a create or an edit
+  const handleSaved = (saved) => {
+    const isKnown = stories.some((s) => s.id === saved.id)
+    setLoaded({
+      userId: user.id,
+      stories: isKnown ? stories.map((s) => (s.id === saved.id ? saved : s)) : [saved, ...stories],
+      error: '',
+    })
+  }
+
   return (
     <Container maxWidth={false} className="home">
       {/* Header banner with the welcome message, the main action and the user menu. It stays at
@@ -114,7 +125,7 @@ function Home() {
           </Box>
         </Box>
         <Box className="home-banner-actions">
-          <Button variant="contained" size="large" className="home-create" onClick={() => setIsDialogOpen(true)}>
+          <Button variant="contained" size="large" className="home-create" onClick={() => setDialog({ story: null })}>
             + Create Story
           </Button>
           <UserMenu />
@@ -165,15 +176,30 @@ function Home() {
                 <Chip size="small" variant="outlined" label={story.visibility.toLowerCase()} />
               </CardContent>
             </CardActionArea>
+            {story.role !== 'viewer' && (
+              <CardActions>
+                <Button
+                  size="small"
+                  aria-label={`Edit ${story.title}`}
+                  onClick={() => setDialog({ story })}
+                >
+                  Edit
+                </Button>
+              </CardActions>
+            )}
           </Card>
         ))}
       </Box>
 
-      <CreateStoryDialog
-        open={isDialogOpen}
-        onClose={() => setIsDialogOpen(false)}
-        onCreated={(story) => setLoaded({ userId: user.id, stories: [story, ...stories], error: '' })}
-      />
+      {dialog && (
+        <StoryDialog
+          key={dialog.story?.id ?? 'new'}
+          open
+          story={dialog.story}
+          onClose={() => setDialog(null)}
+          onSaved={handleSaved}
+        />
+      )}
     </Container>
   )
 }
