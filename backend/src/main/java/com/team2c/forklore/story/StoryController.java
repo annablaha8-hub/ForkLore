@@ -1,9 +1,6 @@
 package com.team2c.forklore.story;
 
-<<<<<<< HEAD
-=======
 import com.team2c.forklore.collaborator.CollaboratorId;
->>>>>>> main
 import com.team2c.forklore.collaborator.CollaboratorRepository;
 import com.team2c.forklore.collaborator.CollaboratorRole;
 import com.team2c.forklore.edge.StoryEdgeRepository;
@@ -49,11 +46,8 @@ public class StoryController {
 
     private final StoryRepository stories;
     private final UserRepository users;
-<<<<<<< HEAD
     private final StoryNodeRepository storyNodes;
     private final StoryEdgeRepository edges;
-=======
->>>>>>> main
     private final CollaboratorRepository collaborators;
 
     /**
@@ -66,18 +60,12 @@ public class StoryController {
      * @param collaborators the repository used to delete a story's collaborators
      */
     public StoryController(StoryRepository stories, UserRepository users,
-<<<<<<< HEAD
             StoryNodeRepository storyNodes, StoryEdgeRepository edges,
             CollaboratorRepository collaborators) {
         this.stories = stories;
         this.users = users;
         this.storyNodes = storyNodes;
         this.edges = edges;
-=======
-            CollaboratorRepository collaborators) {
-        this.stories = stories;
-        this.users = users;
->>>>>>> main
         this.collaborators = collaborators;
     }
 
