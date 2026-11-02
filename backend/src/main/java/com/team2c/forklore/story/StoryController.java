@@ -1,5 +1,9 @@
 package com.team2c.forklore.story;
 
+<<<<<<< HEAD
+=======
+import com.team2c.forklore.collaborator.CollaboratorId;
+>>>>>>> main
 import com.team2c.forklore.collaborator.CollaboratorRepository;
 import com.team2c.forklore.collaborator.CollaboratorRole;
 import com.team2c.forklore.edge.StoryEdgeRepository;
@@ -16,6 +20,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -38,10 +43,17 @@ public class StoryController {
     public record CreateStoryRequest(String title, String description, StoryVisibility visibility) {
     }
 
+    /** JSON body sent by the client when editing a story. All three fields are replaced. */
+    public record UpdateStoryRequest(String title, String description, StoryStatus status) {
+    }
+
     private final StoryRepository stories;
     private final UserRepository users;
+<<<<<<< HEAD
     private final StoryNodeRepository storyNodes;
     private final StoryEdgeRepository edges;
+=======
+>>>>>>> main
     private final CollaboratorRepository collaborators;
 
     /**
@@ -54,12 +66,18 @@ public class StoryController {
      * @param collaborators the repository used to delete a story's collaborators
      */
     public StoryController(StoryRepository stories, UserRepository users,
+<<<<<<< HEAD
             StoryNodeRepository storyNodes, StoryEdgeRepository edges,
             CollaboratorRepository collaborators) {
         this.stories = stories;
         this.users = users;
         this.storyNodes = storyNodes;
         this.edges = edges;
+=======
+            CollaboratorRepository collaborators) {
+        this.stories = stories;
+        this.users = users;
+>>>>>>> main
         this.collaborators = collaborators;
     }
 
@@ -155,6 +173,51 @@ public class StoryController {
         storyNodes.deleteAll(storyNodes.findByStoryId(storyId));
         stories.delete(story);
         return ResponseEntity.noContent().build();
+
+    }
+    
+    /**
+     * Edits a story's title, description and status. Only the owner and editors may do this.
+     *
+     * @param userId the user making the change
+     * @param storyId the story to change
+     * @param request the new title, description and status
+     * @return the updated story, as seen by the user
+     * @throws ResponseStatusException with 404 if the user or story does not exist, 403 if the user
+     *     is not the owner or an editor, or 400 if the title is blank or too long or the status is missing
+     */
+    @PutMapping("/{storyId}")
+    public StorySummary update(@PathVariable Long userId, @PathVariable Long storyId,
+            @RequestBody UpdateStoryRequest request) {
+        if (!users.existsById(userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+        }
+        Story story = stories.findById(storyId).orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Story not found"));
+
+        String role;
+        if (story.getOwnerId().equals(userId)) {
+            role = "owner";
+        } else {
+            CollaboratorRole collaboratorRole = collaborators
+                    .findById(new CollaboratorId(storyId, userId))
+                    .map(c -> c.getRole())
+                    .orElse(null);
+            if (collaboratorRole != CollaboratorRole.EDITOR) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not allowed to edit this story");
+            }
+            role = "editor";
+        }
+
+        String title = request.title() == null ? "" : request.title().strip();
+        if (title.isEmpty() || title.length() > MAX_TITLE_LENGTH || request.status() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Title and status are required, and the title must be at most "
+                            + MAX_TITLE_LENGTH + " characters");
+        }
+
+        story.edit(title, request.description(), request.status());
+        return StorySummary.of(stories.saveAndFlush(story), role);
     }
 
 }
