@@ -331,6 +331,7 @@ describe('story graph API service', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ fromNodeId: 1, toNodeId: 3, label: 'Return' }),
     })
+  })
 })
 
 // Tests for updating story meta data
