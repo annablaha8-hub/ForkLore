@@ -8,6 +8,7 @@ import {
   useSearchParams,
 } from 'react-router'
 
+import CollaboratorsDialog from '../Collaborators/CollaboratorsDialog'
 import logo from '../../assets/logo.png'
 import { useAuth } from '../../auth/useAuth'
 import NodeEditorPanel from '../NodeEditor/NodeEditorPanel'
@@ -101,6 +102,8 @@ function StoryGraphPage() {
         )
       ))
     : []
+
+  const [isCollaboratorsOpen, setIsCollaboratorsOpen] = useState(false)
 
   // The browser's own prompt is the only protection when the tab is closed or reloaded.
   useEffect(() => {
@@ -250,6 +253,11 @@ function StoryGraphPage() {
           <Button component={RouterLink} to="/" className="home-create" onClick={guardLink('/')}>
             Your stories
           </Button>
+          {user && (
+            <Button className="home-create" onClick={() => setIsCollaboratorsOpen(true)}>
+              Collaborators
+            </Button>
+          )}
           {user ? <UserMenu /> : (
             <Button component={RouterLink} to="/login" variant="contained" onClick={guardLink('/login')}>
               Log in
@@ -354,6 +362,12 @@ function StoryGraphPage() {
           </Button>
         </DialogActions>
       </Dialog>
+      <CollaboratorsDialog
+        open={isCollaboratorsOpen}
+        storyId={storyId}
+        onClose={() => setIsCollaboratorsOpen(false)}
+        onLeft={() => navigate('/')}
+      />
     </Container>
   )
 }

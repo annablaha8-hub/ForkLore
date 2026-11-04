@@ -206,3 +206,47 @@ export function createUser({ username, email, password }) {
     409: 'That username or email is already taken.',
   })
 }
+
+// Lists the owner first, then every collaborator. Any member of the story may ask.
+export function getCollaborators(storyId, actorId) {
+  return request(`/api/stories/${storyId}/collaborators?actorId=${actorId}`, {}, {
+    403: 'You are not part of this story.',
+    404: 'Story not found.',
+  })
+}
+
+// Adds a user by username. Only the owner may do this, and role may not be OWNER.
+export function addCollaborator(storyId, { actorId, username, role }) {
+  return request(`/api/stories/${storyId}/collaborators`, {
+    method: 'POST',
+    body: JSON.stringify({ actorId, username, role }),
+  }, {
+    400: 'Enter a username and choose a role.',
+    403: 'Only the owner can add collaborators.',
+    404: 'No user with that username.',
+    409: 'That user is already part of this story.',
+  })
+}
+
+// Changes a role. Role OWNER transfers the story and demotes the old owner to editor.
+export function changeCollaboratorRole(storyId, userId, { actorId, role }) {
+  return request(`/api/stories/${storyId}/collaborators/${userId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ actorId, role }),
+  }, {
+    400: 'That role cannot be set.',
+    403: 'Only the owner can change roles.',
+    404: 'Collaborator not found.',
+  })
+}
+
+// The owner may remove anyone; a collaborator may remove themselves.
+export function removeCollaborator(storyId, userId, actorId) {
+  return request(`/api/stories/${storyId}/collaborators/${userId}?actorId=${actorId}`, {
+    method: 'DELETE',
+  }, {
+    400: 'The owner cannot be removed. Transfer ownership first.',
+    403: 'Only the owner can remove other people.',
+    404: 'Collaborator not found.',
+  })
+}
