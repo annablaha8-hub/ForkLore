@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext } from '../../auth/context'
 import CollaboratorsDialog from './CollaboratorsDialog'
+import { useCollaborators } from './useCollaborators'
 
 const list = [
   { userId: 7, username: 'alice', role: 'OWNER' },
@@ -19,10 +20,16 @@ function stubFetch(members) {
   return fetchMock
 }
 
+// The page owns the collaborator state and hands it to the dialog; this does the same.
+function Harness() {
+  const access = useCollaborators('3', true)
+  return <CollaboratorsDialog open access={access} onClose={vi.fn()} onLeft={vi.fn()} />
+}
+
 function renderDialog(user) {
   render(
     <AuthContext.Provider value={{ user, setUser: vi.fn() }}>
-      <CollaboratorsDialog open storyId="3" onClose={vi.fn()} onLeft={vi.fn()} />
+      <Harness />
     </AuthContext.Provider>,
   )
 }
