@@ -69,11 +69,15 @@ export function useCollaborators(storyId, enabled) {
   ), [reloadAfter, storyId, user])
 
   const collaborators = hasList ? loaded.collaborators : NONE
+  const currentRole = collaborators.find((c) => c.userId === user?.id)?.role ?? null
   return {
     collaborators,
     currentRole: collaborators.find((c) => c.userId === user?.id)?.role ?? null,
     isLoading: key != null && !isCurrent && !hasList,
     error: hasList ? loaded.error : '',
+    // An unknown role (still loading, or the request failed) leaves the controls on.
+    // The server is what actually refuses the change.
+    canEdit: currentRole == null || currentRole === 'OWNER' || currentRole === 'EDITOR',
     add,
     changeRole,
     remove,

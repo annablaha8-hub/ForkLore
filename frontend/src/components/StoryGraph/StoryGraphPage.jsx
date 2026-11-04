@@ -9,6 +9,7 @@ import {
 } from 'react-router'
 
 import CollaboratorsDialog from '../Collaborators/CollaboratorsDialog'
+import { useCollaborators } from '../Collaborators/useCollaborators'
 import logo from '../../assets/logo.png'
 import { useAuth } from '../../auth/useAuth'
 import NodeEditorPanel from '../NodeEditor/NodeEditorPanel'
@@ -74,6 +75,10 @@ function StoryGraphPage() {
   // Pending action: { nodeId }, { path }, or { deleteNodeId }.
   const [pending, setPending] = useState(null)
 
+  const [isCollaboratorsOpen, setIsCollaboratorsOpen] = useState(false)
+  const access = useCollaborators(storyId, Boolean(user))
+  const { canEdit } = access
+
   const isLoading = isGraphLoading || isStoryLoading
   const activeNodeId = findActiveNodeId(searchParams.get('node'), story, nodes, edges)
   const incomingEdges = useMemo(
@@ -87,6 +92,7 @@ function StoryGraphPage() {
   const editor = useNodeEditor(storyId, isLoading ? null : activeNodeId, incomingEdges, {
     onNodeSaved: updateChapter,
     onEdgeSaved: updateChoice,
+    actorId: user?.id,
   })
   const { isDirty, isValid, discard, save, isSaving, saveError } = editor
 
@@ -102,8 +108,6 @@ function StoryGraphPage() {
         )
       ))
     : []
-
-  const [isCollaboratorsOpen, setIsCollaboratorsOpen] = useState(false)
 
   // The browser's own prompt is the only protection when the tab is closed or reloaded.
   useEffect(() => {
@@ -231,6 +235,8 @@ function StoryGraphPage() {
     await deleteChapter(nodeId)
   }
 
+
+
   return (
     <Container maxWidth={false} className="home story-page">
       <Box className="home-banner">
@@ -269,16 +275,22 @@ function StoryGraphPage() {
       <Box className="story-graph-stage">
         {isLoading && <p>Loading chapters...</p>}
         {pageError && <p role="alert">{pageError}</p>}
-        {!isLoading && !pageError && nodes.length === 0 && (
+        {!isLoading && !pageError && nodes.length === 0 && canEdit && (
           <Button variant="contained" onClick={() => setIsOpeningFormOpen(true)}>
             Add opening chapter
           </Button>
         )}
       </Box>
+
       {!isLoading && !pageError && nodes.length > 0 && (
         <Box className={collapsed ? `story-workspace story-workspace-${collapsed}-collapsed` : 'story-workspace'}>
           <Box className="story-editor-column" hidden={collapsed === 'editor'}>
-            <NodeEditorPanel nodeId={activeNodeId} editor={editor} chapterTitles={chapterTitles} />
+            <NodeEditorPanel 
+              nodeId={activeNodeId} 
+              editor={editor} 
+              chapterTitles={chapterTitles} 
+              readOnly={!canEdit} 
+            />
           </Box>
           <PanelDivider
             collapsed={collapsed}
@@ -287,6 +299,7 @@ function StoryGraphPage() {
           />
           <GraphPanel
             hidden={collapsed === 'graph'}
+            readOnly={!canEdit}
             nodes={nodes}
             edges={edges}
             selectedNodeId={activeNodeId}
@@ -364,7 +377,7 @@ function StoryGraphPage() {
       </Dialog>
       <CollaboratorsDialog
         open={isCollaboratorsOpen}
-        storyId={storyId}
+        access={access}
         onClose={() => setIsCollaboratorsOpen(false)}
         onLeft={() => navigate('/')}
       />

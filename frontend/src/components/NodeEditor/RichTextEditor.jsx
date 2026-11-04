@@ -6,7 +6,7 @@ import { Box, ToggleButton } from '@mui/material'
 import { Markdown } from '@tiptap/markdown'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import './NodeEditor.css'
 
@@ -20,16 +20,25 @@ const extensions = [StarterKit.configure({ underline: false, link: false }), Mar
  * @param value the Markdown to start with
  * @param onChange called with the new Markdown after every edit
  * @param label accessible name of the text area
+ * @param readOnly whether the editor should be read-only
  */
-function RichTextEditor({ value, onChange, label = 'Chapter text' }) {
+function RichTextEditor({ value, onChange, label = 'Chapter text', readOnly = false }) {
   // The editor owns the text once it is open, so later values from the parent are ignored.
   const [initialValue] = useState(value)
+  const lastReported = useRef(initialValue.trimEnd())
   const editor = useEditor({
     extensions,
     content: initialValue,
     contentType: 'markdown',
+    editable: !readOnly,
     // The editor keeps an empty paragraph after a final heading or list; it is not part of the text.
-    onUpdate: ({ editor: updated }) => onChange(updated.getMarkdown().trimEnd()),
+    onUpdate: ({ editor: updated }) => {
+      const markdown = updated.getMarkdown().trimEnd()
+      if (markdown !== lastReported.current) {
+        lastReported.current = markdown
+        onChange(markdown)
+       }
+    },
     editorProps: {
       attributes: {
         role: 'textbox',
@@ -39,6 +48,11 @@ function RichTextEditor({ value, onChange, label = 'Chapter text' }) {
       },
     },
   })
+
+  // The role can arrive after the editor was created, so keep editable in step with it.
+  useEffect(() => {
+    editor?.setEditable(!readOnly)
+  }, [editor, readOnly])
 
   return (
     <Box className="rich-text">

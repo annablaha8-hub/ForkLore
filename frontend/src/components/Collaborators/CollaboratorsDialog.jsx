@@ -7,7 +7,6 @@ import { useState } from 'react'
 
 import { useAuth } from '../../auth/useAuth'
 import './CollaboratorsDialog.css'
-import { useCollaborators } from './useCollaborators'
 
 const ROLE_LABELS = { OWNER: 'Owner', EDITOR: 'Editor', COMMENTER: 'Commenter', VIEWER: 'Viewer' }
 const ASSIGNABLE_ROLES = ['EDITOR', 'COMMENTER', 'VIEWER']
@@ -18,14 +17,13 @@ const ASSIGNABLE_ROLES = ['EDITOR', 'COMMENTER', 'VIEWER']
  * a collaborator.
  *
  * @param open whether the dialog is visible
- * @param storyId the story whose collaborators are shown
+ * @param access the object returned by useCollaborators(), owned by the page
  * @param onClose called when the dialog is dismissed
  * @param onLeft called after the current user removed themselves from the story
  */
-function CollaboratorsDialog({ open, storyId, onClose, onLeft }) {
+function CollaboratorsDialog({ open, access, onClose, onLeft }) {
   const { user } = useAuth()
-  const { collaborators, currentRole, isLoading, error: loadError, add, changeRole, remove } =
-    useCollaborators(storyId, open)
+  const { collaborators, currentRole, isLoading, error: loadError, add, changeRole, remove } = access
   const [username, setUsername] = useState('')
   const [newRole, setNewRole] = useState('EDITOR')
   const [busy, setBusy] = useState(false)
