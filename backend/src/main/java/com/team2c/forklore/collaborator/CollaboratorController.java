@@ -54,7 +54,7 @@ public class CollaboratorController {
      * Lists the owner first, then every collaborator. Any member of the story may ask.
      *
      * @throws ResponseStatusException 404 if the story or actor does not exist, 403 if the actor
-     *     is not part of the story
+     *     is not given access to the story
      */
     @GetMapping
     public List<CollaboratorResponse> list(@PathVariable Long storyId, @RequestParam Long actorId) {
@@ -156,6 +156,10 @@ public class CollaboratorController {
     /**
      * Removes a collaborator. The owner may remove anyone; a collaborator may remove
      * themselves. The owner can never be removed.
+     * 
+     * @throws ResponseStatusException 404 if the story or actor does not exist, 403 if the actor is
+     *     neither the owner nor the collaborator being removed, 400 if the target is the owner, or
+     *     404 if the target is not a collaborator of the story
      */
     @DeleteMapping("/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
