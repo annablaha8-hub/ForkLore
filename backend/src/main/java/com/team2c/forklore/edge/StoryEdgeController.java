@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -19,6 +20,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/stories/{storyId}/edges")
 public class StoryEdgeController {
 
+    /** Longest choice text the {@code story_edges.label} column can hold. */
+    static final int MAX_LABEL_LENGTH = 250;
+
     /**
      * JSON body sent when linking two chapters that already exist.
      *
@@ -27,6 +31,14 @@ public class StoryEdgeController {
      * @param label the choice text, or null when there is none
      */
     public record CreateEdgeRequest(Long fromNodeId, Long toNodeId, String label) {
+    }
+
+    /**
+     * JSON body sent when the author edits a choice's text.
+     *
+     * @param label the new choice text; blank or omitted clears it
+     */
+    public record UpdateEdgeRequest(String label) {
     }
 
     /** JSON body returned for one choice. */
@@ -101,6 +113,35 @@ public class StoryEdgeController {
         StoryEdge saved = edges.save(new StoryEdge(storyId, request.fromNodeId(), request.toNodeId(),
                 request.label(), displayOrder));
         return ResponseEntity.status(HttpStatus.CREATED).body(EdgeResponse.of(saved));
+    }
+
+    /**
+     * Changes the choice text of an edge. The chapters it connects and its place among the
+     * choices leaving the same chapter are left as they are.
+     *
+     * @param storyId the story the edge must belong to
+     * @param edgeId the edge's id
+     * @param request the new choice text; blank or omitted clears it
+     * @return 200 with the updated choice, 400 if the text is longer than
+     *     {@value #MAX_LABEL_LENGTH} characters, or 404 if the story or edge does not exist
+     */
+    @PutMapping("/{edgeId}")
+    public ResponseEntity<EdgeResponse> updateEdge(@PathVariable Long storyId,
+            @PathVariable Long edgeId, @RequestBody UpdateEdgeRequest request) {
+        if (!stories.existsById(storyId)) {
+            return ResponseEntity.notFound().build();
+        }
+        String label = request.label() == null || request.label().isBlank()
+                ? null : request.label().strip();
+        if (label != null && label.length() > MAX_LABEL_LENGTH) {
+            return ResponseEntity.badRequest().build();
+        }
+        return edges.findByIdAndStoryId(edgeId, storyId)
+                .map(edge -> {
+                    edge.relabel(label);
+                    return ResponseEntity.ok(EdgeResponse.of(edges.saveAndFlush(edge)));
+                })
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     /**

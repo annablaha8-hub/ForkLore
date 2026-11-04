@@ -18,6 +18,10 @@ async function request(path, options = {}, errorMessages = {}) {
     )
   }
 
+  if (response.status === 204) {
+    return undefined
+  }
+
   return response.json()
 }
 
@@ -96,6 +100,34 @@ export function changeUsername(userId, { username }) {
   })
 }
 
+// Loads one story's details, including startNodeId (null until the opening chapter exists).
+export function getStory(storyId) {
+  return request(`/api/stories/${storyId}`, {}, {
+    404: 'Story not found.',
+  })
+}
+
+// Loads one chapter, including its text, so the editor can show it.
+export function getNode(storyId, nodeId) {
+  return request(`/api/stories/${storyId}/nodes/${nodeId}`, {}, {
+    404: 'Chapter not found.',
+  })
+}
+
+/**
+ * Saves a chapter's title and text. Both are always sent: the server replaces them together.
+ * content is Markdown and may not exceed 65,535 bytes.
+ */
+export function updateNode(storyId, nodeId, { title, content }) {
+  return request(`/api/stories/${storyId}/nodes/${nodeId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ title, content }),
+  }, {
+    400: 'Enter a chapter title. The chapter text may be at most 65,535 bytes.',
+    404: 'Chapter not found.',
+  })
+}
+
 // Loads every chapter in a story.
 export function getNodes(storyId) {
   return request(`/api/stories/${storyId}/nodes`, {}, {
@@ -107,6 +139,20 @@ export function getNodes(storyId) {
 export function getEdges(storyId) {
   return request(`/api/stories/${storyId}/edges`, {}, {
     404: 'Story not found.',
+  })
+}
+
+/**
+ * Changes the branch text (the choice shown on the arrow into a chapter). A blank label clears it.
+ * The label may be at most 250 characters.
+ */
+export function updateEdge(storyId, edgeId, { label }) {
+  return request(`/api/stories/${storyId}/edges/${edgeId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ label }),
+  }, {
+    400: 'The branch text may be at most 250 characters.',
+    404: 'Branch not found.',
   })
 }
 
@@ -125,6 +171,27 @@ export function createNode(storyId, { authorId, title, content, fromNodeId, labe
     body: JSON.stringify(body),
   }, {
     400: 'Check the chapter title, and branch from an existing chapter.',
+    404: 'Story not found.',
+  })
+}
+
+/** Deletes a leaf chapter and all choices leading to it. */
+export function deleteNode(storyId, nodeId) {
+  return request(`/api/stories/${storyId}/nodes/${nodeId}`, {
+    method: 'DELETE',
+  }, {
+    400: 'Only non-start chapters without branches can be deleted.',
+    404: 'Chapter or story not found.',
+  })
+}
+
+/** Connects two existing chapters with a choice. */
+export function createEdge(storyId, { fromNodeId, toNodeId, label }) {
+  return request(`/api/stories/${storyId}/edges`, {
+    method: 'POST',
+    body: JSON.stringify({ fromNodeId, toNodeId, label }),
+  }, {
+    400: 'Choose two different chapters in this story.',
     404: 'Story not found.',
   })
 }
