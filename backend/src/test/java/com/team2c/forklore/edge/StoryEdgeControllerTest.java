@@ -10,12 +10,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.team2c.forklore.collaborator.Collaborator;
+import com.team2c.forklore.collaborator.CollaboratorRepository;
+import com.team2c.forklore.collaborator.CollaboratorRole;
 import com.team2c.forklore.node.StoryNode;
 import com.team2c.forklore.node.StoryNodeRepository;
 import com.team2c.forklore.story.Story;
 import com.team2c.forklore.story.StoryRepository;
 import com.team2c.forklore.user.User;
 import com.team2c.forklore.user.UserRepository;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +27,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -51,15 +56,19 @@ class StoryEdgeControllerTest {
     @Autowired
     private UserRepository users;
 
+    @Autowired
+    private CollaboratorRepository collaborators;
+
     private Story story;
     private Story otherStory;
     private StoryNode opening;
     private StoryNode tower;
     private StoryNode cellar;
+    private User author;
 
     @BeforeEach
     void seed() {
-        User author = users.save(new User("alice", "alice@example.com", "hash"));
+        author = users.save(new User("alice", "alice@example.com", "hash"));
         story = stories.save(new Story(author.getId(), "Lighthouse", null));
         otherStory = stories.save(new Story(author.getId(), "Other story", null));
         opening = storyNodes.saveAndFlush(
@@ -134,7 +143,7 @@ class StoryEdgeControllerTest {
                 new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
         edges.saveAndFlush(new StoryEdge(story.getId(), cellar.getId(), tower.getId(), "Back up", 0));
 
-        mockMvc.perform(delete(edgeUrl(story.getId(), climb.getId())))
+        mockMvc.perform(deleteEdge(story.getId(), climb.getId()))
                 .andExpect(status().isNoContent());
 
         assertEquals(1, edges.findByStoryId(story.getId()).size());
@@ -147,7 +156,7 @@ class StoryEdgeControllerTest {
         StoryEdge edge = edges.saveAndFlush(
                 new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
 
-        mockMvc.perform(delete(edgeUrl(story.getId(), edge.getId())))
+        mockMvc.perform(deleteEdge(story.getId(), edge.getId()))
                 .andExpect(status().isBadRequest());
 
         assertEquals(1, edges.findByStoryId(story.getId()).size());
@@ -156,7 +165,7 @@ class StoryEdgeControllerTest {
     /** Deleting an edge that does not exist returns 404. */
     @Test
     void deleteReturns404ForMissingEdge() throws Exception {
-        mockMvc.perform(delete(edgeUrl(story.getId(), MISSING_ID)))
+        mockMvc.perform(deleteEdge(story.getId(), MISSING_ID))
                 .andExpect(status().isNotFound());
     }
 
@@ -166,7 +175,7 @@ class StoryEdgeControllerTest {
         StoryEdge edge = edges.saveAndFlush(
                 new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
 
-        mockMvc.perform(delete(edgeUrl(otherStory.getId(), edge.getId())))
+        mockMvc.perform(deleteEdge(otherStory.getId(), edge.getId()))
                 .andExpect(status().isNotFound());
 
         assertEquals(1, edges.findByStoryId(story.getId()).size());
@@ -219,7 +228,7 @@ class StoryEdgeControllerTest {
 
         mockMvc.perform(put(edgeUrl(story.getId(), edge.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+                        .content("{\"actorId\":%d}".formatted(author.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.label").value(nullValue()));
     }
@@ -275,6 +284,78 @@ class StoryEdgeControllerTest {
         assertEquals("Climb", edges.findById(edge.getId()).orElseThrow().getLabel());
     }
 
+    /** A viewer, a commenter and a stranger cannot create, relabel or delete choices. */
+    @Test
+    void nonEditorsCannotChangeChoices() throws Exception {
+        // The tower has two ways in, so deleting one would succeed if the actor were allowed.
+        StoryEdge climb = edges.saveAndFlush(
+                new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
+        edges.saveAndFlush(new StoryEdge(story.getId(), cellar.getId(), tower.getId(), "Back up", 0));
+        User viewer = member("vera", CollaboratorRole.VIEWER);
+        User commenter = member("carl", CollaboratorRole.COMMENTER);
+        User stranger = users.save(new User("sam", "sam@example.com", "hash"));
+
+        for (User user : List.of(viewer, commenter, stranger)) {
+            mockMvc.perform(post(edgesUrl(story.getId()))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(createJsonAs(user, opening.getId(), cellar.getId(), "Sneak")))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(put(edgeUrl(story.getId(), climb.getId()))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(updateJsonAs(user, "Hijacked")))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(deleteEdgeAs(user, story.getId(), climb.getId()))
+                    .andExpect(status().isForbidden());
+        }
+
+        assertEquals(2, edges.findByStoryId(story.getId()).size());
+        assertEquals("Climb", edges.findById(climb.getId()).orElseThrow().getLabel());
+    }
+
+    /** An editor can create, relabel and delete choices. */
+    @Test
+    void editorCanChangeChoices() throws Exception {
+        User editor = member("eddie", CollaboratorRole.EDITOR);
+        StoryEdge climb = edges.saveAndFlush(
+                new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
+        edges.saveAndFlush(new StoryEdge(story.getId(), cellar.getId(), tower.getId(), "Back up", 0));
+
+        mockMvc.perform(post(edgesUrl(story.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJsonAs(editor, opening.getId(), cellar.getId(), "Check the cellar")))
+                .andExpect(status().isCreated());
+        mockMvc.perform(put(edgeUrl(story.getId(), climb.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJsonAs(editor, "Climb the stairs")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.label").value("Climb the stairs"));
+        mockMvc.perform(deleteEdgeAs(editor, story.getId(), climb.getId()))
+                .andExpect(status().isNoContent());
+    }
+
+    /** A request that does not say who is making it is rejected and changes nothing. */
+    @Test
+    void changesWithoutActorAreRejected() throws Exception {
+        StoryEdge climb = edges.saveAndFlush(
+                new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
+        edges.saveAndFlush(new StoryEdge(story.getId(), cellar.getId(), tower.getId(), "Back up", 0));
+    
+        mockMvc.perform(post(edgesUrl(story.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fromNodeId\":%d,\"toNodeId\":%d,\"label\":\"Go\"}"
+                                .formatted(opening.getId(), cellar.getId())))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put(edgeUrl(story.getId(), climb.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"label\":\"Hijacked\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(delete(edgeUrl(story.getId(), climb.getId())))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(2, edges.findByStoryId(story.getId()).size());
+        assertEquals("Climb", edges.findById(climb.getId()).orElseThrow().getLabel());
+    }
+
     // Helper methods
     private String edgesUrl(long storyId) {
         return "/api/stories/%d/edges".formatted(storyId);
@@ -285,11 +366,33 @@ class StoryEdgeControllerTest {
     }
 
     private String createJson(long fromNodeId, long toNodeId, String label) {
-        return "{\"fromNodeId\":%d,\"toNodeId\":%d,\"label\":\"%s\"}"
-                .formatted(fromNodeId, toNodeId, label);
+        return createJsonAs(author, fromNodeId, toNodeId, label);
+    }
+    
+    private String createJsonAs(User actor, long fromNodeId, long toNodeId, String label) {
+        return "{\"actorId\":%d,\"fromNodeId\":%d,\"toNodeId\":%d,\"label\":\"%s\"}"
+                .formatted(actor.getId(), fromNodeId, toNodeId, label);
     }
 
     private String updateJson(String label) {
-        return "{\"label\":\"%s\"}".formatted(label);
+        return updateJsonAs(author, label);
+    }
+
+    private String updateJsonAs(User actor, String label) {
+        return "{\"actorId\":%d,\"label\":\"%s\"}".formatted(actor.getId(), label);
+    }
+
+    private MockHttpServletRequestBuilder deleteEdgeAs(User actor, long storyId, long edgeId) {
+        return delete(edgeUrl(storyId, edgeId)).param("actorId", actor.getId().toString());
+    }
+
+    private MockHttpServletRequestBuilder deleteEdge(long storyId, long edgeId) {
+        return deleteEdgeAs(author, storyId, edgeId);
+    }
+
+    private User member(String username, CollaboratorRole role) {
+        User user = users.save(new User(username, username + "@example.com", "hash"));
+        collaborators.saveAndFlush(new Collaborator(story.getId(), user.getId(), role));
+        return user;
     }
 }

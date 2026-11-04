@@ -1,5 +1,6 @@
 package com.team2c.forklore.node;
 
+import com.team2c.forklore.collaborator.StoryAccess;
 import com.team2c.forklore.edge.StoryEdge;
 import com.team2c.forklore.edge.StoryEdgeController.EdgeResponse;
 import com.team2c.forklore.edge.StoryEdgeRepository;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** REST endpoints for reading and editing story nodes, under {@code /api/stories/{storyId}/nodes}. */
@@ -45,9 +47,14 @@ public class StoryNodeController {
             String label) {
     }
 
-    /** JSON body sent by the client when the editor saves a node. */
-    public record UpdateNodeRequest(String title, String content) {
-    }
+    /**
+     * JSON body sent by the client when the editor saves a node.
+     *
+     * @param actorId the user saving the node
+     * @param title the updated chapter title
+     * @param content the updated chapter text
+     */
+    public record UpdateNodeRequest(Long actorId, String title, String content) { }
 
     /** JSON body returned for a node. */
     public record NodeResponse(Long id, Long storyId, Long authorId, String title, String content,
@@ -71,6 +78,7 @@ public class StoryNodeController {
     private final StoryEdgeRepository edges;
     private final StoryRepository stories;
     private final UserRepository users;
+    private final StoryAccess access;
 
     /**
      * Creates the controller. Spring supplies all arguments automatically.
@@ -81,11 +89,12 @@ public class StoryNodeController {
      * @param users the repository used to check that the author exists
      */
     public StoryNodeController(StoryNodeRepository storyNodes, StoryEdgeRepository edges,
-            StoryRepository stories, UserRepository users) {
+            StoryRepository stories, UserRepository users, StoryAccess access) {
         this.storyNodes = storyNodes;
         this.edges = edges;
         this.stories = stories;
         this.users = users;
+        this.access = access;
     }
 
     /**
@@ -145,6 +154,7 @@ public class StoryNodeController {
                 || !users.existsById(request.authorId())) {
             return ResponseEntity.badRequest().build();
         }
+        access.requireEdit(story, request.authorId());
 
         // If the node is the story's first chapter, set the start node and create the node
         if (request.fromNodeId() == null) {
@@ -187,9 +197,12 @@ public class StoryNodeController {
     @PutMapping("/{nodeId}")
     public ResponseEntity<NodeResponse> updateStoryNode(@PathVariable Long storyId,
             @PathVariable Long nodeId, @RequestBody UpdateNodeRequest request) {
-        if (!stories.existsById(storyId)) {
+        Story story = stories.findById(storyId).orElse(null);
+        if (story == null) {
             return ResponseEntity.notFound().build();
         }
+        access.requireEdit(story, request.actorId());
+
         if (!isValid(request.title(), request.content())) {
             return ResponseEntity.badRequest().build();
         }
@@ -212,11 +225,12 @@ public class StoryNodeController {
     @DeleteMapping("/{nodeId}")
     @Transactional
     public ResponseEntity<Void> deleteStoryNode(@PathVariable Long storyId,
-            @PathVariable Long nodeId) {
+            @PathVariable Long nodeId, @RequestParam(required = false) Long actorId) {
         Story story = stories.findById(storyId).orElse(null);
         if (story == null) {
             return ResponseEntity.notFound().build();
         }
+        access.requireEdit(story, actorId);
 
         StoryNode node = storyNodes.findByIdAndStoryId(nodeId, storyId).orElse(null);
         if (node == null) {

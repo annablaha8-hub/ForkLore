@@ -1,5 +1,6 @@
 package com.team2c.forklore.edge;
 
+import com.team2c.forklore.collaborator.StoryAccess;
 import com.team2c.forklore.node.StoryNodeRepository;
 import com.team2c.forklore.story.Story;
 import com.team2c.forklore.story.StoryRepository;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** REST endpoints for story edges, under {@code /api/stories/{storyId}/edges}. */
@@ -26,19 +28,20 @@ public class StoryEdgeController {
     /**
      * JSON body sent when linking two chapters that already exist.
      *
+     * @param actorId the user making the choice, or null when there is no actor
      * @param fromNodeId the chapter the reader is leaving
      * @param toNodeId the chapter the reader arrives at
      * @param label the choice text, or null when there is none
      */
-    public record CreateEdgeRequest(Long fromNodeId, Long toNodeId, String label) {
-    }
+    public record CreateEdgeRequest(Long actorId, Long fromNodeId, Long toNodeId, String label) { }
 
     /**
      * JSON body sent when the author edits a choice's text.
      *
+     * @param actorId the user editing the choice, or null when there is no actor
      * @param label the new choice text; blank or omitted clears it
      */
-    public record UpdateEdgeRequest(String label) {
+    public record UpdateEdgeRequest(Long actorId, String label) {
     }
 
     /** JSON body returned for one choice. */
@@ -55,6 +58,7 @@ public class StoryEdgeController {
     private final StoryEdgeRepository edges;
     private final StoryRepository stories;
     private final StoryNodeRepository storyNodes;
+    private final StoryAccess access;
 
     /**
      * Creates the controller. Spring supplies all arguments automatically.
@@ -64,10 +68,11 @@ public class StoryEdgeController {
      * @param storyNodes the repository used to check that both nodes belong to the story
      */
     public StoryEdgeController(StoryEdgeRepository edges, StoryRepository stories,
-            StoryNodeRepository storyNodes) {
+            StoryNodeRepository storyNodes, StoryAccess access) {
         this.edges = edges;
         this.stories = stories;
         this.storyNodes = storyNodes;
+        this.access = access;
     }
 
     /**
@@ -97,9 +102,12 @@ public class StoryEdgeController {
     @PostMapping
     public ResponseEntity<EdgeResponse> createEdge(@PathVariable Long storyId,
             @RequestBody CreateEdgeRequest request) {
-        if (!stories.existsById(storyId)) {
+        Story story = stories.findById(storyId).orElse(null);
+        if (story == null) {
             return ResponseEntity.notFound().build();
         }
+        access.requireEdit(story, request.actorId());
+
         // Missing chapter, a choice that returns to the same chapter, or a chapter from another story.
         if (request.fromNodeId() == null || request.toNodeId() == null
                 || request.fromNodeId().equals(request.toNodeId())
@@ -128,9 +136,11 @@ public class StoryEdgeController {
     @PutMapping("/{edgeId}")
     public ResponseEntity<EdgeResponse> updateEdge(@PathVariable Long storyId,
             @PathVariable Long edgeId, @RequestBody UpdateEdgeRequest request) {
-        if (!stories.existsById(storyId)) {
+        Story story = stories.findById(storyId).orElse(null);
+        if (story == null) {
             return ResponseEntity.notFound().build();
         }
+        access.requireEdit(story, request.actorId());
         String label = request.label() == null || request.label().isBlank()
                 ? null : request.label().strip();
         if (label != null && label.length() > MAX_LABEL_LENGTH) {
@@ -157,18 +167,20 @@ public class StoryEdgeController {
      *     if the story or edge does not exist
      */
     @DeleteMapping("/{edgeId}")
-    public ResponseEntity<Void> deleteEdge(@PathVariable Long storyId, @PathVariable Long edgeId) {
-        if (!stories.existsById(storyId)) {
+    public ResponseEntity<Void> deleteEdge(@PathVariable Long storyId, @PathVariable Long edgeId,
+            @RequestParam(required = false) Long actorId) {
+        Story story = stories.findById(storyId).orElse(null);
+        if (story == null) {
             return ResponseEntity.notFound().build();
         }
+        access.requireEdit(story, actorId);
         StoryEdge edge = edges.findByIdAndStoryId(edgeId, storyId).orElse(null);
         if (edge == null) {
             return ResponseEntity.notFound().build();
         }
 
-        // Check if the destination would be left with no incoming edge. 
+        // Check if the destination would be left with no incoming edge.
         // The start node is the exception: it stays reachable with no incoming edges.
-        Story story = stories.findById(storyId).orElseThrow();
         boolean destinationIsStart = edge.getToNodeId().equals(story.getStartNodeId());
         int incoming = edges.findByStoryIdAndToNodeId(storyId, edge.getToNodeId()).size();
         if (!destinationIsStart && incoming < 2) {
