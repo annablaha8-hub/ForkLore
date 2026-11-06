@@ -1,13 +1,6 @@
 package com.team2c.forklore.story;
 
-import com.team2c.forklore.collaborator.CollaboratorId;
-import com.team2c.forklore.collaborator.CollaboratorRepository;
-import com.team2c.forklore.collaborator.CollaboratorRole;
-import com.team2c.forklore.user.UserRepository;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,15 +10,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 /** REST endpoints for stories, under {@code /api/users/{userId}/stories}. */
 @RestController
 @RequestMapping("/api/users/{userId}/stories")
 public class StoryController {
-
-    /** Longest title the {@code stories.title} column can hold. */
-    private static final int MAX_TITLE_LENGTH = 1000;
 
     /**
      * JSON body sent by the client when creating a story.
@@ -39,21 +28,15 @@ public class StoryController {
     public record UpdateStoryRequest(String title, String description, StoryStatus status) {
     }
 
-    private final StoryRepository stories;
-    private final UserRepository users;
-    private final CollaboratorRepository collaborators;
+    private final StoryService storyService;
 
     /**
      * Creates the controller. Spring supplies both arguments automatically.
      *
-     * @param stories the repository used to find stories
-     * @param users the repository used to check that the user exists
+     * @param storyService the service that performs story operations
      */
-    public StoryController(StoryRepository stories, UserRepository users,
-            CollaboratorRepository collaborators) {
-        this.stories = stories;
-        this.users = users;
-        this.collaborators = collaborators;
+    public StoryController(StoryService storyService) {
+        this.storyService = storyService;
     }
 
     /**
@@ -66,24 +49,7 @@ public class StoryController {
      */
     @GetMapping
     public List<StorySummary> listForUser(@PathVariable Long userId) {
-        if (!users.existsById(userId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
-        }
-
-        Map<Long, StorySummary> byStoryId = new LinkedHashMap<>();
-        for (Story story : stories.findByOwnerId(userId)) {
-            byStoryId.put(story.getId(), StorySummary.of(story, "owner"));
-        }
-        for (Object[] row : stories.findCollaboratingStories(userId)) {
-            Story story = (Story) row[0];
-            CollaboratorRole role = (CollaboratorRole) row[1];
-            byStoryId.putIfAbsent(story.getId(),
-                    StorySummary.of(story, role.name().toLowerCase()));
-        }
-
-        return byStoryId.values().stream()
-                .sorted(Comparator.comparing(StorySummary::updatedAt).reversed())
-                .toList();
+        return storyService.listForUser(userId);
     }
 
     /**
@@ -98,19 +64,8 @@ public class StoryController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public StorySummary create(@PathVariable Long userId, @RequestBody CreateStoryRequest request) {
-        if (!users.existsById(userId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
-        }
-        String title = request.title() == null ? "" : request.title().strip();
-        if (title.isEmpty() || title.length() > MAX_TITLE_LENGTH) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Title is required and must be at most " + MAX_TITLE_LENGTH + " characters");
-        }
-
-        StoryVisibility visibility =
-                request.visibility() == null ? StoryVisibility.PRIVATE : request.visibility();
-        Story saved = stories.save(new Story(userId, title, request.description(), visibility));
-        return StorySummary.of(saved, "owner");
+        return storyService.create(userId, request.title(), request.description(),
+                request.visibility());
     }
 
     /**
@@ -126,35 +81,8 @@ public class StoryController {
     @PutMapping("/{storyId}")
     public StorySummary update(@PathVariable Long userId, @PathVariable Long storyId,
             @RequestBody UpdateStoryRequest request) {
-        if (!users.existsById(userId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
-        }
-        Story story = stories.findById(storyId).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Story not found"));
-
-        String role;
-        if (story.getOwnerId().equals(userId)) {
-            role = "owner";
-        } else {
-            CollaboratorRole collaboratorRole = collaborators
-                    .findById(new CollaboratorId(storyId, userId))
-                    .map(c -> c.getRole())
-                    .orElse(null);
-            if (collaboratorRole != CollaboratorRole.EDITOR) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not allowed to edit this story");
-            }
-            role = "editor";
-        }
-
-        String title = request.title() == null ? "" : request.title().strip();
-        if (title.isEmpty() || title.length() > MAX_TITLE_LENGTH || request.status() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Title and status are required, and the title must be at most "
-                            + MAX_TITLE_LENGTH + " characters");
-        }
-
-        story.edit(title, request.description(), request.status());
-        return StorySummary.of(stories.saveAndFlush(story), role);
+        return storyService.update(userId, storyId, request.title(), request.description(),
+                request.status());
     }
 
 }

@@ -1,8 +1,5 @@
 package com.team2c.forklore.edge;
 
-import com.team2c.forklore.node.StoryNodeRepository;
-import com.team2c.forklore.story.Story;
-import com.team2c.forklore.story.StoryRepository;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class StoryEdgeController {
 
     /** Longest choice text the {@code story_edges.label} column can hold. */
-    static final int MAX_LABEL_LENGTH = 250;
+    static final int MAX_LABEL_LENGTH = StoryEdgeService.MAX_LABEL_LENGTH;
 
     /**
      * JSON body sent when linking two chapters that already exist.
@@ -52,22 +49,15 @@ public class StoryEdgeController {
         }
     }
 
-    private final StoryEdgeRepository edges;
-    private final StoryRepository stories;
-    private final StoryNodeRepository storyNodes;
+    private final StoryEdgeService storyEdgeService;
 
     /**
      * Creates the controller. Spring supplies all arguments automatically.
      *
-     * @param edges the repository used to read and write edges
-     * @param stories the repository used to check that the story exists
-     * @param storyNodes the repository used to check that both nodes belong to the story
+     * @param storyEdgeService the service used to manage story edges
      */
-    public StoryEdgeController(StoryEdgeRepository edges, StoryRepository stories,
-            StoryNodeRepository storyNodes) {
-        this.edges = edges;
-        this.stories = stories;
-        this.storyNodes = storyNodes;
+    public StoryEdgeController(StoryEdgeService storyEdgeService) {
+        this.storyEdgeService = storyEdgeService;
     }
 
     /**
@@ -78,10 +68,9 @@ public class StoryEdgeController {
      */
     @GetMapping
     public ResponseEntity<List<EdgeResponse>> listEdges(@PathVariable Long storyId) {
-        if (!stories.existsById(storyId)) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(edges.findByStoryId(storyId).stream().map(EdgeResponse::of).toList());
+        return storyEdgeService.listForStory(storyId)
+                .map(edges -> ResponseEntity.ok(edges.stream().map(EdgeResponse::of).toList()))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     /**
@@ -97,22 +86,14 @@ public class StoryEdgeController {
     @PostMapping
     public ResponseEntity<EdgeResponse> createEdge(@PathVariable Long storyId,
             @RequestBody CreateEdgeRequest request) {
-        if (!stories.existsById(storyId)) {
-            return ResponseEntity.notFound().build();
-        }
-        // Missing chapter, a choice that returns to the same chapter, or a chapter from another story.
-        if (request.fromNodeId() == null || request.toNodeId() == null
-                || request.fromNodeId().equals(request.toNodeId())
-                || storyNodes.findByIdAndStoryId(request.fromNodeId(), storyId).isEmpty()
-                || storyNodes.findByIdAndStoryId(request.toNodeId(), storyId).isEmpty()) {
-            return ResponseEntity.badRequest().build();
-        }
-
-        // First choice leaving this chapter is 0, because the lookup returns -1 when there are none.
-        int displayOrder = edges.findMaxDisplayOrder(storyId, request.fromNodeId()) + 1;
-        StoryEdge saved = edges.save(new StoryEdge(storyId, request.fromNodeId(), request.toNodeId(),
-                request.label(), displayOrder));
-        return ResponseEntity.status(HttpStatus.CREATED).body(EdgeResponse.of(saved));
+        StoryEdgeService.EdgeResult result = storyEdgeService.create(storyId, request.fromNodeId(),
+                request.toNodeId(), request.label());
+        return switch (result.status()) {
+            case SUCCESS -> ResponseEntity.status(HttpStatus.CREATED)
+                    .body(EdgeResponse.of(result.edge()));
+            case INVALID -> ResponseEntity.badRequest().build();
+            case NOT_FOUND -> ResponseEntity.notFound().build();
+        };
     }
 
     /**
@@ -128,20 +109,13 @@ public class StoryEdgeController {
     @PutMapping("/{edgeId}")
     public ResponseEntity<EdgeResponse> updateEdge(@PathVariable Long storyId,
             @PathVariable Long edgeId, @RequestBody UpdateEdgeRequest request) {
-        if (!stories.existsById(storyId)) {
-            return ResponseEntity.notFound().build();
-        }
-        String label = request.label() == null || request.label().isBlank()
-                ? null : request.label().strip();
-        if (label != null && label.length() > MAX_LABEL_LENGTH) {
-            return ResponseEntity.badRequest().build();
-        }
-        return edges.findByIdAndStoryId(edgeId, storyId)
-                .map(edge -> {
-                    edge.relabel(label);
-                    return ResponseEntity.ok(EdgeResponse.of(edges.saveAndFlush(edge)));
-                })
-                .orElseGet(() -> ResponseEntity.notFound().build());
+        StoryEdgeService.EdgeResult result =
+                storyEdgeService.update(storyId, edgeId, request.label());
+        return switch (result.status()) {
+            case SUCCESS -> ResponseEntity.ok(EdgeResponse.of(result.edge()));
+            case INVALID -> ResponseEntity.badRequest().build();
+            case NOT_FOUND -> ResponseEntity.notFound().build();
+        };
     }
 
     /**
@@ -158,23 +132,10 @@ public class StoryEdgeController {
      */
     @DeleteMapping("/{edgeId}")
     public ResponseEntity<Void> deleteEdge(@PathVariable Long storyId, @PathVariable Long edgeId) {
-        if (!stories.existsById(storyId)) {
-            return ResponseEntity.notFound().build();
-        }
-        StoryEdge edge = edges.findByIdAndStoryId(edgeId, storyId).orElse(null);
-        if (edge == null) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Check if the destination would be left with no incoming edge. 
-        // The start node is the exception: it stays reachable with no incoming edges.
-        Story story = stories.findById(storyId).orElseThrow();
-        boolean destinationIsStart = edge.getToNodeId().equals(story.getStartNodeId());
-        int incoming = edges.findByStoryIdAndToNodeId(storyId, edge.getToNodeId()).size();
-        if (!destinationIsStart && incoming < 2) {
-            return ResponseEntity.badRequest().build();
-        }
-        edges.delete(edge);
-        return ResponseEntity.noContent().build();
+        return switch (storyEdgeService.delete(storyId, edgeId)) {
+            case SUCCESS -> ResponseEntity.noContent().build();
+            case INVALID -> ResponseEntity.badRequest().build();
+            case NOT_FOUND -> ResponseEntity.notFound().build();
+        };
     }
 }

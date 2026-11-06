@@ -27,15 +27,15 @@ public class StoryDetailsController {
         }
     }
 
-    private final StoryRepository stories;
+    private final StoryService storyService;
 
     /**
      * Creates the controller. Spring supplies the argument automatically.
      *
-     * @param stories the repository used to find the story
+     * @param storyService the service used to find the story
      */
-    public StoryDetailsController(StoryRepository stories) {
-        this.stories = stories;
+    public StoryDetailsController(StoryService storyService) {
+        this.storyService = storyService;
     }
 
     /**
@@ -46,7 +46,7 @@ public class StoryDetailsController {
      */
     @GetMapping
     public ResponseEntity<StoryDetails> getStory(@PathVariable Long storyId) {
-        return stories.findById(storyId)
+        return storyService.findById(storyId)
                 .map(story -> ResponseEntity.ok(StoryDetails.of(story)))
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }

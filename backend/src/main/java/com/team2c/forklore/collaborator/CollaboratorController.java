@@ -1,16 +1,7 @@
 package com.team2c.forklore.collaborator;
 
-import com.team2c.forklore.story.Story;
-import com.team2c.forklore.story.StoryRepository;
-import com.team2c.forklore.user.User;
-import com.team2c.forklore.user.UserRepository;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,7 +12,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 /** REST endpoints for a story's collaborators, under {@code /api/stories/{storyId}/collaborators}. */
 @RestController
@@ -39,15 +29,10 @@ public class CollaboratorController {
     public record CollaboratorResponse(Long userId, String username, CollaboratorRole role) {
     }
 
-    private final CollaboratorRepository collaborators;
-    private final StoryRepository stories;
-    private final UserRepository users;
+    private final CollaboratorService collaboratorService;
 
-    public CollaboratorController(CollaboratorRepository collaborators, StoryRepository stories,
-            UserRepository users) {
-        this.collaborators = collaborators;
-        this.stories = stories;
-        this.users = users;
+    public CollaboratorController(CollaboratorService collaboratorService) {
+        this.collaboratorService = collaboratorService;
     }
 
     /**
@@ -58,28 +43,9 @@ public class CollaboratorController {
      */
     @GetMapping
     public List<CollaboratorResponse> list(@PathVariable Long storyId, @RequestParam Long actorId) {
-        Story story = requireStory(storyId);
-        requireUser(actorId);
-        if (roleOf(story, actorId) == null) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not part of this story");
-        }
-
-        List<Collaborator> rows = collaborators.findByIdStoryId(storyId).stream()
-                .filter(c -> !c.getId().getUserId().equals(story.getOwnerId()))
+        return collaboratorService.list(storyId, actorId).stream()
+                .map(CollaboratorController::toResponse)
                 .toList();
-        Map<Long, User> byId = users.findAllById(
-                        rows.stream().map(c -> c.getId().getUserId()).toList()).stream()
-                .collect(Collectors.toMap(User::getId, Function.identity()));
-
-        List<CollaboratorResponse> result = new ArrayList<>();
-        result.add(new CollaboratorResponse(story.getOwnerId(),
-                users.findById(story.getOwnerId()).orElseThrow().getUsername(),
-                CollaboratorRole.OWNER));
-        for (Collaborator row : rows) {
-            User user = byId.get(row.getId().getUserId());
-            result.add(new CollaboratorResponse(user.getId(), user.getUsername(), row.getRole()));
-        }
-        return result;
     }
 
     /**
@@ -91,24 +57,10 @@ public class CollaboratorController {
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Transactional
     public CollaboratorResponse add(@PathVariable Long storyId,
             @RequestBody AddCollaboratorRequest request) {
-        Story story = requireStory(storyId);
-        requireManager(story, request.actorId());
-        if (request.username() == null || request.username().isBlank()
-                || request.role() == null || request.role() == CollaboratorRole.OWNER) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "A username and a role of EDITOR, COMMENTER or VIEWER are required");
-        }
-        User target = users.findByUsernameIgnoreCase(request.username().trim()).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-        if (roleOf(story, target.getId()) != null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Already part of this story");
-        }
-
-        collaborators.save(new Collaborator(storyId, target.getId(), request.role()));
-        return new CollaboratorResponse(target.getId(), target.getUsername(), request.role());
+        return toResponse(collaboratorService.add(storyId, request.actorId(), request.username(),
+                request.role()));
     }
 
     /**
@@ -119,38 +71,10 @@ public class CollaboratorController {
      *     403 if the actor is not the owner; 404 if the story, actor or collaborator is unknown
      */
     @PutMapping("/{userId}")
-    @Transactional
     public CollaboratorResponse changeRole(@PathVariable Long storyId, @PathVariable Long userId,
             @RequestBody ChangeRoleRequest request) {
-        Story story = requireStory(storyId);
-        requireManager(story, request.actorId());
-        if (request.role() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A role is required");
-        }
-        if (userId.equals(story.getOwnerId())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "The owner's role cannot be changed; transfer ownership instead");
-        }
-        Collaborator target = collaborators.findById(new CollaboratorId(storyId, userId))
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Collaborator not found"));
-        String username = users.findById(userId).orElseThrow().getUsername();
-
-        if (request.role() == CollaboratorRole.OWNER) {
-            Long previousOwner = story.getOwnerId();
-            collaborators.delete(target);
-            story.transferOwnership(userId);
-            stories.save(story);
-            Collaborator demoted = collaborators.findById(new CollaboratorId(storyId, previousOwner))
-                    .orElse(new Collaborator(storyId, previousOwner, CollaboratorRole.EDITOR));
-            demoted.setRole(CollaboratorRole.EDITOR);
-            collaborators.save(demoted);
-            return new CollaboratorResponse(userId, username, CollaboratorRole.OWNER);
-        }
-
-        target.setRole(request.role());
-        collaborators.save(target);
-        return new CollaboratorResponse(userId, username, request.role());
+        return toResponse(collaboratorService.changeRole(storyId, request.actorId(), userId,
+                request.role()));
     }
 
     /**
@@ -163,61 +87,12 @@ public class CollaboratorController {
      */
     @DeleteMapping("/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Transactional
     public void remove(@PathVariable Long storyId, @PathVariable Long userId,
             @RequestParam Long actorId) {
-        Story story = requireStory(storyId);
-        requireUser(actorId);
-        boolean leaving = actorId.equals(userId);
-        if (!leaving && !isManager(story, actorId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can remove others");
-        }
-        if (userId.equals(story.getOwnerId())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "The owner cannot be removed; transfer ownership first");
-        }
-        Collaborator target = collaborators.findById(new CollaboratorId(storyId, userId))
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Collaborator not found"));
-        collaborators.delete(target);
+        collaboratorService.remove(storyId, actorId, userId);
     }
 
-    // ---- helpers ----
-
-    private Story requireStory(Long storyId) {
-        return stories.findById(storyId).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Story not found"));
-    }
-
-    private void requireUser(Long userId) {
-        if (userId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "actorId is required");
-        }
-        if (!users.existsById(userId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
-        }
-    }
-
-    private void requireManager(Story story, Long actorId) {
-        requireUser(actorId);
-        if (!isManager(story, actorId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Only the owner can manage collaborators");
-        }
-    }
-
-    private boolean isManager(Story story, Long userId) {
-        CollaboratorRole role = roleOf(story, userId);
-        return role != null && role.canManageCollaborators();
-    }
-
-    /** The user's role in the story, or null if they are not part of it. */
-    private CollaboratorRole roleOf(Story story, Long userId) {
-        if (story.getOwnerId().equals(userId)) {
-            return CollaboratorRole.OWNER;
-        }
-        return collaborators.findById(new CollaboratorId(story.getId(), userId))
-                .map(Collaborator::getRole)
-                .orElse(null);
+    private static CollaboratorResponse toResponse(CollaboratorService.CollaboratorInfo info) {
+        return new CollaboratorResponse(info.userId(), info.username(), info.role());
     }
 }
