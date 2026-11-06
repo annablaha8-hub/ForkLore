@@ -19,18 +19,21 @@ public class AuthController {
     }
 
     /** JSON body returned after a successful login. Never contains the password or its hash. */
-    public record LoginResponse(Long id, String username) {
+    public record LoginResponse(Long id, String username, String accessToken) {
     }
 
     private final AuthService authService;
+    private final JwtService jwtService;
 
     /**
      * Creates the controller. Spring supplies both arguments automatically.
      *
      * @param authService the service used to check account credentials
+     * @param jwtService the service used to issue an access token after successful login
      */
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, JwtService jwtService) {
         this.authService = authService;
+        this.jwtService = jwtService;
     }
 
     /**
@@ -50,7 +53,8 @@ public class AuthController {
         }
 
         return authService.authenticate(request.username(), request.password())
-                .map(user -> ResponseEntity.ok(new LoginResponse(user.getId(), user.getUsername())))
+                .map(user -> ResponseEntity.ok(new LoginResponse(user.getId(), user.getUsername(),
+                        jwtService.generateToken(user.getId()))))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
     }
 }

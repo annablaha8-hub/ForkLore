@@ -84,6 +84,10 @@ created/updated from entities (`spring.jpa.hibernate.ddl-auto=update`).
    | `MYSQL_DATABASE` | `forklore` |
    | `MYSQL_USER` | shared user for db|
    | `MYSQL_PASSWORD` | the shared app-user password (from the team lead) |
+   | `JWT_SECRET` | Base64-encoded random secret with at least 32 bytes |
+
+Generate a signing secret with `openssl rand -base64 32` and put its output in `.env` as
+`JWT_SECRET`. Do not commit or share the secret. The backend uses it to sign HS256 access tokens; changing it invalidates tokens signed with the previous value. Tokens expire after 15 minutes by default. `JWT_ISSUER` and `JWT_EXPIRATION` can optionally override the defaults (`forklore` and`PT15M`).
 
 
 ### Every time you work on the project
@@ -152,7 +156,8 @@ docker compose -f compose.yaml -f compose.local.yaml up --build       # start My
 ```
 
 If you change `MYSQL_USER` / `MYSQL_PASSWORD` in `.env`, set `DB_USER` / `DB_PASSWORD` (and
-`DB_URL` if needed) when running the backend. Defaults match `.env.example`. Stop MySQL with
+`DB_URL` if needed) when running the backend. When running Spring Boot directly, also export`JWT_SECRET` from `.env` or set it in the process environment. Defaults match `.env.example`.
+Stop MySQL with
 `docker compose down`; add `-v` to also wipe the data volume.
 
 `./gradlew test` uses in-memory H2 (`backend/src/test/resources/application.properties`), so no
