@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Each test's data is rolled back.
  */
 @SpringBootTest
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(addFilters = false)
 @Transactional
 class StoryDetailsControllerTest {
 

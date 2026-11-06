@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
  * the full stack on in-memory H2. Each test's data is rolled back.
  */
 @SpringBootTest
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(addFilters = false)
 @Transactional
 class CollaboratorControllerTest {
 

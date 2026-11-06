@@ -90,6 +90,10 @@ Generate a signing secret with `openssl rand -base64 32` and put its output in `
 `JWT_SECRET`. Do not commit or share the secret. The backend uses it to sign HS256 access tokens; changing it invalidates tokens signed with the previous value. Tokens expire after 15 minutes by default. `JWT_ISSUER` and `JWT_EXPIRATION` can optionally override the defaults (`forklore` and`PT15M`).
 
 
+After login, send the returned token on protected API requests using
+`Authorization: Bearer <accessToken>`. Registration (`POST /api/users`), login
+(`POST /api/auth/login`), API documentation, and `/actuator/health` are public; other endpoints require a valid token. Authentication is stateless, so the backend does not create a login session.
+
 ### Every time you work on the project
 
 1. Connect to the campus VPN.

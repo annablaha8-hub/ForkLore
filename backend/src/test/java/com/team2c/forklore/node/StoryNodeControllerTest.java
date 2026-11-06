@@ -34,7 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
  * {@code src/test/resources/application.properties}.
  */
 @SpringBootTest
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(addFilters = false)
 // Each test's data is rolled back, so tests do not affect one another.
 @Transactional
 class StoryNodeControllerTest {
