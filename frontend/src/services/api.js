@@ -63,6 +63,26 @@ export function updateStory(userId, storyId, { title, description, status }) {
 }
 
 /**
+ * Deletes a story with all its chapters and choices. Only the owner may delete it. The server
+ * answers 204 with no body, so this does not use request(), which always reads JSON.
+ */
+export async function deleteStory(userId, storyId) {
+  const response = await fetch(`${API_BASE_URL}/api/users/${userId}/stories/${storyId}`, {
+    method: 'DELETE',
+  })
+
+  if (response.status === 403) {
+    throw new Error('Only the owner can delete this story.')
+  }
+  if (response.status === 404) {
+    throw new Error('Story not found.')
+  }
+  if (!response.ok) {
+    throw new Error('Unable to delete the story. Please try again.')
+  }
+}
+
+/**
  * Changes a user's password. Throws an Error with a message safe to show the user if the server
  * rejects the request.
  */

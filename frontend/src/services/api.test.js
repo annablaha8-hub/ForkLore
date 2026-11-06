@@ -5,6 +5,7 @@ import {
   createNode,
   createStory,
   createUser,
+  deleteStory,
   getEdges,
   getNodes,
   getStories,
@@ -313,5 +314,34 @@ describe('update story API service', () => {
   it('reports a permission problem on 403', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }))
     await expect(updateStory(7, 3, { title: 'x', status: 'DRAFT' })).rejects.toThrow(/permission/i)
+  })
+})
+
+// Tests for the delete story api service
+describe('delete story API service', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('sends a delete for the story', async () => {
+    // A successful delete returns 204 with no body, so the mock has no json method
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 204 })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await deleteStory(7, 3)
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/users/7/stories/3', { method: 'DELETE' })
+  })
+
+  it('reports that only the owner can delete on 403', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }))
+
+    await expect(deleteStory(7, 3)).rejects.toThrow('Only the owner can delete this story.')
+  })
+
+  it('reports a missing story on 404', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }))
+
+    await expect(deleteStory(7, 3)).rejects.toThrow('Story not found.')
   })
 })
