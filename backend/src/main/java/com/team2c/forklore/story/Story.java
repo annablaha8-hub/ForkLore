@@ -145,7 +145,6 @@ public class Story {
         return updatedAt;
     }
 
-
     /**
      * Replaces the fields an author can change from the story editor.
      *
@@ -157,5 +156,13 @@ public class Story {
         this.title = title;
         this.description = description;
         this.status = status;
+    }
+
+    /** Hands the story to another user. The controller is responsible for demoting the old owner. */
+    public void transferOwnership(Long newOwnerId) {
+        if (newOwnerId == null) {
+            throw new IllegalArgumentException("A story must have an owner.");
+        }
+        this.ownerId = newOwnerId;
     }
 }

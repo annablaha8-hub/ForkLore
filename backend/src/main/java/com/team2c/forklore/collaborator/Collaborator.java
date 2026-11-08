@@ -26,7 +26,7 @@ public class Collaborator {
 
     public Collaborator(Long storyId, Long userId, CollaboratorRole role) {
         this.id = new CollaboratorId(storyId, userId);
-        this.role = role;
+        setRole(role);
     }
 
     public CollaboratorId getId() {
@@ -35,5 +35,13 @@ public class Collaborator {
 
     public CollaboratorRole getRole() {
         return role;
+    }
+
+    /** Changes what this collaborator may do. OWNER is never stored, so it is rejected here. */
+    public void setRole(CollaboratorRole role) {
+        if (role == CollaboratorRole.OWNER) {
+            throw new IllegalArgumentException("Ownership is stored on the story, not as a role.");
+        }
+        this.role = role;
     }
 }
