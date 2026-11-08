@@ -1,13 +1,17 @@
+import { getAccessToken } from '../auth/accessToken'
+
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 
 // This sets up the API request function with the base URL and default headers so that all
 // API requests can be called with this function. errorMessages maps an HTTP status to the message
 // shown to the user when the server responds with that status.
 async function request(path, options = {}, errorMessages = {}) {
+  const accessToken = getAccessToken()
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...options.headers,
     },
   })
@@ -71,21 +75,14 @@ export function updateStory(userId, storyId, { title, description, status }) {
  * rejects the request.
  */
 export async function changePassword(userId, { currentPassword, newPassword }) {
-  const response = await fetch(`/api/users/${userId}/password`, {
+  return request(`/api/users/${userId}/password`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ currentPassword, newPassword }),
+  }, {
+    400: 'The new password must be different from the current one and at most 72 characters.',
+    401: 'Current password is incorrect.',
+    403: 'You cannot change another user\'s password.',
   })
-
-  if (response.status === 401) {
-    throw new Error('Current password is incorrect.')
-  }
-  if (response.status === 400) {
-    throw new Error('The new password must be different from the current one and at most 72 characters.')
-  }
-  if (!response.ok) {
-    throw new Error('Unable to change the password. Please try again.')
-  }
 }
 
 // This function changes the user's username and returns the updated user
@@ -95,6 +92,7 @@ export function changeUsername(userId, { username }) {
     body: JSON.stringify({ username }),
   }, {
     400: 'Please enter a username of at most 50 characters.',
+    403: 'You cannot change another user\'s username.',
     404: 'User not found.',
     409: 'That username is already taken.',
   })
@@ -160,8 +158,8 @@ export function updateEdge(storyId, edgeId, { label }) {
  * Creates a chapter. fromNodeId is omitted only for the opening chapter. Every later chapter
  * must name the chapter it branches from, and the edge label is the choice text.
  */
-export function createNode(storyId, { authorId, title, content, fromNodeId, label }) {
-  const body = { authorId, title, content: content ?? '' }
+export function createNode(storyId, { title, content, fromNodeId, label }) {
+  const body = { title, content: content ?? '' }
   if (fromNodeId != null) {
     body.fromNodeId = fromNodeId
     body.label = label ?? null

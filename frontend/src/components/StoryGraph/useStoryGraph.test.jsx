@@ -110,7 +110,7 @@ describe('useStoryGraph', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/nodes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ authorId: 7, title: 'Arrival', content: '' }),
+      body: JSON.stringify({ title: 'Arrival', content: '' }),
     })
   })
 
