@@ -1,9 +1,12 @@
 package com.team2c.forklore.user;
 
+import com.team2c.forklore.auth.CurrentUser;
 import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -34,14 +37,16 @@ public class UserController {
     }
 
     private final UserService userService;
+    private final CurrentUser currentUser;
 
     /**
      * Creates the controller. Spring supplies both arguments automatically.
      *
      * @param userService the service used to manage user accounts
      */
-    public UserController(UserService userService) {
+    public UserController(UserService userService, CurrentUser currentUser) {
         this.userService = userService;
+        this.currentUser = currentUser;
     }
 
     /**
@@ -85,12 +90,14 @@ public class UserController {
      * @param id the id of the user whose password is changing
      * @param request the current and new plain-text passwords from the request body
      * @return 204 on success, 400 if a field is missing, blank, too long, or the new password
-     *     equals the current one, 401 if the current password is wrong, or 404 if the user does
-     *     not exist
+     *     equals the current one, 401 if the current password is wrong, 403 if the route user
+     *     differs from the authenticated user, or 404 if the user does not exist
      */
     @PutMapping("/{id}/password")
     public ResponseEntity<Void> changePassword(
-            @PathVariable Long id, @RequestBody ChangePasswordRequest request) {
+            @PathVariable Long id, @RequestBody ChangePasswordRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        currentUser.requireMatchingId(id, jwt);
         return switch (userService.changePassword(
                 id, request.currentPassword(), request.newPassword())) {
             case UPDATED -> ResponseEntity.noContent().build();
@@ -105,12 +112,15 @@ public class UserController {
      *
      * @param id the id of the user whose username is changing
      * @param request the new username from the request body
-     * @return 200 with the updated user, 400 if the username is missing, blank, or too long, 404 if
-     *     the user does not exist, or 409 if the username is already taken
+     * @return 200 with the updated user, 400 if the username is missing, blank, or too long, 403
+     *     if the route user differs from the authenticated user, 404 if the user does not exist,
+     *     or 409 if the username is already taken
      */
     @PutMapping("/{id}/username")
     public ResponseEntity<UserResponse> changeUsername(
-            @PathVariable Long id, @RequestBody ChangeUsernameRequest request) {
+            @PathVariable Long id, @RequestBody ChangeUsernameRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        currentUser.requireMatchingId(id, jwt);
         try {
             UserService.UsernameChangeResult result =
                     userService.changeUsername(id, request.username());

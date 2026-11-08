@@ -1,7 +1,10 @@
 package com.team2c.forklore.collaborator;
 
+import com.team2c.forklore.auth.CurrentUser;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -9,7 +12,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -18,21 +20,24 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/stories/{storyId}/collaborators")
 public class CollaboratorController {
 
-    /** @param actorId the user making the request; @param username who to add */
-    public record AddCollaboratorRequest(Long actorId, String username, CollaboratorRole role) {
+    /** @param username who to add */
+    public record AddCollaboratorRequest(String username, CollaboratorRole role) {
     }
 
     /** Role OWNER transfers the story to that collaborator. */
-    public record ChangeRoleRequest(Long actorId, CollaboratorRole role) {
+    public record ChangeRoleRequest(CollaboratorRole role) {
     }
 
     public record CollaboratorResponse(Long userId, String username, CollaboratorRole role) {
     }
 
     private final CollaboratorService collaboratorService;
+    private final CurrentUser currentUser;
 
-    public CollaboratorController(CollaboratorService collaboratorService) {
+    public CollaboratorController(CollaboratorService collaboratorService,
+            CurrentUser currentUser) {
         this.collaboratorService = collaboratorService;
+        this.currentUser = currentUser;
     }
 
     /**
@@ -42,8 +47,9 @@ public class CollaboratorController {
      *     is not given access to the story
      */
     @GetMapping
-    public List<CollaboratorResponse> list(@PathVariable Long storyId, @RequestParam Long actorId) {
-        return collaboratorService.list(storyId, actorId).stream()
+    public List<CollaboratorResponse> list(@PathVariable Long storyId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return collaboratorService.list(storyId, currentUser.requireId(jwt)).stream()
                 .map(CollaboratorController::toResponse)
                 .toList();
     }
@@ -58,8 +64,8 @@ public class CollaboratorController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CollaboratorResponse add(@PathVariable Long storyId,
-            @RequestBody AddCollaboratorRequest request) {
-        return toResponse(collaboratorService.add(storyId, request.actorId(), request.username(),
+            @RequestBody AddCollaboratorRequest request, @AuthenticationPrincipal Jwt jwt) {
+        return toResponse(collaboratorService.add(storyId, currentUser.requireId(jwt), request.username(),
                 request.role()));
     }
 
@@ -72,8 +78,8 @@ public class CollaboratorController {
      */
     @PutMapping("/{userId}")
     public CollaboratorResponse changeRole(@PathVariable Long storyId, @PathVariable Long userId,
-            @RequestBody ChangeRoleRequest request) {
-        return toResponse(collaboratorService.changeRole(storyId, request.actorId(), userId,
+            @RequestBody ChangeRoleRequest request, @AuthenticationPrincipal Jwt jwt) {
+        return toResponse(collaboratorService.changeRole(storyId, currentUser.requireId(jwt), userId,
                 request.role()));
     }
 
@@ -88,8 +94,8 @@ public class CollaboratorController {
     @DeleteMapping("/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void remove(@PathVariable Long storyId, @PathVariable Long userId,
-            @RequestParam Long actorId) {
-        collaboratorService.remove(storyId, actorId, userId);
+            @AuthenticationPrincipal Jwt jwt) {
+        collaboratorService.remove(storyId, currentUser.requireId(jwt), userId);
     }
 
     private static CollaboratorResponse toResponse(CollaboratorService.CollaboratorInfo info) {

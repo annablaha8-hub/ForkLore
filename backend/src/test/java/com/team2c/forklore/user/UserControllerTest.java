@@ -1,5 +1,6 @@
 package com.team2c.forklore.user;
 
+import com.team2c.forklore.TestJwt;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -20,6 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -28,7 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
  * full stack on in-memory H2. Data is rolled back after each test.
  */
 @SpringBootTest
-@AutoConfigureMockMvc(addFilters = false)
+@AutoConfigureMockMvc
+@WithMockUser
 @Transactional
 class UserControllerTest {
 
@@ -57,7 +60,7 @@ class UserControllerTest {
         users.save(new User("alice", "alice@example.com", "secret-hash"));
         users.save(new User("bob", "bob@example.com", "secret-hash"));
 
-        mockMvc.perform(get(USERS_URL))
+        mockMvc.perform(get(USERS_URL).with(TestJwt.asUser(1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[?(@.username=='alice')].email").value("alice@example.com"))
@@ -71,7 +74,7 @@ class UserControllerTest {
         users.save(new User("alice", "alice@example.com", "secret-hash"));
         users.save(new User("bob", "bob@example.com", "secret-hash"));
 
-        String body = mockMvc.perform(get(USERS_URL))
+        String body = mockMvc.perform(get(USERS_URL).with(TestJwt.asUser(1L)))
                 .andReturn().getResponse().getContentAsString();
 
         assertFalse(body.contains("secret-hash"));
@@ -80,7 +83,7 @@ class UserControllerTest {
     /** With no users the response is an empty list, not an error. */
     @Test
     void returnsEmptyListWhenNoUsers() throws Exception {
-        mockMvc.perform(get(USERS_URL))
+        mockMvc.perform(get(USERS_URL).with(TestJwt.asUser(1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
     }
@@ -90,7 +93,7 @@ class UserControllerTest {
     void eachUserHasIdUsernameAndEmail() throws Exception {
         users.save(new User("alice", "alice@example.com", "secret-hash"));
 
-        mockMvc.perform(get(USERS_URL))
+        mockMvc.perform(get(USERS_URL).with(TestJwt.asUser(1L)))
                 .andExpect(jsonPath("$[0].id").isNumber())
                 .andExpect(jsonPath("$[0].username").value("alice"))
                 .andExpect(jsonPath("$[0].email").value("alice@example.com"));
@@ -150,7 +153,7 @@ class UserControllerTest {
         create(createJson("grace", "grace@example.com", PASSWORD))
                 .andExpect(status().isCreated());
 
-        mockMvc.perform(get(USERS_URL))
+        mockMvc.perform(get(USERS_URL).with(TestJwt.asUser(1L)))
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].username").value("grace"));
     }
@@ -522,8 +525,22 @@ class UserControllerTest {
 
         mockMvc.perform(put(USERS_URL + "/{id}/username", alice.getId())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{not valid json"))
+                        .content("{not valid json")
+                        .with(TestJwt.asUser(alice.getId())))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void accountChangeCannotTargetAnotherUser() throws Exception {
+        User alice = saveUserWithPassword();
+
+        mockMvc.perform(put(USERS_URL + "/{id}/username", alice.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"hijacked\"}")
+                        .with(TestJwt.asUser(alice.getId() + 1)))
+                .andExpect(status().isForbidden());
+
+        assertEquals("alice", users.findById(alice.getId()).orElseThrow().getUsername());
     }
 
     /** Changing the username does not change the email or the password. */
@@ -596,13 +613,15 @@ class UserControllerTest {
         return mockMvc.perform(put(USERS_URL + "/{id}/password", id)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"currentPassword\":%s,\"newPassword\":%s}"
-                        .formatted(quote(currentPassword), quote(newPassword))));
+                        .formatted(quote(currentPassword), quote(newPassword)))
+                .with(TestJwt.asUser(id)));
     }
 
     /** Sends a PUT to the change-username endpoint. A null value is sent as JSON null. */
     private ResultActions changeUsername(Long id, String username) throws Exception {
         return mockMvc.perform(put(USERS_URL + "/{id}/username", id)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"username\":%s}".formatted(quote(username))));
+                .content("{\"username\":%s}".formatted(quote(username)))
+                .with(TestJwt.asUser(id)));
     }
 }

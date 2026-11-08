@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.team2c.forklore.collaborator.Collaborator;
 import com.team2c.forklore.collaborator.CollaboratorRepository;
 import com.team2c.forklore.collaborator.CollaboratorRole;
+import com.team2c.forklore.TestJwt;
 import com.team2c.forklore.user.User;
 import com.team2c.forklore.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -27,7 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Each test's data is rolled back.
  */
 @SpringBootTest
-@AutoConfigureMockMvc(addFilters = false)
+@AutoConfigureMockMvc
+@WithMockUser
 @Transactional
 class StoryControllerTest {
 
@@ -70,7 +73,8 @@ class StoryControllerTest {
     /** Owned and collaborated stories are both returned, each once, with the right role. */
     @Test
     void returnsOwnedAndCollaboratingStoriesWithRoles() throws Exception {
-        mockMvc.perform(get("/api/users/{id}/stories", alice.getId()))
+        mockMvc.perform(get("/api/users/{id}/stories", alice.getId())
+                        .with(TestJwt.asUser(alice.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[?(@.title=='Alice story')].role").value("owner"))
@@ -80,7 +84,8 @@ class StoryControllerTest {
     /** A collaborator with the viewer role sees the story marked as viewer. */
     @Test
     void returnsViewerRole() throws Exception {
-        mockMvc.perform(get("/api/users/{id}/stories", bob.getId()))
+        mockMvc.perform(get("/api/users/{id}/stories", bob.getId())
+                        .with(TestJwt.asUser(bob.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.title=='Alice story')].role").value("viewer"))
                 .andExpect(jsonPath("$[?(@.title=='Bob story')].role").value("owner"));
@@ -89,7 +94,8 @@ class StoryControllerTest {
     /** A user who is part of no stories gets an empty list. */
     @Test
     void returnsEmptyListForUserWithNoStories() throws Exception {
-        mockMvc.perform(get("/api/users/{id}/stories", carol.getId()))
+        mockMvc.perform(get("/api/users/{id}/stories", carol.getId())
+                        .with(TestJwt.asUser(carol.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
     }
@@ -97,8 +103,16 @@ class StoryControllerTest {
     /** An unknown user id returns 404. */
     @Test
     void returns404ForUnknownUser() throws Exception {
-        mockMvc.perform(get("/api/users/{id}/stories", 999999))
+        mockMvc.perform(get("/api/users/{id}/stories", 999999)
+                        .with(TestJwt.asUser(999999L)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void routeUserIdMustMatchAuthenticatedUser() throws Exception {
+        mockMvc.perform(get("/api/users/{id}/stories", bob.getId())
+                        .with(TestJwt.asUser(alice.getId())))
+                .andExpect(status().isForbidden());
     }
 
     /** Creates a story for a user with a JSON body and returns the request builder result. */
@@ -106,7 +120,8 @@ class StoryControllerTest {
             throws Exception {
         return mockMvc.perform(post("/api/users/{id}/stories", userId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json));
+                .content(json)
+                .with(TestJwt.asUser(Long.valueOf(userId.toString()))));
     }
 
     /** A valid request creates a private draft owned by the user and saves it. */
@@ -140,7 +155,8 @@ class StoryControllerTest {
     void createdStoryAppearsInUserStoryList() throws Exception {
         createStory(carol.getId(), "{\"title\":\"Listed\"}").andExpect(status().isCreated());
 
-        mockMvc.perform(get("/api/users/{id}/stories", carol.getId()))
+        mockMvc.perform(get("/api/users/{id}/stories", carol.getId())
+                        .with(TestJwt.asUser(carol.getId())))
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].title").value("Listed"))
                 .andExpect(jsonPath("$[0].role").value("owner"));
@@ -170,7 +186,8 @@ class StoryControllerTest {
     private ResultActions updateStory(Object userId, Object storyId, String json) throws Exception {
         return mockMvc.perform(put("/api/users/{u}/stories/{s}", userId, storyId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json));
+                .content(json)
+                .with(TestJwt.asUser(Long.valueOf(userId.toString()))));
     }
 
     private Long storyIdByTitle(String title) {

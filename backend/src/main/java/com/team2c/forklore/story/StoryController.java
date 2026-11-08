@@ -1,7 +1,10 @@
 package com.team2c.forklore.story;
 
+import com.team2c.forklore.auth.CurrentUser;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,14 +32,16 @@ public class StoryController {
     }
 
     private final StoryService storyService;
+    private final CurrentUser currentUser;
 
     /**
      * Creates the controller. Spring supplies both arguments automatically.
      *
      * @param storyService the service that performs story operations
      */
-    public StoryController(StoryService storyService) {
+    public StoryController(StoryService storyService, CurrentUser currentUser) {
         this.storyService = storyService;
+        this.currentUser = currentUser;
     }
 
     /**
@@ -45,11 +50,13 @@ public class StoryController {
      *
      * @param userId the id of the user
      * @return the user's stories, possibly empty
-     * @throws ResponseStatusException with 404 if no user has that id
+     * @throws ResponseStatusException with 403 if the route user differs from the caller, or 404
+     *     if no user has that id
      */
     @GetMapping
-    public List<StorySummary> listForUser(@PathVariable Long userId) {
-        return storyService.listForUser(userId);
+    public List<StorySummary> listForUser(@PathVariable Long userId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return storyService.listForUser(currentUser.requireMatchingId(userId, jwt));
     }
 
     /**
@@ -58,13 +65,14 @@ public class StoryController {
      * @param userId the id of the owner
      * @param request the title, optional description and optional visibility
      * @return the new story, as seen by its owner
-     * @throws ResponseStatusException with 404 if no user has that id, or 400 if the title is
-     *     missing, blank or longer than 1000 characters
+     * @throws ResponseStatusException with 403 if the route user differs from the caller, 404 if
+     *     no user has that id, or 400 if the title is missing, blank or longer than 1000 characters
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public StorySummary create(@PathVariable Long userId, @RequestBody CreateStoryRequest request) {
-        return storyService.create(userId, request.title(), request.description(),
+    public StorySummary create(@PathVariable Long userId, @RequestBody CreateStoryRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return storyService.create(currentUser.requireMatchingId(userId, jwt), request.title(), request.description(),
                 request.visibility());
     }
 
@@ -80,8 +88,9 @@ public class StoryController {
      */
     @PutMapping("/{storyId}")
     public StorySummary update(@PathVariable Long userId, @PathVariable Long storyId,
-            @RequestBody UpdateStoryRequest request) {
-        return storyService.update(userId, storyId, request.title(), request.description(),
+            @RequestBody UpdateStoryRequest request, @AuthenticationPrincipal Jwt jwt) {
+        return storyService.update(currentUser.requireMatchingId(userId, jwt), storyId,
+                request.title(), request.description(),
                 request.status());
     }
 

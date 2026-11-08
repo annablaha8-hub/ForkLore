@@ -1,10 +1,13 @@
 package com.team2c.forklore.node;
 
+import com.team2c.forklore.auth.CurrentUser;
 import com.team2c.forklore.edge.StoryEdgeController.EdgeResponse;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,13 +31,12 @@ public class StoryNodeController {
     /**
      * JSON body sent by the client when creating a chapter.
      *
-     * @param authorId the user writing the chapter
      * @param title required chapter title
      * @param content chapter text; an empty string is allowed, null is not
      * @param fromNodeId omitted only for the opening chapter; otherwise the chapter being branched from
      * @param label choice text for the new branch, ignored when {@code fromNodeId} is omitted
      */
-    public record CreateNodeRequest(Long authorId, String title, String content, Long fromNodeId,
+    public record CreateNodeRequest(String title, String content, Long fromNodeId,
             String label) {
     }
 
@@ -61,14 +63,16 @@ public class StoryNodeController {
     }
 
     private final StoryNodeService storyNodeService;
+    private final CurrentUser currentUser;
 
     /**
      * Creates the controller. Spring supplies all arguments automatically.
      *
      * @param storyNodeService the service used to manage story nodes
      */
-    public StoryNodeController(StoryNodeService storyNodeService) {
+    public StoryNodeController(StoryNodeService storyNodeService, CurrentUser currentUser) {
         this.storyNodeService = storyNodeService;
+        this.currentUser = currentUser;
     }
 
     /**
@@ -107,14 +111,15 @@ public class StoryNodeController {
      * added from that parent, which is what the graph "branch" button uses.
      *
      * @param storyId the story to add the node to
-     * @param request the author, title, content, optional parent node and choice label
+     * @param request the title, content, optional parent node and choice label
      * @return 201 with the node and optional edge, 400 if the request is invalid (including content
      *     over {@value #MAX_CONTENT_BYTES} bytes), or 404 if the story does not exist
      */
     @PostMapping
     public ResponseEntity<CreateNodeResponse> createStoryNode(@PathVariable Long storyId,
-            @RequestBody CreateNodeRequest request) {
-        StoryNodeService.CreateResult result = storyNodeService.create(storyId, request.authorId(),
+            @RequestBody CreateNodeRequest request, @AuthenticationPrincipal Jwt jwt) {
+        StoryNodeService.CreateResult result = storyNodeService.create(storyId,
+                currentUser.requireId(jwt),
                 request.title(), request.content(), request.fromNodeId(), request.label());
         return switch (result.status()) {
             case SUCCESS -> ResponseEntity.status(HttpStatus.CREATED)
