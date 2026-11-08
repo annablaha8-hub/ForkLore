@@ -18,7 +18,10 @@ async function request(path, options = {}, errorMessages = {}) {
 
   if (!response.ok) {
     throw new Error(
-      errorMessages[response.status] ?? `Request failed with status ${response.status}.`,
+      errorMessages[response.status]
+        ?? (response.status === 403
+          ? 'You do not have permission to access this story.'
+          : `Request failed with status ${response.status}.`),
     )
   }
 

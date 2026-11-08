@@ -1,6 +1,9 @@
 package com.team2c.forklore.node;
 
 import com.team2c.forklore.TestJwt;
+import com.team2c.forklore.collaborator.Collaborator;
+import com.team2c.forklore.collaborator.CollaboratorRepository;
+import com.team2c.forklore.collaborator.CollaboratorRole;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -64,7 +67,13 @@ class StoryNodeControllerTest {
     @Autowired
     private UserRepository users;
 
+    @Autowired
+    private CollaboratorRepository collaborators;
+
     private User author;
+    private User editor;
+    private User viewer;
+    private User stranger;
     private Story story;
     private Story otherStory;
     private StoryNode existing;
@@ -76,6 +85,9 @@ class StoryNodeControllerTest {
     @BeforeEach
     void seed() {
         author = users.save(new User("alice", "alice@example.com", "hash"));
+        editor = users.save(new User("editor", "editor@example.com", "hash"));
+        viewer = users.save(new User("viewer", "viewer@example.com", "hash"));
+        stranger = users.save(new User("stranger", "stranger@example.com", "hash"));
         story = stories.save(new Story(author.getId(), "Alice story", null));
         otherStory = stories.save(new Story(author.getId(), "Other story", null));
         existing = storyNodes.saveAndFlush(
@@ -110,6 +122,59 @@ class StoryNodeControllerTest {
     void listReturns404ForMissingStory() throws Exception {
         mockMvc.perform(get(nodesUrl(MISSING_ID)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void strangerCannotReadPrivateNodes() throws Exception {
+        mockMvc.perform(get(nodesUrl(story.getId())).with(TestJwt.asUser(stranger.getId())))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get(nodeUrl(story.getId(), existing.getId()))
+                        .with(TestJwt.asUser(stranger.getId())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void viewerCanReadPrivateNodesButCannotEdit() throws Exception {
+        collaborators.save(new Collaborator(story.getId(), viewer.getId(), CollaboratorRole.VIEWER));
+
+        mockMvc.perform(get(nodesUrl(story.getId())).with(TestJwt.asUser(viewer.getId())))
+                .andExpect(status().isOk());
+        mockMvc.perform(put(nodeUrl(story.getId(), existing.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("Hijacked", "New text"))
+                        .with(TestJwt.asUser(viewer.getId())))
+                .andExpect(status().isForbidden());
+
+        assertEquals("Opening", storyNodes.findById(existing.getId()).orElseThrow().getTitle());
+    }
+
+    @Test
+    void editorCanCreateNodesAndIsRecordedAsAuthor() throws Exception {
+        collaborators.save(new Collaborator(story.getId(), editor.getId(), CollaboratorRole.EDITOR));
+
+        createNode(story.getId(), editor.getId(),
+                        createJson(author.getId(), "Editor branch", "Text", existing.getId(), null))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.node.authorId").value(editor.getId()));
+    }
+
+    @Test
+    void strangerCanReadPublicNodesButCannotEditThem() throws Exception {
+        Story publicStory = stories.save(new Story(author.getId(), "Public", null,
+                com.team2c.forklore.story.StoryVisibility.PUBLIC));
+        StoryNode publicNode = storyNodes.saveAndFlush(
+                new StoryNode(publicStory.getId(), author.getId(), "Public opening", "Text"));
+        publicStory.setStartNodeId(publicNode.getId());
+        stories.saveAndFlush(publicStory);
+
+        mockMvc.perform(get(nodesUrl(publicStory.getId()))
+                        .with(TestJwt.asUser(stranger.getId())))
+                .andExpect(status().isOk());
+        mockMvc.perform(put(nodeUrl(publicStory.getId(), publicNode.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("Hijacked", "New text"))
+                        .with(TestJwt.asUser(stranger.getId())))
+                .andExpect(status().isForbidden());
     }
 
     /** Loading an existing node returns its text for the editor. */

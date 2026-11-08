@@ -79,11 +79,14 @@ public class StoryNodeController {
      * Lists every node in a story.
      *
      * @param storyId the story's id
+     * @param jwt the logged-in user, if any
      * @return 200 with the story's nodes, possibly empty, or 404 if the story does not exist
+     * @throws ResponseStatusException with 403 if the user cannot read a private story
      */
     @GetMapping
-    public ResponseEntity<List<NodeResponse>> getStoryNodes(@PathVariable Long storyId) {
-        return storyNodeService.listForStory(storyId)
+    public ResponseEntity<List<NodeResponse>> getStoryNodes(@PathVariable Long storyId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return storyNodeService.listForStory(storyId, currentUser.requireId(jwt))
                 .map(nodes -> ResponseEntity.ok(nodes.stream().map(NodeResponse::of).toList()))
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -93,12 +96,14 @@ public class StoryNodeController {
      *
      * @param storyId the story the node must belong to
      * @param nodeId the node's id
+     * @param jwt the logged-in user, if any
      * @return 200 with the node, or 404 if the story does not exist or the node is not in it
+     * @throws ResponseStatusException with 403 if the user cannot read a private story
      */
     @GetMapping("/{nodeId}")
     public ResponseEntity<NodeResponse> getStoryNode(@PathVariable Long storyId,
-            @PathVariable Long nodeId) {
-        return storyNodeService.findByIdAndStoryId(storyId, nodeId)
+            @PathVariable Long nodeId, @AuthenticationPrincipal Jwt jwt) {
+        return storyNodeService.findByIdAndStoryId(storyId, nodeId, currentUser.requireId(jwt))
                 .map(node -> ResponseEntity.ok(NodeResponse.of(node)))
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -112,8 +117,10 @@ public class StoryNodeController {
      *
      * @param storyId the story to add the node to
      * @param request the title, content, optional parent node and choice label
+     * @param jwt the logged-in user
      * @return 201 with the node and optional edge, 400 if the request is invalid (including content
-     *     over {@value #MAX_CONTENT_BYTES} bytes), or 404 if the story does not exist
+     *     over {@value #MAX_CONTENT_BYTES} bytes), 403 if the user cannot edit the story, or 404
+     *     if the story does not exist
      */
     @PostMapping
     public ResponseEntity<CreateNodeResponse> createStoryNode(@PathVariable Long storyId,
@@ -136,15 +143,18 @@ public class StoryNodeController {
      * @param storyId the story the node must belong to
      * @param nodeId the node's id
      * @param request the new title and content
+     * @param jwt the logged-in user
      * @return 200 with the updated node, 400 if a field is missing, the title is blank, or the content
-     *     is over {@value #MAX_CONTENT_BYTES} bytes, or 404 if the story does not exist or the
-     *     node is not in it
+     *     is over {@value #MAX_CONTENT_BYTES} bytes, 403 if the user cannot edit the story, or
+     *     404 if the story does not exist or the node is not in it
      */
     @PutMapping("/{nodeId}")
     public ResponseEntity<NodeResponse> updateStoryNode(@PathVariable Long storyId,
-            @PathVariable Long nodeId, @RequestBody UpdateNodeRequest request) {
+            @PathVariable Long nodeId, @RequestBody UpdateNodeRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
         StoryNodeService.UpdateResult result =
-                storyNodeService.update(storyId, nodeId, request.title(), request.content());
+                storyNodeService.update(storyId, nodeId, currentUser.requireId(jwt),
+                        request.title(), request.content());
         return switch (result.status()) {
             case SUCCESS -> ResponseEntity.ok(NodeResponse.of(result.node()));
             case INVALID -> ResponseEntity.badRequest().build();
@@ -157,13 +167,15 @@ public class StoryNodeController {
      *
      * @param storyId the story the node must belong to
      * @param nodeId the node's id
+     * @param jwt the logged-in user
      * @return 204 if the node and its incoming edges were deleted, 400 if the node is the start
-     *     node or still has children, or 404 if the story does not exist or the node is not in it
+     *     node or still has children, 403 if the user cannot edit the story, or 404 if the story
+     *     does not exist or the node is not in it
      */
     @DeleteMapping("/{nodeId}")
     public ResponseEntity<Void> deleteStoryNode(@PathVariable Long storyId,
-            @PathVariable Long nodeId) {
-        return switch (storyNodeService.delete(storyId, nodeId)) {
+            @PathVariable Long nodeId, @AuthenticationPrincipal Jwt jwt) {
+        return switch (storyNodeService.delete(storyId, nodeId, currentUser.requireId(jwt))) {
             case SUCCESS -> ResponseEntity.noContent().build();
             case INVALID -> ResponseEntity.badRequest().build();
             case NOT_FOUND -> ResponseEntity.notFound().build();

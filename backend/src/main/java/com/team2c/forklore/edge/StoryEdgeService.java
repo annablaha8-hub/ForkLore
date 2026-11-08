@@ -2,6 +2,7 @@ package com.team2c.forklore.edge;
 
 import com.team2c.forklore.node.StoryNodeRepository;
 import com.team2c.forklore.story.Story;
+import com.team2c.forklore.story.StoryAuthorizationService;
 import com.team2c.forklore.story.StoryRepository;
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +36,7 @@ public class StoryEdgeService {
     private final StoryEdgeRepository edges;
     private final StoryRepository stories;
     private final StoryNodeRepository storyNodes;
+    private final StoryAuthorizationService authorization;
 
     /**
      * Creates a new story edge service.
@@ -42,22 +44,26 @@ public class StoryEdgeService {
      * @param edges the repository for managing story edges
      * @param stories the repository for managing stories
      * @param storyNodes the repository for managing story nodes
+     * @param authorization the service for checking story permissions
      */
     public StoryEdgeService(StoryEdgeRepository edges, StoryRepository stories,
-            StoryNodeRepository storyNodes) {
+            StoryNodeRepository storyNodes, StoryAuthorizationService authorization) {
         this.edges = edges;
         this.stories = stories;
         this.storyNodes = storyNodes;
+        this.authorization = authorization;
     }
 
     /**
      * Lists all edges in a story.
      *
      * @param storyId the story's id
+     * @param userId the authenticated user's id
      * @return the list of edges, or empty if the story does not exist
      */
     @Transactional(readOnly = true)
-    public Optional<List<StoryEdge>> listForStory(Long storyId) {
+    public Optional<List<StoryEdge>> listForStory(Long storyId, Long userId) {
+        authorization.requireReadAccess(storyId, userId);
         if (!stories.existsById(storyId)) {
             return Optional.empty();
         }
@@ -71,10 +77,12 @@ public class StoryEdgeService {
      * @param fromNodeId the id of the node the edge starts from
      * @param toNodeId the id of the node the edge ends at
      * @param label the label for the edge
+     * @param userId the authenticated user's id
      * @return the result of the operation
      */
     @Transactional
-    public EdgeResult create(Long storyId, Long fromNodeId, Long toNodeId, String label) {
+    public EdgeResult create(Long storyId, Long userId, Long fromNodeId, Long toNodeId, String label) {
+        authorization.requireEditAccess(storyId, userId);
         if (!stories.existsById(storyId)) {
             return new EdgeResult(Status.NOT_FOUND, null);
         }
@@ -96,10 +104,12 @@ public class StoryEdgeService {
      * @param storyId the story's id
      * @param edgeId the edge's id
      * @param requestedLabel the new label for the edge
+     * @param userId the authenticated user's id
      * @return the result of the operation
      */
     @Transactional
-    public EdgeResult update(Long storyId, Long edgeId, String requestedLabel) {
+    public EdgeResult update(Long storyId, Long edgeId, Long userId, String requestedLabel) {
+        authorization.requireEditAccess(storyId, userId);
         if (!stories.existsById(storyId)) {
             return new EdgeResult(Status.NOT_FOUND, null);
         }
@@ -121,10 +131,12 @@ public class StoryEdgeService {
      *
      * @param storyId the story's id
      * @param edgeId the edge's id
+     * @param userId the authenticated user's id
      * @return the result of the operation
      */
     @Transactional
-    public Status delete(Long storyId, Long edgeId) {
+    public Status delete(Long storyId, Long edgeId, Long userId) {
+        authorization.requireEditAccess(storyId, userId);
         if (!stories.existsById(storyId)) {
             return Status.NOT_FOUND;
         }

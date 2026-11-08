@@ -3,6 +3,7 @@ package com.team2c.forklore.node;
 import com.team2c.forklore.edge.StoryEdge;
 import com.team2c.forklore.edge.StoryEdgeRepository;
 import com.team2c.forklore.story.Story;
+import com.team2c.forklore.story.StoryAuthorizationService;
 import com.team2c.forklore.story.StoryRepository;
 import com.team2c.forklore.user.UserRepository;
 import java.nio.charset.StandardCharsets;
@@ -48,6 +49,7 @@ public class StoryNodeService {
     private final StoryEdgeRepository edges;
     private final StoryRepository stories;
     private final UserRepository users;
+    private final StoryAuthorizationService authorization;
 
     /**
      * Creates a new story node service.
@@ -56,23 +58,27 @@ public class StoryNodeService {
      * @param edges the repository for managing story edges
      * @param stories the repository for managing stories
      * @param users the repository for managing users
+     * @param authorization the service for checking story permissions
      */
     public StoryNodeService(StoryNodeRepository storyNodes, StoryEdgeRepository edges,
-            StoryRepository stories, UserRepository users) {
+            StoryRepository stories, UserRepository users, StoryAuthorizationService authorization) {
         this.storyNodes = storyNodes;
         this.edges = edges;
         this.stories = stories;
         this.users = users;
+        this.authorization = authorization;
     }
 
     /**
      * Lists all nodes in a story.
      *
      * @param storyId the story's id
+     * @param userId the authenticated user's id
      * @return the list of nodes, or empty if the story does not exist
      */
     @Transactional(readOnly = true)
-    public Optional<List<StoryNode>> listForStory(Long storyId) {
+    public Optional<List<StoryNode>> listForStory(Long storyId, Long userId) {
+        authorization.requireReadAccess(storyId, userId);
         if (!stories.existsById(storyId)) {
             return Optional.empty();
         }
@@ -84,10 +90,12 @@ public class StoryNodeService {
      *
      * @param storyId the story's id
      * @param nodeId the node's id
+     * @param userId the authenticated user's id
      * @return the node, or empty if not found
      */
     @Transactional(readOnly = true)
-    public Optional<StoryNode> findByIdAndStoryId(Long storyId, Long nodeId) {
+    public Optional<StoryNode> findByIdAndStoryId(Long storyId, Long nodeId, Long userId) {
+        authorization.requireReadAccess(storyId, userId);
         return storyNodes.findByIdAndStoryId(nodeId, storyId);
     }
 
@@ -109,6 +117,7 @@ public class StoryNodeService {
         if (story == null) {
             return new CreateResult(Status.NOT_FOUND, null, null);
         }
+        authorization.requireEditAccess(storyId, authorId);
         if (authorId == null || !isValid(title, content) || !users.existsById(authorId)) {
             return new CreateResult(Status.INVALID, null, null);
         }
@@ -139,12 +148,15 @@ public class StoryNodeService {
      *
      * @param storyId the story's id
      * @param nodeId the node's id
+     * @param userId the authenticated user's id
      * @param title the new title for the node
      * @param content the new content for the node
+     * 
      * @return the result of the operation
      */
     @Transactional
-    public UpdateResult update(Long storyId, Long nodeId, String title, String content) {
+    public UpdateResult update(Long storyId, Long nodeId, Long userId, String title, String content) {
+        authorization.requireEditAccess(storyId, userId);
         if (!stories.existsById(storyId)) {
             return new UpdateResult(Status.NOT_FOUND, null);
         }
@@ -164,10 +176,12 @@ public class StoryNodeService {
      *
      * @param storyId the story's id
      * @param nodeId the node's id
+     * @param userId the authenticated user's id
      * @return the status of the operation
      */
     @Transactional
-    public Status delete(Long storyId, Long nodeId) {
+    public Status delete(Long storyId, Long nodeId, Long userId) {
+        authorization.requireEditAccess(storyId, userId);
         Story story = stories.findById(storyId).orElse(null);
         if (story == null) {
             return Status.NOT_FOUND;

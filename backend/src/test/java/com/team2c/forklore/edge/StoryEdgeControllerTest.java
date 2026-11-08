@@ -1,5 +1,9 @@
 package com.team2c.forklore.edge;
 
+import com.team2c.forklore.TestJwt;
+import com.team2c.forklore.collaborator.Collaborator;
+import com.team2c.forklore.collaborator.CollaboratorRepository;
+import com.team2c.forklore.collaborator.CollaboratorRole;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -20,23 +24,26 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 
 /**
  * Tests the story edge endpoints through the full stack on in-memory H2.
  * Each test's data is rolled back.
  */
 @SpringBootTest
-@AutoConfigureMockMvc(addFilters = false)
 @Transactional
 class StoryEdgeControllerTest {
 
     private static final long MISSING_ID = 999_999L;
 
     @Autowired
+    private WebApplicationContext applicationContext;
+
     private MockMvc mockMvc;
 
     @Autowired
@@ -51,6 +58,13 @@ class StoryEdgeControllerTest {
     @Autowired
     private UserRepository users;
 
+    @Autowired
+    private CollaboratorRepository collaborators;
+
+    private User owner;
+    private User editor;
+    private User viewer;
+    private User stranger;
     private Story story;
     private Story otherStory;
     private StoryNode opening;
@@ -59,17 +73,24 @@ class StoryEdgeControllerTest {
 
     @BeforeEach
     void seed() {
-        User author = users.save(new User("alice", "alice@example.com", "hash"));
-        story = stories.save(new Story(author.getId(), "Lighthouse", null));
-        otherStory = stories.save(new Story(author.getId(), "Other story", null));
+        owner = users.save(new User("alice", "alice@example.com", "hash"));
+        editor = users.save(new User("editor", "editor@example.com", "hash"));
+        viewer = users.save(new User("viewer", "viewer@example.com", "hash"));
+        stranger = users.save(new User("stranger", "stranger@example.com", "hash"));
+        story = stories.save(new Story(owner.getId(), "Lighthouse", null));
+        otherStory = stories.save(new Story(owner.getId(), "Other story", null));
         opening = storyNodes.saveAndFlush(
-                new StoryNode(story.getId(), author.getId(), "Arrival", "You arrive."));
+                new StoryNode(story.getId(), owner.getId(), "Arrival", "You arrive."));
         tower = storyNodes.saveAndFlush(
-                new StoryNode(story.getId(), author.getId(), "Tower", "Stairs creak."));
+                new StoryNode(story.getId(), owner.getId(), "Tower", "Stairs creak."));
         cellar = storyNodes.saveAndFlush(
-                new StoryNode(story.getId(), author.getId(), "Cellar", "It is dark."));
+                new StoryNode(story.getId(), owner.getId(), "Cellar", "It is dark."));
         story.setStartNodeId(opening.getId());
         story = stories.saveAndFlush(story);
+        mockMvc = MockMvcBuilders.webAppContextSetup(applicationContext)
+                .apply(springSecurity())
+                .defaultRequest(get("/").with(TestJwt.asUser(owner.getId())))
+                .build();
     }
 
     /** Listing edges returns every connection in the story. */
@@ -88,6 +109,39 @@ class StoryEdgeControllerTest {
     void listReturns404ForMissingStory() throws Exception {
         mockMvc.perform(get(edgesUrl(MISSING_ID)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void strangerCannotReadPrivateEdges() throws Exception {
+        mockMvc.perform(get(edgesUrl(story.getId())).with(TestJwt.asUser(stranger.getId())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void viewerCanReadPrivateEdgesButCannotCreateOne() throws Exception {
+        collaborators.save(new Collaborator(story.getId(), viewer.getId(), CollaboratorRole.VIEWER));
+        long edgesBefore = edges.count();
+
+        mockMvc.perform(get(edgesUrl(story.getId())).with(TestJwt.asUser(viewer.getId())))
+                .andExpect(status().isOk());
+        mockMvc.perform(post(edgesUrl(story.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJson(opening.getId(), tower.getId(), "Climb"))
+                        .with(TestJwt.asUser(viewer.getId())))
+                .andExpect(status().isForbidden());
+
+        assertEquals(edgesBefore, edges.count());
+    }
+
+    @Test
+    void editorCanCreateEdges() throws Exception {
+        collaborators.save(new Collaborator(story.getId(), editor.getId(), CollaboratorRole.EDITOR));
+
+        mockMvc.perform(post(edgesUrl(story.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJson(opening.getId(), tower.getId(), "Climb"))
+                        .with(TestJwt.asUser(editor.getId())))
+                .andExpect(status().isCreated());
     }
 
     /** Linking two existing nodes creates an edge with the next display order. */

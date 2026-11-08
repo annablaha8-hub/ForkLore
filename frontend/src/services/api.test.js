@@ -253,6 +253,12 @@ describe('story graph API service', () => {
     await expect(getNodes(3)).rejects.toThrow('Story not found.')
   })
 
+  it('reports when the user cannot access a story', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }))
+
+    await expect(getNodes(3)).rejects.toThrow(/do not have permission to access this story/i)
+  })
+
   it('posts the opening chapter without a parent', async () => {
     const responseBody = { node: { id: 1, title: 'Arrival', content: '' }, edge: null }
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => responseBody })

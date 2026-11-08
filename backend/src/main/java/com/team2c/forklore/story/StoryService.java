@@ -1,14 +1,11 @@
 package com.team2c.forklore.story;
 
-import com.team2c.forklore.collaborator.CollaboratorId;
-import com.team2c.forklore.collaborator.CollaboratorRepository;
 import com.team2c.forklore.collaborator.CollaboratorRole;
 import com.team2c.forklore.user.UserRepository;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,20 +20,20 @@ public class StoryService {
 
     private final StoryRepository stories;
     private final UserRepository users;
-    private final CollaboratorRepository collaborators;
+    private final StoryAuthorizationService authorization;
 
     /**
      * Creates a new story service.
      *
      * @param stories the repository for managing stories
      * @param users the repository for managing users
-     * @param collaborators the repository for managing collaborators
+     * @param authorization the service for checking story permissions
      */
     public StoryService(StoryRepository stories, UserRepository users,
-            CollaboratorRepository collaborators) {
+            StoryAuthorizationService authorization) {
         this.stories = stories;
         this.users = users;
-        this.collaborators = collaborators;
+        this.authorization = authorization;
     }
 
     /**
@@ -110,23 +107,8 @@ public class StoryService {
         if (!users.existsById(userId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
         }
-        Story story = stories.findById(storyId).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Story not found"));
-
-        String role;
-        if (story.getOwnerId().equals(userId)) {
-            role = "owner";
-        } else {
-            CollaboratorRole collaboratorRole = collaborators
-                    .findById(new CollaboratorId(storyId, userId))
-                    .map(c -> c.getRole())
-                    .orElse(null);
-            if (collaboratorRole != CollaboratorRole.EDITOR) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                        "Not allowed to edit this story");
-            }
-            role = "editor";
-        }
+        Story story = authorization.requireEditAccess(storyId, userId);
+        String role = story.getOwnerId().equals(userId) ? "owner" : "editor";
 
         String title = requestedTitle == null ? "" : requestedTitle.strip();
         if (title.isEmpty() || title.length() > MAX_TITLE_LENGTH || status == null) {
@@ -146,7 +128,7 @@ public class StoryService {
      * @return the story, or empty if not found
      */
     @Transactional(readOnly = true)
-    public Optional<Story> findById(Long storyId) {
-        return stories.findById(storyId);
+    public Story findById(Long storyId, Long userId) {
+        return authorization.requireReadAccess(storyId, userId);
     }
 }
