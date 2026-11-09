@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.team2c.forklore.story.Story;
 import com.team2c.forklore.story.StoryRepository;
+import com.team2c.forklore.TestJwt;
 import com.team2c.forklore.user.User;
 import com.team2c.forklore.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +22,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -29,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@WithMockUser
 @Transactional
 class CollaboratorControllerTest {
 
@@ -74,6 +77,15 @@ class CollaboratorControllerTest {
     @Test
     void nonOwnerCannotAdd() throws Exception {
         add(bob, "dave", "VIEWER").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void bodyActorIdCannotOverrideAuthenticatedUser() throws Exception {
+        mockMvc.perform(post(url()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"actorId\":%d,\"username\":\"dave\",\"role\":\"VIEWER\"}"
+                                .formatted(alice.getId()))
+                        .with(TestJwt.asUser(bob.getId())))
+                .andExpect(status().isForbidden());
     }
 
     /**
@@ -165,12 +177,12 @@ class CollaboratorControllerTest {
      */
     @Test
     void listShowsOwnerFirstAndRequiresMembership() throws Exception {
-        mockMvc.perform(get(url()).param("actorId", carol.getId().toString()))
+        mockMvc.perform(get(url()).with(TestJwt.asUser(carol.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[0].username").value("alice"))
                 .andExpect(jsonPath("$[0].role").value("OWNER"));
-        mockMvc.perform(get(url()).param("actorId", dave.getId().toString()))
+        mockMvc.perform(get(url()).with(TestJwt.asUser(dave.getId())))
                 .andExpect(status().isForbidden());
     }
 
@@ -184,20 +196,21 @@ class CollaboratorControllerTest {
     /** Sends a POST that adds {@code username} with {@code role}, acting as {@code actor}. */
     private ResultActions add(User actor, String username, String role) throws Exception {
         return mockMvc.perform(post(url()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"actorId\":%d,\"username\":\"%s\",\"role\":\"%s\"}"
-                        .formatted(actor.getId(), username, role)));
+                .content("{\"username\":\"%s\",\"role\":\"%s\"}".formatted(username, role))
+                .with(TestJwt.asUser(actor.getId())));
     }
 
     /** Sends a PUT that gives {@code target} a new role, acting as {@code actor}. */
     private ResultActions changeRole(User actor, User target, String role) throws Exception {
         return mockMvc.perform(put(url() + "/" + target.getId())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"actorId\":%d,\"role\":\"%s\"}".formatted(actor.getId(), role)));
+                .content("{\"role\":\"%s\"}".formatted(role))
+                .with(TestJwt.asUser(actor.getId())));
     }
 
     /** Sends a DELETE that removes {@code target}, acting as {@code actor}. */
     private ResultActions remove(User actor, User target) throws Exception {
         return mockMvc.perform(delete(url() + "/" + target.getId())
-                .param("actorId", actor.getId().toString()));
+                .with(TestJwt.asUser(actor.getId())));
     }
 }

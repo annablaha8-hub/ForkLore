@@ -14,7 +14,7 @@ function renderSignUp() {
       <MemoryRouter initialEntries={['/signup']}>
         <Routes>
           <Route path="/signup" element={<SignUp />} />
-          <Route path="/" element={<h1>Home page</h1>} />
+          <Route path="/login" element={<h1>Login page</h1>} />
         </Routes>
       </MemoryRouter>
     </AuthContext.Provider>,
@@ -46,7 +46,7 @@ describe('SignUp', () => {
         expect(screen.getByLabelText(/confirm password/i)).toBeRequired()
     })
 
-    it('creates the user, logs them in and goes to the home page', async () => {
+    it('creates the user and navigates to login', async () => {
         const created = { id: 1, username: 'alice', email: 'alice@example.com' }
         const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => created })
         vi.stubGlobal('fetch', fetchMock)
@@ -54,8 +54,8 @@ describe('SignUp', () => {
 
         submitForm({ username: 'alice', email: 'alice@example.com', password: 'secret123', confirm: 'secret123' })
 
-        expect(await screen.findByRole('heading', { name: /home page/i })).toBeInTheDocument()
-        expect(setUser).toHaveBeenCalledWith(created)
+        expect(await screen.findByRole('heading', { name: /login page/i })).toBeInTheDocument()
+        expect(setUser).not.toHaveBeenCalled()
         expect(fetchMock).toHaveBeenCalledWith('/api/users', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

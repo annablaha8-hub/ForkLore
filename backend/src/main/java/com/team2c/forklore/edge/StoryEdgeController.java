@@ -1,11 +1,12 @@
 package com.team2c.forklore.edge;
 
-import com.team2c.forklore.node.StoryNodeRepository;
-import com.team2c.forklore.story.Story;
-import com.team2c.forklore.story.StoryRepository;
+import com.team2c.forklore.auth.CurrentUser;
+
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /** REST endpoints for story edges, under {@code /api/stories/{storyId}/edges}. */
 @RestController
@@ -21,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class StoryEdgeController {
 
     /** Longest choice text the {@code story_edges.label} column can hold. */
-    static final int MAX_LABEL_LENGTH = 250;
+    static final int MAX_LABEL_LENGTH = StoryEdgeService.MAX_LABEL_LENGTH;
 
     /**
      * JSON body sent when linking two chapters that already exist.
@@ -52,22 +54,18 @@ public class StoryEdgeController {
         }
     }
 
-    private final StoryEdgeRepository edges;
-    private final StoryRepository stories;
-    private final StoryNodeRepository storyNodes;
+    private final StoryEdgeService storyEdgeService;
+    private final CurrentUser currentUser;
 
     /**
      * Creates the controller. Spring supplies all arguments automatically.
      *
-     * @param edges the repository used to read and write edges
-     * @param stories the repository used to check that the story exists
-     * @param storyNodes the repository used to check that both nodes belong to the story
+     * @param storyEdgeService the service used to manage story edges
+     * @param currentUser the service used to get the authenticated user's id
      */
-    public StoryEdgeController(StoryEdgeRepository edges, StoryRepository stories,
-            StoryNodeRepository storyNodes) {
-        this.edges = edges;
-        this.stories = stories;
-        this.storyNodes = storyNodes;
+    public StoryEdgeController(StoryEdgeService storyEdgeService, CurrentUser currentUser) {
+        this.storyEdgeService = storyEdgeService;
+        this.currentUser = currentUser;
     }
 
     /**
@@ -75,13 +73,14 @@ public class StoryEdgeController {
      *
      * @param storyId the story's id
      * @return 200 with the edges, possibly empty, or 404 if the story does not exist
+     * @throws ResponseStatusException with 403 if the user cannot read a private story
      */
     @GetMapping
-    public ResponseEntity<List<EdgeResponse>> listEdges(@PathVariable Long storyId) {
-        if (!stories.existsById(storyId)) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(edges.findByStoryId(storyId).stream().map(EdgeResponse::of).toList());
+    public ResponseEntity<List<EdgeResponse>> listEdges(@PathVariable Long storyId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return storyEdgeService.listForStory(storyId, currentUser.requireId(jwt))
+                .map(edges -> ResponseEntity.ok(edges.stream().map(EdgeResponse::of).toList()))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     /**
@@ -92,27 +91,21 @@ public class StoryEdgeController {
      *
      * @param storyId the story both chapters must belong to
      * @param request the chapter being left, the chapter being arrived at, and the choice text
-     * @return 201 with the choice, 400 if the request is invalid, or 404 if the story does not exist
+     * @return 201 with the choice, 400 if the request is invalid, 403 if the user cannot edit the
+     *     story, or 404 if the story does not exist
      */
     @PostMapping
     public ResponseEntity<EdgeResponse> createEdge(@PathVariable Long storyId,
-            @RequestBody CreateEdgeRequest request) {
-        if (!stories.existsById(storyId)) {
-            return ResponseEntity.notFound().build();
-        }
-        // Missing chapter, a choice that returns to the same chapter, or a chapter from another story.
-        if (request.fromNodeId() == null || request.toNodeId() == null
-                || request.fromNodeId().equals(request.toNodeId())
-                || storyNodes.findByIdAndStoryId(request.fromNodeId(), storyId).isEmpty()
-                || storyNodes.findByIdAndStoryId(request.toNodeId(), storyId).isEmpty()) {
-            return ResponseEntity.badRequest().build();
-        }
-
-        // First choice leaving this chapter is 0, because the lookup returns -1 when there are none.
-        int displayOrder = edges.findMaxDisplayOrder(storyId, request.fromNodeId()) + 1;
-        StoryEdge saved = edges.save(new StoryEdge(storyId, request.fromNodeId(), request.toNodeId(),
-                request.label(), displayOrder));
-        return ResponseEntity.status(HttpStatus.CREATED).body(EdgeResponse.of(saved));
+            @RequestBody CreateEdgeRequest request, @AuthenticationPrincipal Jwt jwt) {
+        StoryEdgeService.EdgeResult result = storyEdgeService.create(storyId,
+                currentUser.requireId(jwt), request.fromNodeId(),
+                request.toNodeId(), request.label());
+        return switch (result.status()) {
+            case SUCCESS -> ResponseEntity.status(HttpStatus.CREATED)
+                    .body(EdgeResponse.of(result.edge()));
+            case INVALID -> ResponseEntity.badRequest().build();
+            case NOT_FOUND -> ResponseEntity.notFound().build();
+        };
     }
 
     /**
@@ -122,26 +115,23 @@ public class StoryEdgeController {
      * @param storyId the story the edge must belong to
      * @param edgeId the edge's id
      * @param request the new choice text; blank or omitted clears it
+     * @param jwt the authenticated user's JWT
      * @return 200 with the updated choice, 400 if the text is longer than
-     *     {@value #MAX_LABEL_LENGTH} characters, or 404 if the story or edge does not exist
+     *     {@value #MAX_LABEL_LENGTH} characters, 403 if the user cannot edit the story, or 404 if
+     *     the story or edge does not exist
      */
     @PutMapping("/{edgeId}")
     public ResponseEntity<EdgeResponse> updateEdge(@PathVariable Long storyId,
-            @PathVariable Long edgeId, @RequestBody UpdateEdgeRequest request) {
-        if (!stories.existsById(storyId)) {
-            return ResponseEntity.notFound().build();
-        }
-        String label = request.label() == null || request.label().isBlank()
-                ? null : request.label().strip();
-        if (label != null && label.length() > MAX_LABEL_LENGTH) {
-            return ResponseEntity.badRequest().build();
-        }
-        return edges.findByIdAndStoryId(edgeId, storyId)
-                .map(edge -> {
-                    edge.relabel(label);
-                    return ResponseEntity.ok(EdgeResponse.of(edges.saveAndFlush(edge)));
-                })
-                .orElseGet(() -> ResponseEntity.notFound().build());
+            @PathVariable Long edgeId, @RequestBody UpdateEdgeRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        StoryEdgeService.EdgeResult result =
+                storyEdgeService.update(storyId, edgeId, currentUser.requireId(jwt),
+                        request.label());
+        return switch (result.status()) {
+            case SUCCESS -> ResponseEntity.ok(EdgeResponse.of(result.edge()));
+            case INVALID -> ResponseEntity.badRequest().build();
+            case NOT_FOUND -> ResponseEntity.notFound().build();
+        };
     }
 
     /**
@@ -153,28 +143,17 @@ public class StoryEdgeController {
      *
      * @param storyId the story the edge must belong to
      * @param edgeId the edge's id
-     * @return 204 if deleted, 400 if the destination would be left with no incoming edge, or 404
-     *     if the story or edge does not exist
+     * @param jwt the authenticated user's JWT
+     * @return 204 if deleted, 400 if the destination would be left with no incoming edge, 403 if
+     *     the user cannot edit the story, or 404 if the story or edge does not exist
      */
     @DeleteMapping("/{edgeId}")
-    public ResponseEntity<Void> deleteEdge(@PathVariable Long storyId, @PathVariable Long edgeId) {
-        if (!stories.existsById(storyId)) {
-            return ResponseEntity.notFound().build();
-        }
-        StoryEdge edge = edges.findByIdAndStoryId(edgeId, storyId).orElse(null);
-        if (edge == null) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Check if the destination would be left with no incoming edge. 
-        // The start node is the exception: it stays reachable with no incoming edges.
-        Story story = stories.findById(storyId).orElseThrow();
-        boolean destinationIsStart = edge.getToNodeId().equals(story.getStartNodeId());
-        int incoming = edges.findByStoryIdAndToNodeId(storyId, edge.getToNodeId()).size();
-        if (!destinationIsStart && incoming < 2) {
-            return ResponseEntity.badRequest().build();
-        }
-        edges.delete(edge);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<Void> deleteEdge(@PathVariable Long storyId, @PathVariable Long edgeId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return switch (storyEdgeService.delete(storyId, edgeId, currentUser.requireId(jwt))) {
+            case SUCCESS -> ResponseEntity.noContent().build();
+            case INVALID -> ResponseEntity.badRequest().build();
+            case NOT_FOUND -> ResponseEntity.notFound().build();
+        };
     }
 }

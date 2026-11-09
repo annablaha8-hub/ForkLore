@@ -1,5 +1,9 @@
 package com.team2c.forklore.node;
 
+import com.team2c.forklore.TestJwt;
+import com.team2c.forklore.collaborator.Collaborator;
+import com.team2c.forklore.collaborator.CollaboratorRepository;
+import com.team2c.forklore.collaborator.CollaboratorRole;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,6 +27,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -43,6 +51,8 @@ class StoryNodeControllerTest {
     private static final long MISSING_ID = 999_999L;
 
     @Autowired
+    private WebApplicationContext applicationContext;
+
     private MockMvc mockMvc;
 
     @Autowired
@@ -57,7 +67,13 @@ class StoryNodeControllerTest {
     @Autowired
     private UserRepository users;
 
+    @Autowired
+    private CollaboratorRepository collaborators;
+
     private User author;
+    private User editor;
+    private User viewer;
+    private User stranger;
     private Story story;
     private Story otherStory;
     private StoryNode existing;
@@ -69,12 +85,19 @@ class StoryNodeControllerTest {
     @BeforeEach
     void seed() {
         author = users.save(new User("alice", "alice@example.com", "hash"));
+        editor = users.save(new User("editor", "editor@example.com", "hash"));
+        viewer = users.save(new User("viewer", "viewer@example.com", "hash"));
+        stranger = users.save(new User("stranger", "stranger@example.com", "hash"));
         story = stories.save(new Story(author.getId(), "Alice story", null));
         otherStory = stories.save(new Story(author.getId(), "Other story", null));
         existing = storyNodes.saveAndFlush(
                 new StoryNode(story.getId(), author.getId(), "Opening", "Once upon a time"));
         story.setStartNodeId(existing.getId());
         story = stories.saveAndFlush(story);
+        mockMvc = MockMvcBuilders.webAppContextSetup(applicationContext)
+                .apply(springSecurity())
+                .defaultRequest(get("/").with(TestJwt.asUser(author.getId())))
+                .build();
     }
 
     /** Listing a story's nodes returns the nodes in that story. */
@@ -99,6 +122,59 @@ class StoryNodeControllerTest {
     void listReturns404ForMissingStory() throws Exception {
         mockMvc.perform(get(nodesUrl(MISSING_ID)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void strangerCannotReadPrivateNodes() throws Exception {
+        mockMvc.perform(get(nodesUrl(story.getId())).with(TestJwt.asUser(stranger.getId())))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get(nodeUrl(story.getId(), existing.getId()))
+                        .with(TestJwt.asUser(stranger.getId())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void viewerCanReadPrivateNodesButCannotEdit() throws Exception {
+        collaborators.save(new Collaborator(story.getId(), viewer.getId(), CollaboratorRole.VIEWER));
+
+        mockMvc.perform(get(nodesUrl(story.getId())).with(TestJwt.asUser(viewer.getId())))
+                .andExpect(status().isOk());
+        mockMvc.perform(put(nodeUrl(story.getId(), existing.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("Hijacked", "New text"))
+                        .with(TestJwt.asUser(viewer.getId())))
+                .andExpect(status().isForbidden());
+
+        assertEquals("Opening", storyNodes.findById(existing.getId()).orElseThrow().getTitle());
+    }
+
+    @Test
+    void editorCanCreateNodesAndIsRecordedAsAuthor() throws Exception {
+        collaborators.save(new Collaborator(story.getId(), editor.getId(), CollaboratorRole.EDITOR));
+
+        createNode(story.getId(), editor.getId(),
+                        createJson(author.getId(), "Editor branch", "Text", existing.getId(), null))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.node.authorId").value(editor.getId()));
+    }
+
+    @Test
+    void strangerCanReadPublicNodesButCannotEditThem() throws Exception {
+        Story publicStory = stories.save(new Story(author.getId(), "Public", null,
+                com.team2c.forklore.story.StoryVisibility.PUBLIC));
+        StoryNode publicNode = storyNodes.saveAndFlush(
+                new StoryNode(publicStory.getId(), author.getId(), "Public opening", "Text"));
+        publicStory.setStartNodeId(publicNode.getId());
+        stories.saveAndFlush(publicStory);
+
+        mockMvc.perform(get(nodesUrl(publicStory.getId()))
+                        .with(TestJwt.asUser(stranger.getId())))
+                .andExpect(status().isOk());
+        mockMvc.perform(put(nodeUrl(publicStory.getId(), publicNode.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson("Hijacked", "New text"))
+                        .with(TestJwt.asUser(stranger.getId())))
+                .andExpect(status().isForbidden());
     }
 
     /** Loading an existing node returns its text for the editor. */
@@ -129,10 +205,8 @@ class StoryNodeControllerTest {
     /** The first node in an empty story becomes the start node and has no edge. */
     @Test
     void createsStartNodeOnEmptyStory() throws Exception {
-        mockMvc.perform(post(nodesUrl(otherStory.getId()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(createJson(author.getId(), "Opening", "Once upon a time", null,
-                                null)))
+        createNode(otherStory.getId(), author.getId(),
+                        createJson(MISSING_ID, "Opening", "Once upon a time", null, null))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.node.title").value("Opening"))
                 .andExpect(jsonPath("$.edge").value(nullValue()));
@@ -145,10 +219,9 @@ class StoryNodeControllerTest {
     /** Branching from a node creates the child and an edge in one request. */
     @Test
     void createsBranchWithEdge() throws Exception {
-        mockMvc.perform(post(nodesUrl(story.getId()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(createJson(author.getId(), "Chapter 2", "The plot thickens",
-                                existing.getId(), "Open the door")))
+        createNode(story.getId(), author.getId(),
+                        createJson(MISSING_ID, "Chapter 2", "The plot thickens",
+                                existing.getId(), "Open the door"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.node.id").isNumber())
                 .andExpect(jsonPath("$.node.storyId").value(story.getId()))
@@ -165,18 +238,16 @@ class StoryNodeControllerTest {
     /** A node may be created before any text is written. */
     @Test
     void createsNodeWithEmptyContent() throws Exception {
-        mockMvc.perform(post(nodesUrl(story.getId()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(createJson(author.getId(), "Draft", "", existing.getId(), null)))
+        createNode(story.getId(), author.getId(),
+                        createJson(author.getId(), "Draft", "", existing.getId(), null))
                 .andExpect(status().isCreated());
     }
 
     /** Later chapters must name the parent they branch from. */
     @Test
     void createRejectsMissingFromNodeWhenStoryHasNodes() throws Exception {
-        mockMvc.perform(post(nodesUrl(story.getId()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(createJson(author.getId(), "Orphan", "Text", null, null)))
+        createNode(story.getId(), author.getId(),
+                        createJson(author.getId(), "Orphan", "Text", null, null))
                 .andExpect(status().isBadRequest());
 
         assertEquals(1, storyNodes.findByStoryId(story.getId()).size());
@@ -186,51 +257,43 @@ class StoryNodeControllerTest {
     /** Branching from a node in another story is rejected. */
     @Test
     void createRejectsUnknownFromNode() throws Exception {
-        mockMvc.perform(post(nodesUrl(story.getId()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(createJson(author.getId(), "Chapter 2", "Text", MISSING_ID,
-                                "Go")))
+        createNode(story.getId(), author.getId(),
+                        createJson(author.getId(), "Chapter 2", "Text", MISSING_ID, "Go"))
                 .andExpect(status().isBadRequest());
     }
 
     /** A blank title is rejected. */
     @Test
     void createRejectsBlankTitle() throws Exception {
-        mockMvc.perform(post(nodesUrl(story.getId()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(createJson(author.getId(), "   ", "Some text", existing.getId(),
-                                null)))
+        createNode(story.getId(), author.getId(),
+                        createJson(author.getId(), "   ", "Some text", existing.getId(), null))
                 .andExpect(status().isBadRequest());
     }
 
-    /** A request without an author id is rejected. */
+    /** The authenticated user authors the node even when no author ID is sent in the body. */
     @Test
-    void createRejectsMissingAuthor() throws Exception {
-        mockMvc.perform(post(nodesUrl(story.getId()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"Chapter 2\",\"content\":\"Text\",\"fromNodeId\":%d}"
-                                .formatted(existing.getId())))
-                .andExpect(status().isBadRequest());
+    void createUsesAuthenticatedUserWhenBodyOmitsAuthor() throws Exception {
+        createNode(story.getId(), author.getId(),
+                        "{\"title\":\"Chapter 2\",\"content\":\"Text\",\"fromNodeId\":%d}"
+                                .formatted(existing.getId()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.node.authorId").value(author.getId()));
     }
 
-    /** An author id that belongs to no user is rejected instead of failing in the database. */
+    /** A body-supplied author ID cannot override the authenticated user. */
     @Test
-    void createRejectsUnknownAuthor() throws Exception {
-        mockMvc.perform(post(nodesUrl(story.getId()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(createJson(MISSING_ID, "Chapter 2", "Text", existing.getId(),
-                                null)))
-                .andExpect(status().isBadRequest());
-
-        assertEquals(1, storyNodes.findByStoryId(story.getId()).size());
+    void createIgnoresSpoofedBodyAuthor() throws Exception {
+        createNode(story.getId(), author.getId(),
+                        createJson(MISSING_ID, "Chapter 2", "Text", existing.getId(), null))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.node.authorId").value(author.getId()));
     }
 
     /** Creating a node in a story that does not exist returns 404 and saves nothing. */
     @Test
     void createReturns404ForMissingStory() throws Exception {
-        mockMvc.perform(post(nodesUrl(MISSING_ID))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(createJson(author.getId(), "Chapter 2", "Text", null, null)))
+        createNode(MISSING_ID, author.getId(),
+                        createJson(author.getId(), "Chapter 2", "Text", null, null))
                 .andExpect(status().isNotFound());
 
         assertEquals(0, storyNodes.findByStoryId(MISSING_ID).size());
@@ -431,10 +494,8 @@ class StoryNodeControllerTest {
     void createRejectsContentOverSizeLimit() throws Exception {
         String overLimit = "a".repeat(StoryNodeController.MAX_CONTENT_BYTES + 1);
 
-        mockMvc.perform(post(nodesUrl(story.getId()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(createJson(author.getId(), "Chapter 2", overLimit,
-                                existing.getId(), null)))
+        createNode(story.getId(), author.getId(),
+                        createJson(author.getId(), "Chapter 2", overLimit, existing.getId(), null))
                 .andExpect(status().isBadRequest());
     }
 
@@ -444,6 +505,13 @@ class StoryNodeControllerTest {
 
     private String nodeUrl(long storyId, long nodeId) {
         return "/api/stories/%d/nodes/%d".formatted(storyId, nodeId);
+    }
+
+    private ResultActions createNode(long storyId, Long userId, String json) throws Exception {
+        return mockMvc.perform(post(nodesUrl(storyId))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json)
+                .with(TestJwt.asUser(userId)));
     }
 
     /** Builds the JSON body that the create endpoint expects. */
