@@ -1,5 +1,6 @@
 package com.team2c.forklore.collaborator;
 
+import com.team2c.forklore.collab.CollabNotifier;
 import com.team2c.forklore.story.Story;
 import com.team2c.forklore.story.StoryRepository;
 import com.team2c.forklore.user.User;
@@ -9,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +29,7 @@ public class CollaboratorService {
     private final CollaboratorRepository collaborators;
     private final StoryRepository stories;
     private final UserRepository users;
+    private final ApplicationEventPublisher events;
 
     /*
      * Creates a new collaborator service.
@@ -36,10 +39,11 @@ public class CollaboratorService {
      * @param users the repository for managing users
      */
     public CollaboratorService(CollaboratorRepository collaborators, StoryRepository stories,
-            UserRepository users) {
+            UserRepository users, ApplicationEventPublisher events) {
         this.collaborators = collaborators;
         this.stories = stories;
         this.users = users;
+        this.events = events;
     }
 
     /*
