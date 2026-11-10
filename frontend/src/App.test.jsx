@@ -46,15 +46,15 @@ test('opens the login page from the home page', () => {
 
 // Test for the full login and logout flow
 test('welcomes the user after login and returns to the logged-out home after logout', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url) =>
+  const fetchMock = vi.fn((url) =>
       Promise.resolve({
         ok: true,
-        json: async () => (url === '/api/auth/login' ? { id: 7, username: 'alice' } : []),
-      }),
-    ),
-  )
+        json: async () => (url === '/api/auth/login'
+          ? { id: 7, username: 'alice', accessToken: 'test-token' }
+          : []),
+      })
+    )
+  vi.stubGlobal('fetch', fetchMock)
   render(<App />)
 
   fireEvent.click(screen.getByRole('link', { name: /log in/i }))
@@ -67,6 +67,12 @@ test('welcomes the user after login and returns to the logged-out home after log
   fireEvent.click(screen.getByRole('button', { name: /^login$/i }))
 
   expect(await screen.findByText('Welcome alice')).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledWith('/api/users/7/stories', {
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer test-token',
+    },
+  })
 
   fireEvent.click(screen.getByRole('button', { name: /open account menu/i }))
   fireEvent.click(screen.getByRole('menuitem', { name: /logout/i }))
