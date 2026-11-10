@@ -79,7 +79,9 @@ export function useNodeEditor(storyId, nodeId, edges = NO_EDGES, { onNodeSaved, 
     [draft, edges, saved],
   )
   const isDirty = draft != null && (
-    draft.title !== saved.title || changedEdges.length > 0
+    draft.title !== saved.title
+    || draft.content !== saved.content
+    || changedEdges.length > 0
   )
   const bytes = draft ? contentBytes(draft.content) : 0
   const isValid = draft != null
@@ -120,14 +122,14 @@ export function useNodeEditor(storyId, nodeId, edges = NO_EDGES, { onNodeSaved, 
       return false
     }
     const sent = draft
-    const chapterChanged = sent.title !== saved.title
+    const chapterChanged = sent.title !== saved.title || sent.content !== saved.content
     setSaveState({ key, isSaving: true, error: '' })
     try {
       if (chapterChanged) {
         const updated = await updateNode(storyId, nodeId, {
           actorId,
           title: sent.title,
-          content: saved.content,
+          content: sent.content,
         })
         setLoaded((current) => (current?.key === key
           ? { key, saved: { title: updated.title, content: updated.content }, error: '' }
@@ -135,10 +137,9 @@ export function useNodeEditor(storyId, nodeId, edges = NO_EDGES, { onNodeSaved, 
         onNodeSaved?.(updated)
       }
       for (const edge of changedEdges) {
-        const updated = await updateNode(storyId, nodeId, {
+        const updated = await updateEdge(storyId, edge.id, {
           actorId,
-          title: sent.title,
-          content: saved.content,
+          label: sent.labels[edge.id],
         })
         onEdgeSaved?.(updated)
       }

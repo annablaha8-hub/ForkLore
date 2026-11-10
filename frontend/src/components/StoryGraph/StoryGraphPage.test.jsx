@@ -3,7 +3,10 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext } from '../../auth/context'
+import { seeds } from '../../test/fakeHocuspocus'
 import StoryGraphPage from './StoryGraphPage'
+
+vi.mock('@hocuspocus/provider', () => import('../../test/fakeHocuspocus'))
 
 const alice = { id: 7, username: 'alice' }
 
@@ -109,8 +112,13 @@ const clickGraphNode = (title) => {
 }
 
 describe('StoryGraphPage', () => {
+
   beforeEach(() => {
     localStorage.clear()
+    Object.assign(seeds, {
+      'story-3-node-1': 'Opening text.',
+      'story-3-node-2': 'Climbing text.',
+    })
   })
 
   afterEach(() => {

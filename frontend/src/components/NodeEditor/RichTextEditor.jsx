@@ -53,6 +53,8 @@ function RichTextEditor({
     return { ydoc, provider }
   })
 
+  const isInitialized = useRef(false)
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -75,6 +77,8 @@ function RichTextEditor({
       },
     },
     onUpdate: ({ editor }) => {
+      if (!isInitialized.current) return
+
       onChange?.(editor.getMarkdown().trimEnd())
     },
   })
@@ -86,13 +90,15 @@ function RichTextEditor({
     const initializeDocument = () => {
       const fragment = collab.ydoc.getXmlFragment('default')
 
-      // Only initialize an empty document.
+      // Only initialize an empty document with the existing Markdown.
       if (fragment.length === 0 && value) {
         editor.commands.setContent(value, {
           contentType: 'markdown',
           emitUpdate: false,
         })
       }
+
+      isInitialized.current = true
     }
 
     collab.provider.on('synced', initializeDocument)
