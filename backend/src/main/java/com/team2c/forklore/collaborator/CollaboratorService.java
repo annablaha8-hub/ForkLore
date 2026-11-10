@@ -144,6 +144,8 @@ public class CollaboratorService {
 
         target.setRole(requestedRole);
         collaborators.save(target);
+        events.publishEvent(new CollabNotifier.AccessChanged(storyId, userId, requestedRole));
+
         return new CollaboratorInfo(userId, username, requestedRole);
     }
 
@@ -170,6 +172,7 @@ public class CollaboratorService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Collaborator not found"));
         collaborators.delete(target);
+        events.publishEvent(new CollabNotifier.AccessChanged(storyId, userId, null));
     }
 
     private Story requireStory(Long storyId) {
