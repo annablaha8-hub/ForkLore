@@ -37,6 +37,17 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       JWT_ISSUER: ${JWT_ISSUER:-forklore}
       JWT_EXPIRATION: ${JWT_EXPIRATION:-PT15M}
+      COLLAB_INTERNAL_URL: http://collab:1235
+      COLLAB_SECRET: ${COLLAB_SECRET:?Set COLLAB_SECRET in .env}
+
+  collab:
+    build:
+      context: ./collab
+    ports:
+      - "1234:1234"
+    environment:
+      BACKEND_URL: http://backend:8080
+      COLLAB_SECRET: ${COLLAB_SECRET:?Set COLLAB_SECRET in .env}
 
 volumes:
   forklore_vm_db_data:
