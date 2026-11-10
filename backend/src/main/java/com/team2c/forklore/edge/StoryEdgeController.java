@@ -97,7 +97,8 @@ public class StoryEdgeController {
      *
      * @param storyId the story both chapters must belong to
      * @param request the chapter being left, the chapter being arrived at, and the choice text
-     * @return 201 with the choice, 400 if the request is invalid, or 404 if the story does not exist
+     * @return 201 with the choice, 400 if the request is invalid, 403 if the user is not allowed 
+     *     to edit the story, or 404 if the story does not exist
      */
     @PostMapping
     public ResponseEntity<EdgeResponse> createEdge(@PathVariable Long storyId,
@@ -131,7 +132,8 @@ public class StoryEdgeController {
      * @param edgeId the edge's id
      * @param request the new choice text; blank or omitted clears it
      * @return 200 with the updated choice, 400 if the text is longer than
-     *     {@value #MAX_LABEL_LENGTH} characters, or 404 if the story or edge does not exist
+     *     {@value #MAX_LABEL_LENGTH} characters, 403 if the user is not allowed
+     *     to edit the story, or 404 if the story or edge does not exist
      */
     @PutMapping("/{edgeId}")
     public ResponseEntity<EdgeResponse> updateEdge(@PathVariable Long storyId,
@@ -163,8 +165,8 @@ public class StoryEdgeController {
      *
      * @param storyId the story the edge must belong to
      * @param edgeId the edge's id
-     * @return 204 if deleted, 400 if the destination would be left with no incoming edge, or 404
-     *     if the story or edge does not exist
+     * @return 204 if deleted, 400 if the destination would be left with no incoming edge, 403 
+     *     if the user is not allowed to edit the story, or 404 if the story or edge does not exist
      */
     @DeleteMapping("/{edgeId}")
     public ResponseEntity<Void> deleteEdge(@PathVariable Long storyId, @PathVariable Long edgeId,
