@@ -40,14 +40,9 @@ public class StoryNodeController {
             String label) {
     }
 
-    /**
-     * JSON body sent by the client when the editor saves a node.
-     *
-     * @param actorId the user saving the node
-     * @param title the updated chapter title
-     * @param content the updated chapter text
-     */
-    public record UpdateNodeRequest(Long actorId, String title, String content) { }
+    /** JSON body sent by the client when the editor saves a node. */
+    public record UpdateNodeRequest(String title, String content) {
+    }
 
     /** JSON body returned for a node. */
     public record NodeResponse(Long id, Long storyId, Long authorId, String title, String content,

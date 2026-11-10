@@ -25,23 +25,23 @@ public class StoryEdgeController {
     /** Longest choice text the {@code story_edges.label} column can hold. */
     static final int MAX_LABEL_LENGTH = StoryEdgeService.MAX_LABEL_LENGTH;
 
+    
     /**
      * JSON body sent when linking two chapters that already exist.
      *
-     * @param actorId the user making the choice, or null when there is no actor
      * @param fromNodeId the chapter the reader is leaving
      * @param toNodeId the chapter the reader arrives at
      * @param label the choice text, or null when there is none
      */
-    public record CreateEdgeRequest(Long actorId, Long fromNodeId, Long toNodeId, String label) { }
+    public record CreateEdgeRequest(Long fromNodeId, Long toNodeId, String label) {
+    }
 
     /**
      * JSON body sent when the author edits a choice's text.
      *
-     * @param actorId the user editing the choice, or null when there is no actor
      * @param label the new choice text; blank or omitted clears it
      */
-    public record UpdateEdgeRequest(Long actorId, String label) {
+    public record UpdateEdgeRequest(String label) {
     }
 
     /** JSON body returned for one choice. */
