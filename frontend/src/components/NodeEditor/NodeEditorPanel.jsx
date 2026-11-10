@@ -19,7 +19,7 @@ import './NodeEditor.css'
  */
 function NodeEditorPanel({ nodeId, editor, chapterTitles = {}, readOnly = false }) {
   const {
-    isLoading, loadError, title, content, branches, setTitle, setContent, setLabel,
+    isLoading, loadError, title, content, branches, setTitle, setLabel,
     isDirty, isValid, bytes, isSaving, saveError, save,
   } = editor
 
@@ -118,7 +118,11 @@ function NodeEditorPanel({ nodeId, editor, chapterTitles = {}, readOnly = false 
         onChange={(event) => setTitle(event.target.value)}
         slotProps={{ input: { 'aria-label': 'Chapter title' } }}
       />
-      <RichTextEditor key={nodeId} value={content} onChange={setContent} readOnly={readOnly} />
+      <RichTextEditor
+        key={nodeId}
+        value={content}
+        readOnly={readOnly}
+      />
       {isOverLimit && (
         <p role="alert" className="node-editor-error">
           This chapter is too long to save. Shorten it by {(bytes - MAX_CONTENT_BYTES).toLocaleString()} bytes.

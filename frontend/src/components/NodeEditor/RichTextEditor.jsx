@@ -3,6 +3,10 @@ import FormatItalicIcon from '@mui/icons-material/FormatItalic'
 import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted'
 import FormatListNumberedIcon from '@mui/icons-material/FormatListNumbered'
 import { Box, ToggleButton } from '@mui/material'
+import Collaboration from '@tiptap/extension-collaboration'
+import { HocuspocusProvider } from '@hocuspocus/provider'
+import { Doc } from 'yjs'
+import { getAccessToken } from '../../auth/accessToken'
 import { Markdown } from '@tiptap/markdown'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -21,24 +25,47 @@ const extensions = [StarterKit.configure({ underline: false, link: false }), Mar
  * @param onChange called with the new Markdown after every edit
  * @param label accessible name of the text area
  * @param readOnly whether the editor should be read-only
+ * @param collaborative
+ * @param storyId
+ * @param nodeId
  */
-function RichTextEditor({ value, onChange, label = 'Chapter text', readOnly = false }) {
-  // The editor owns the text once it is open, so later values from the parent are ignored.
-  const [initialValue] = useState(value)
-  const lastReported = useRef(initialValue.trimEnd())
+function RichTextEditor({
+  value = '',
+  onChange,
+  label = 'Chapter text',
+  readOnly = false,
+  storyId,
+  nodeId,
+}) {
+  const [collab] = useState(() => {
+    const ydoc = new Doc()
+
+    const provider = new HocuspocusProvider({
+      url: import.meta.env.VITE_COLLAB_URL ?? 'ws://localhost:1234',
+      name: `story-${storyId}-node-${nodeId}`,
+      document: ydoc,
+      token: () => getAccessToken(),
+      onAuthenticationFailed: () => {
+        // TODO: display an access/authentication error
+      },
+    })
+
+    return { ydoc, provider }
+  })
+
   const editor = useEditor({
-    extensions,
-    content: initialValue,
-    contentType: 'markdown',
+    extensions: [
+      StarterKit.configure({
+        underline: false,
+        link: false,
+        undoRedo: false,
+      }),
+      Markdown,
+      Collaboration.configure({
+        document: collab.ydoc,
+      }),
+    ],
     editable: !readOnly,
-    // The editor keeps an empty paragraph after a final heading or list; it is not part of the text.
-    onUpdate: ({ editor: updated }) => {
-      const markdown = updated.getMarkdown().trimEnd()
-      if (markdown !== lastReported.current) {
-        lastReported.current = markdown
-        onChange(markdown)
-       }
-    },
     editorProps: {
       attributes: {
         role: 'textbox',
@@ -47,12 +74,49 @@ function RichTextEditor({ value, onChange, label = 'Chapter text', readOnly = fa
         class: 'rich-text-content',
       },
     },
+    onUpdate: ({ editor }) => {
+      onChange?.(editor.getMarkdown().trimEnd())
+    },
   })
 
-  // The role can arrive after the editor was created, so keep editable in step with it.
+  // Initialize an empty collaborative document with the existing Markdown.
+  useEffect(() => {
+    if (!editor) return
+
+    const initializeDocument = () => {
+      const fragment = collab.ydoc.getXmlFragment('default')
+
+      // Only initialize an empty document.
+      if (fragment.length === 0 && value) {
+        editor.commands.setContent(value, {
+          contentType: 'markdown',
+          emitUpdate: false,
+        })
+      }
+    }
+
+    collab.provider.on('synced', initializeDocument)
+
+    // Handle the case where synchronization finished before this effect.
+    if (collab.provider.synced) {
+      initializeDocument()
+    }
+
+    return () => {
+      collab.provider.off('synced', initializeDocument)
+    }
+  }, [editor, collab, value])
+
   useEffect(() => {
     editor?.setEditable(!readOnly)
   }, [editor, readOnly])
+
+  useEffect(() => {
+    return () => {
+      collab.provider.destroy()
+      collab.ydoc.destroy()
+    }
+  }, [collab])
 
   return (
     <Box className="rich-text">

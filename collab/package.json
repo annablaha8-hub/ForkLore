@@ -1,6 +1,14 @@
 {
   "name": "forklore-collab",
   "type": "module",
-  "scripts": { "start": "node server.js" },
-  "dependencies": { "@hocuspocus/server": "^3.0.0", "yjs": "^13.6.0" }
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@hocuspocus/provider": "^4.8.0",
+    "@hocuspocus/server": "^3.0.0",
+    "@tiptap/extension-collaboration": "^3.33.0",
+    "@tiptap/extension-collaboration-caret": "^3.33.0",
+    "yjs": "^13.6.33"
+  }
 }
