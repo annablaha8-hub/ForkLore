@@ -14,9 +14,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.team2c.forklore.collaborator.Collaborator;
-import com.team2c.forklore.collaborator.CollaboratorRepository;
-import com.team2c.forklore.collaborator.CollaboratorRole;
 import com.team2c.forklore.node.StoryNode;
 import com.team2c.forklore.node.StoryNodeRepository;
 import com.team2c.forklore.story.Story;
@@ -30,6 +27,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
@@ -74,7 +73,6 @@ class StoryEdgeControllerTest {
     private StoryNode opening;
     private StoryNode tower;
     private StoryNode cellar;
-    private User author;
 
     @BeforeEach
     void seed() {
@@ -278,7 +276,7 @@ class StoryEdgeControllerTest {
 
         mockMvc.perform(put(edgeUrl(story.getId(), edge.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"actorId\":%d}".formatted(author.getId())))
+                        .content("{\"label\":null}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.label").value(nullValue()));
     }
@@ -341,18 +339,14 @@ class StoryEdgeControllerTest {
         StoryEdge climb = edges.saveAndFlush(
                 new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
         edges.saveAndFlush(new StoryEdge(story.getId(), cellar.getId(), tower.getId(), "Back up", 0));
-        User viewer = member("vera", CollaboratorRole.VIEWER);
-        User commenter = member("carl", CollaboratorRole.COMMENTER);
-        User stranger = users.save(new User("sam", "sam@example.com", "hash"));
+        User vera = member("vera", CollaboratorRole.VIEWER);
+        User carl = member("carl", CollaboratorRole.COMMENTER);
+        User sam = users.save(new User("sam", "sam@example.com", "hash"));
 
-        for (User user : List.of(viewer, commenter, stranger)) {
-            mockMvc.perform(post(edgesUrl(story.getId()))
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(createJsonAs(user, opening.getId(), cellar.getId(), "Sneak")))
+        for (User user : List.of(vera, carl, sam)) {
+            createEdgeAs(user, opening.getId(), cellar.getId(), "Sneak")
                     .andExpect(status().isForbidden());
-            mockMvc.perform(put(edgeUrl(story.getId(), climb.getId()))
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(updateJsonAs(user, "Hijacked")))
+            updateEdgeAs(user, climb.getId(), "Hijacked")
                     .andExpect(status().isForbidden());
             mockMvc.perform(deleteEdgeAs(user, story.getId(), climb.getId()))
                     .andExpect(status().isForbidden());
@@ -365,42 +359,40 @@ class StoryEdgeControllerTest {
     /** An editor can create, relabel and delete choices. */
     @Test
     void editorCanChangeChoices() throws Exception {
-        User editor = member("eddie", CollaboratorRole.EDITOR);
-        StoryEdge climb = edges.saveAndFlush(
-                new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
-        edges.saveAndFlush(new StoryEdge(story.getId(), cellar.getId(), tower.getId(), "Back up", 0));
-
-        mockMvc.perform(post(edgesUrl(story.getId()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(createJsonAs(editor, opening.getId(), cellar.getId(), "Check the cellar")))
-                .andExpect(status().isCreated());
-        mockMvc.perform(put(edgeUrl(story.getId(), climb.getId()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(updateJsonAs(editor, "Climb the stairs")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.label").value("Climb the stairs"));
-        mockMvc.perform(deleteEdgeAs(editor, story.getId(), climb.getId()))
-                .andExpect(status().isNoContent());
-    }
-
-    /** A request that does not say who is making it is rejected and changes nothing. */
-    @Test
-    void changesWithoutActorAreRejected() throws Exception {
+        User eddie = member("eddie", CollaboratorRole.EDITOR);
         StoryEdge climb = edges.saveAndFlush(
                 new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
         edges.saveAndFlush(new StoryEdge(story.getId(), cellar.getId(), tower.getId(), "Back up", 0));
     
-        mockMvc.perform(post(edgesUrl(story.getId()))
+        createEdgeAs(eddie, opening.getId(), cellar.getId(), "Check the cellar")
+                .andExpect(status().isCreated());
+        updateEdgeAs(eddie, climb.getId(), "Climb the stairs")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.label").value("Climb the stairs"));
+        mockMvc.perform(deleteEdgeAs(eddie, story.getId(), climb.getId()))
+                .andExpect(status().isNoContent());
+    }
+
+    /** A request with no authentication is rejected and changes nothing. */
+    @Test
+    void unauthenticatedChangesAreRejected() throws Exception {
+        MockMvc anonymous = MockMvcBuilders.webAppContextSetup(applicationContext)
+                .apply(springSecurity())
+                .build();
+        StoryEdge climb = edges.saveAndFlush(
+                new StoryEdge(story.getId(), opening.getId(), tower.getId(), "Climb", 0));
+        edges.saveAndFlush(new StoryEdge(story.getId(), cellar.getId(), tower.getId(), "Back up", 0));
+
+        anonymous.perform(post(edgesUrl(story.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fromNodeId\":%d,\"toNodeId\":%d,\"label\":\"Go\"}"
-                                .formatted(opening.getId(), cellar.getId())))
-                .andExpect(status().isBadRequest());
-        mockMvc.perform(put(edgeUrl(story.getId(), climb.getId()))
+                        .content(createJson(opening.getId(), cellar.getId(), "Go")))
+                .andExpect(status().isUnauthorized());
+        anonymous.perform(put(edgeUrl(story.getId(), climb.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"label\":\"Hijacked\"}"))
-                .andExpect(status().isBadRequest());
-        mockMvc.perform(delete(edgeUrl(story.getId(), climb.getId())))
-                .andExpect(status().isBadRequest());
+                        .content(updateJson("Hijacked")))
+                .andExpect(status().isUnauthorized());
+        anonymous.perform(delete(edgeUrl(story.getId(), climb.getId())))
+                .andExpect(status().isUnauthorized());
 
         assertEquals(2, edges.findByStoryId(story.getId()).size());
         assertEquals("Climb", edges.findById(climb.getId()).orElseThrow().getLabel());
@@ -416,28 +408,35 @@ class StoryEdgeControllerTest {
     }
 
     private String createJson(long fromNodeId, long toNodeId, String label) {
-        return createJsonAs(author, fromNodeId, toNodeId, label);
-    }
-    
-    private String createJsonAs(User actor, long fromNodeId, long toNodeId, String label) {
-        return "{\"actorId\":%d,\"fromNodeId\":%d,\"toNodeId\":%d,\"label\":\"%s\"}"
-                .formatted(actor.getId(), fromNodeId, toNodeId, label);
+        return "{\"fromNodeId\":%d,\"toNodeId\":%d,\"label\":\"%s\"}"
+                .formatted(fromNodeId, toNodeId, label);
     }
 
     private String updateJson(String label) {
-        return updateJsonAs(author, label);
+        return "{\"label\":\"%s\"}".formatted(label);
     }
 
-    private String updateJsonAs(User actor, String label) {
-        return "{\"actorId\":%d,\"label\":\"%s\"}".formatted(actor.getId(), label);
+    private ResultActions createEdgeAs(User actor, long fromNodeId, long toNodeId, String label)
+            throws Exception {
+        return mockMvc.perform(post(edgesUrl(story.getId()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(createJson(fromNodeId, toNodeId, label))
+                .with(TestJwt.asUser(actor.getId())));
+    }
+
+    private ResultActions updateEdgeAs(User actor, long edgeId, String label) throws Exception {
+        return mockMvc.perform(put(edgeUrl(story.getId(), edgeId))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateJson(label))
+                .with(TestJwt.asUser(actor.getId())));
     }
 
     private MockHttpServletRequestBuilder deleteEdgeAs(User actor, long storyId, long edgeId) {
-        return delete(edgeUrl(storyId, edgeId)).param("actorId", actor.getId().toString());
+        return delete(edgeUrl(storyId, edgeId)).with(TestJwt.asUser(actor.getId()));
     }
 
     private MockHttpServletRequestBuilder deleteEdge(long storyId, long edgeId) {
-        return deleteEdgeAs(author, storyId, edgeId);
+        return deleteEdgeAs(owner, storyId, edgeId);
     }
 
     private User member(String username, CollaboratorRole role) {

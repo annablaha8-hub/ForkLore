@@ -14,9 +14,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.team2c.forklore.collaborator.Collaborator;
-import com.team2c.forklore.collaborator.CollaboratorRepository;
-import com.team2c.forklore.collaborator.CollaboratorRole;
 import com.team2c.forklore.edge.StoryEdge;
 import com.team2c.forklore.edge.StoryEdgeRepository;
 import com.team2c.forklore.story.Story;
@@ -32,10 +29,12 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import org.springframework.transaction.annotation.Transactional;
+
 
 /**
  * Tests the story node endpoints through the full stack:
@@ -509,18 +508,15 @@ class StoryNodeControllerTest {
         StoryNode leaf = storyNodes.saveAndFlush(
                 new StoryNode(story.getId(), author.getId(), "Ending", "The end."));
         edges.saveAndFlush(new StoryEdge(story.getId(), existing.getId(), leaf.getId(), "Finish", 0));
-        User viewer = member("vera", CollaboratorRole.VIEWER);
-        User commenter = member("carl", CollaboratorRole.COMMENTER);
-        User stranger = users.save(new User("sam", "sam@example.com", "hash"));
-
-        for (User user : List.of(viewer, commenter, stranger)) {
-            mockMvc.perform(put(nodeUrl(story.getId(), existing.getId()))
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(updateJsonAs(user, "Hijacked", "Hijacked")))
+        User vera = member("vera", CollaboratorRole.VIEWER);
+        User carl = member("carl", CollaboratorRole.COMMENTER);
+        User sam = users.save(new User("sam", "sam@example.com", "hash"));
+    
+        for (User user : List.of(vera, carl, sam)) {
+            updateNodeAs(user, story.getId(), existing.getId(), "Hijacked", "Hijacked")
                     .andExpect(status().isForbidden());
-            mockMvc.perform(post(nodesUrl(story.getId()))
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(createJson(user.getId(), "Chapter 2", "Text", existing.getId(), "Go")))
+            createNode(story.getId(), user.getId(),
+                    createJson(user.getId(), "Chapter 2", "Text", existing.getId(), "Go"))
                     .andExpect(status().isForbidden());
             mockMvc.perform(deleteNodeAs(user, story.getId(), leaf.getId()))
                     .andExpect(status().isForbidden());
@@ -535,55 +531,55 @@ class StoryNodeControllerTest {
     /** An editor can edit, create and delete chapters, just like the owner. */
     @Test
     void editorCanChangeChapters() throws Exception {
-        User editor = member("eddie", CollaboratorRole.EDITOR);
+        User eddie = member("eddie", CollaboratorRole.EDITOR);
     
-        mockMvc.perform(put(nodeUrl(story.getId(), existing.getId()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(updateJsonAs(editor, "Opening (edited)", "Edited text")))
+        updateNodeAs(eddie, story.getId(), existing.getId(), "Opening (edited)", "Edited text")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Opening (edited)"));
-
-        mockMvc.perform(post(nodesUrl(story.getId()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(createJson(editor.getId(), "Chapter 2", "Text", existing.getId(), "Go")))
+    
+        createNode(story.getId(), eddie.getId(),
+                createJson(eddie.getId(), "Chapter 2", "Text", existing.getId(), "Go"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.node.authorId").value(editor.getId()));
+                .andExpect(jsonPath("$.node.authorId").value(eddie.getId()));
 
         StoryNode created = storyNodes.findByStoryId(story.getId()).stream()
                 .filter(node -> node.getTitle().equals("Chapter 2")).findFirst().orElseThrow();
-        mockMvc.perform(deleteNodeAs(editor, story.getId(), created.getId()))
+        mockMvc.perform(deleteNodeAs(eddie, story.getId(), created.getId()))
                 .andExpect(status().isNoContent());
     }
 
-    /** A request that does not say who is making it is rejected and changes nothing. */
+
+    /** A request with no authentication is rejected and changes nothing. */
     @Test
-    void changesWithoutActorAreRejected() throws Exception {
+    void unauthenticatedChangesAreRejected() throws Exception {
+        MockMvc anonymous = MockMvcBuilders.webAppContextSetup(applicationContext)
+                .apply(springSecurity())
+                .build();
         StoryNode leaf = storyNodes.saveAndFlush(
                 new StoryNode(story.getId(), author.getId(), "Ending", "The end."));
         edges.saveAndFlush(new StoryEdge(story.getId(), existing.getId(), leaf.getId(), "Finish", 0));
     
-        mockMvc.perform(put(nodeUrl(story.getId(), existing.getId()))
+        anonymous.perform(put(nodeUrl(story.getId(), existing.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Opening\",\"content\":\"Changed\"}"))
-                .andExpect(status().isBadRequest());
-        mockMvc.perform(delete(nodeUrl(story.getId(), leaf.getId())))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnauthorized());
+        anonymous.perform(delete(nodeUrl(story.getId(), leaf.getId())))
+                .andExpect(status().isUnauthorized());
 
         assertEquals("Once upon a time",
                 storyNodes.findById(existing.getId()).orElseThrow().getContent());
         assertTrue(storyNodes.findById(leaf.getId()).isPresent());
     }
 
-    /** A role in one story gives no rights in another: an editor of this story cannot edit the other. */
+    
+    /** A role in one story gives no rights in another. */
     @Test
     void editorOfOneStoryCannotEditAnother() throws Exception {
-        User editor = member("eddie", CollaboratorRole.EDITOR);
+        User eddie = member("eddie", CollaboratorRole.EDITOR);
         StoryNode otherNode = storyNodes.saveAndFlush(
                 new StoryNode(otherStory.getId(), author.getId(), "Elsewhere", "Text"));
     
-        mockMvc.perform(put(nodeUrl(otherStory.getId(), otherNode.getId()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(updateJsonAs(editor, "Hijacked", "Hijacked")))
+        updateNodeAs(eddie, otherStory.getId(), otherNode.getId(), "Hijacked", "Hijacked")
                 .andExpect(status().isForbidden());
     }
 
@@ -634,7 +630,8 @@ class StoryNodeControllerTest {
 
     /** A DELETE of a node, sent by {@code actor}. */
     private MockHttpServletRequestBuilder deleteNodeAs(User actor, long storyId, long nodeId) {
-        return delete(nodeUrl(storyId, nodeId)).param("actorId", actor.getId().toString());
+        return delete(nodeUrl(storyId, nodeId))
+                .with(TestJwt.asUser(actor.getId()));
     }
 
     /** A DELETE of a node, sent by the story's author. */
@@ -648,4 +645,13 @@ class StoryNodeControllerTest {
         collaborators.saveAndFlush(new Collaborator(story.getId(), user.getId(), role));
         return user;
     }
+
+    /** Sends an authenticated PUT request to update a node's title and content as the specified user. */
+    private ResultActions updateNodeAs(User actor, long storyId, long nodeId,
+        String title, String content) throws Exception {
+    return mockMvc.perform(put(nodeUrl(storyId, nodeId))
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(updateJsonAs(actor, title, content))
+            .with(TestJwt.asUser(actor.getId())));
+}
 }
