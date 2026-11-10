@@ -10,6 +10,7 @@ import './StoryGraph.css'
  */
 function GraphPanel({
   hidden = false,
+  readOnly = false,
   nodes,
   edges,
   selectedNodeId,
@@ -22,6 +23,7 @@ function GraphPanel({
     <Box component="aside" aria-label="Story graph" hidden={hidden} className="graph-panel">
       <Box className="graph-panel-body">
         <StoryGraph
+          readOnly={readOnly}
           nodes={nodes}
           edges={edges}
           layout="compact"

@@ -25,6 +25,7 @@ public class StoryEdgeController {
     /** Longest choice text the {@code story_edges.label} column can hold. */
     static final int MAX_LABEL_LENGTH = StoryEdgeService.MAX_LABEL_LENGTH;
 
+    
     /**
      * JSON body sent when linking two chapters that already exist.
      *

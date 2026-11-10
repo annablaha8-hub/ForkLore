@@ -36,7 +36,7 @@ function labelsOf(edges) {
  *   incoming choice, with its current text) and setLabel(edgeId, text), whether anything differs
  *   from the saved copy (isDirty), whether it can be saved (isValid), and save and discard
  */
-export function useNodeEditor(storyId, nodeId, edges = NO_EDGES, { onNodeSaved, onEdgeSaved } = {}) {
+export function useNodeEditor(storyId, nodeId, edges = NO_EDGES, { onNodeSaved, onEdgeSaved, actorId } = {}) {
   const key = nodeId == null ? null : `${storyId}:${nodeId}`
   const [loaded, setLoaded] = useState(null) // Null until the request for this chapter finishes.
   const [draftState, setDraftState] = useState(null) // The edits made to the chapter with this key.
@@ -124,14 +124,14 @@ export function useNodeEditor(storyId, nodeId, edges = NO_EDGES, { onNodeSaved, 
     setSaveState({ key, isSaving: true, error: '' })
     try {
       if (chapterChanged) {
-        const updated = await updateNode(storyId, nodeId, { title: sent.title, content: sent.content })
+        const updated = await updateNode(storyId, nodeId, { actorId,title: sent.title, content: sent.content })
         setLoaded((current) => (current?.key === key
           ? { key, saved: { title: updated.title, content: updated.content }, error: '' }
           : current))
         onNodeSaved?.(updated)
       }
       for (const edge of changedEdges) {
-        const updated = await updateEdge(storyId, edge.id, { label: sent.labels[edge.id] })
+        const updated = await updateEdge(storyId, edge.id, { actorId,label: sent.labels[edge.id] })
         onEdgeSaved?.(updated)
       }
       // Keep anything typed while the requests ran; clear the draft only if it was what we sent.
@@ -143,7 +143,7 @@ export function useNodeEditor(storyId, nodeId, edges = NO_EDGES, { onNodeSaved, 
       setSaveState((current) => (current.key === key ? { key, isSaving: false, error } : current))
       return false
     }
-  }, [changedEdges, draft, isDirty, isSaving, isValid, key, nodeId, onEdgeSaved, onNodeSaved, saved, storyId])
+  }, [changedEdges, draft, isDirty, isSaving, isValid, key, nodeId, onEdgeSaved, onNodeSaved, saved, storyId, actorId])
 
   return {
     isLoading: key != null && !isCurrent,

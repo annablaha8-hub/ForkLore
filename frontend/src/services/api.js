@@ -119,16 +119,16 @@ export function getNode(storyId, nodeId) {
  * Saves a chapter's title and text. Both are always sent: the server replaces them together.
  * content is Markdown and may not exceed 65,535 bytes.
  */
-export function updateNode(storyId, nodeId, { title, content }) {
+export function updateNode(storyId, nodeId, { actorId, title, content }) {
   return request(`/api/stories/${storyId}/nodes/${nodeId}`, {
     method: 'PUT',
-    body: JSON.stringify({ title, content }),
+    body: JSON.stringify({ actorId, title, content }),
   }, {
     400: 'Enter a chapter title. The chapter text may be at most 65,535 bytes.',
+    403: 'You do not have permission to edit this story.',
     404: 'Chapter not found.',
   })
 }
-
 // Loads every chapter in a story.
 export function getNodes(storyId) {
   return request(`/api/stories/${storyId}/nodes`, {}, {
@@ -147,12 +147,13 @@ export function getEdges(storyId) {
  * Changes the branch text (the choice shown on the arrow into a chapter). A blank label clears it.
  * The label may be at most 250 characters.
  */
-export function updateEdge(storyId, edgeId, { label }) {
+export function updateEdge(storyId, edgeId, { actorId, label }) {
   return request(`/api/stories/${storyId}/edges/${edgeId}`, {
     method: 'PUT',
-    body: JSON.stringify({ label }),
+    body: JSON.stringify({ actorId, label }),
   }, {
     400: 'The branch text may be at most 250 characters.',
+    403: 'You do not have permission to edit this story.',
     404: 'Branch not found.',
   })
 }
@@ -172,27 +173,29 @@ export function createNode(storyId, { title, content, fromNodeId, label }) {
     body: JSON.stringify(body),
   }, {
     400: 'Check the chapter title, and branch from an existing chapter.',
+    403: 'You do not have permission to edit this story.',
     404: 'Story not found.',
   })
 }
 
 /** Deletes a leaf chapter and all choices leading to it. */
-export function deleteNode(storyId, nodeId) {
-  return request(`/api/stories/${storyId}/nodes/${nodeId}`, {
-    method: 'DELETE',
-  }, {
+export function deleteNode(storyId, nodeId, actorId) {
+  const query = actorId == null ? '' : `?actorId=${actorId}`
+  return request(`/api/stories/${storyId}/nodes/${nodeId}${query}`, { method: 'DELETE' }, {
     400: 'Only non-start chapters without branches can be deleted.',
+    403: 'You do not have permission to edit this story.',
     404: 'Chapter or story not found.',
   })
 }
 
 /** Connects two existing chapters with a choice. */
-export function createEdge(storyId, { fromNodeId, toNodeId, label }) {
+export function createEdge(storyId, { actorId, fromNodeId, toNodeId, label }) {
   return request(`/api/stories/${storyId}/edges`, {
     method: 'POST',
-    body: JSON.stringify({ fromNodeId, toNodeId, label }),
+    body: JSON.stringify({ actorId, fromNodeId, toNodeId, label }),
   }, {
     400: 'Choose two different chapters in this story.',
+    403: 'You do not have permission to edit this story.',
     404: 'Story not found.',
   })
 }
@@ -205,5 +208,49 @@ export function createUser({ username, email, password }) {
   }, {
     400: 'Please fill in every field. Username max 50 characters, email max 255, password max 72.',
     409: 'That username or email is already taken.',
+  })
+}
+
+// Lists the owner first, then every collaborator. Any member of the story may ask.
+export function getCollaborators(storyId, actorId) {
+  return request(`/api/stories/${storyId}/collaborators?actorId=${actorId}`, {}, {
+    403: 'You are not part of this story.',
+    404: 'Story not found.',
+  })
+}
+
+// Adds a user by username. Only the owner may do this, and role may not be OWNER.
+export function addCollaborator(storyId, { actorId, username, role }) {
+  return request(`/api/stories/${storyId}/collaborators`, {
+    method: 'POST',
+    body: JSON.stringify({ actorId, username, role }),
+  }, {
+    400: 'Enter a username and choose a role.',
+    403: 'Only the owner can add collaborators.',
+    404: 'No user with that username.',
+    409: 'That user is already part of this story.',
+  })
+}
+
+// Changes a role. Role OWNER transfers the story and demotes the old owner to editor.
+export function changeCollaboratorRole(storyId, userId, { actorId, role }) {
+  return request(`/api/stories/${storyId}/collaborators/${userId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ actorId, role }),
+  }, {
+    400: 'That role cannot be set.',
+    403: 'Only the owner can change roles.',
+    404: 'Collaborator not found.',
+  })
+}
+
+// The owner may remove anyone; a collaborator may remove themselves.
+export function removeCollaborator(storyId, userId, actorId) {
+  return request(`/api/stories/${storyId}/collaborators/${userId}?actorId=${actorId}`, {
+    method: 'DELETE',
+  }, {
+    400: 'The owner cannot be removed. Transfer ownership first.',
+    403: 'Only the owner can remove other people.',
+    404: 'Collaborator not found.',
   })
 }

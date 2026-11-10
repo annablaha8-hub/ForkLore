@@ -176,7 +176,7 @@ function Home() {
                 <Chip size="small" variant="outlined" label={story.visibility.toLowerCase()} />
               </CardContent>
             </CardActionArea>
-            {story.role !== 'viewer' && (
+            {['owner', 'editor'].includes(story.role) && (
               <CardActions>
                 <Button
                   size="small"

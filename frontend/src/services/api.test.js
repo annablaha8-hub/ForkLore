@@ -311,12 +311,12 @@ describe('story graph API service', () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => updated })
     vi.stubGlobal('fetch', fetchMock)
 
-    await expect(updateNode(3, 2, { title: updated.title, content: updated.content }))
+    await expect(updateNode(3, 2, { actorId: 7, title: updated.title, content: updated.content }))
       .resolves.toEqual(updated)
     expect(fetchMock).toHaveBeenCalledWith('/api/stories/3/nodes/2', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: updated.title, content: updated.content }),
+      body: JSON.stringify({ actorId: 7, title: updated.title, content: updated.content }),
     })
   })
 
@@ -336,12 +336,12 @@ describe('story graph API service', () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => edge })
     vi.stubGlobal('fetch', fetchMock)
 
-    await expect(createEdge(3, { fromNodeId: 1, toNodeId: 3, label: 'Return' }))
+    await expect(createEdge(3, { actorId: 7, fromNodeId: 1, toNodeId: 3, label: 'Return' }))
       .resolves.toEqual(edge)
     expect(fetchMock).toHaveBeenCalledWith('/api/stories/3/edges', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fromNodeId: 1, toNodeId: 3, label: 'Return' }),
+      body: JSON.stringify({ actorId: 7, fromNodeId: 1, toNodeId: 3, label: 'Return' }),
     })
   })
 })
