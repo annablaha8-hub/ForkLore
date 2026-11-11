@@ -1,14 +1,9 @@
-import { env } from 'node:process'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-const pagesBase = env.CI_PAGES_URL
-  ? new URL(env.CI_PAGES_URL).pathname.replace(/\/?$/, '/')
-  : '/'
-
 // https://vite.dev/config/
 export default defineConfig({
-  base: pagesBase,
+  base: '/.',
   plugins: [react()],
   server: {
     proxy: {
