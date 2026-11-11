@@ -148,13 +148,21 @@ build_frontend:
   stage: build
   dependencies: []
   script:
+    - |
+      case "${VITE_API_BASE_URL:-}" in
+        https://*) ;;
+        *)
+          echo "Set VITE_API_BASE_URL to the public HTTPS backend URL in GitLab CI/CD variables." >&2
+          exit 1
+          ;;
+      esac
     - npm run build
   artifacts:
     paths:
       - frontend/dist/
     expire_in: 1 week
 
-# manually deploy a merge request preview site. GitLab Pages publishes this artifact on the default branch.
+# Manually publish a preview for a merge request.
 deploy_pages:
   stage: deploy
   image: node:22-alpine
@@ -165,7 +173,7 @@ deploy_pages:
       case "${VITE_API_BASE_URL:-}" in
         https://*) ;;
         *)
-          echo "Set VITE_API_BASE_URL to the public HTTP backend URL." >&2
+          echo "Set VITE_API_BASE_URL to the public HTTPS backend URL in GitLab CI/CD variables." >&2
           exit 1
           ;;
       esac
@@ -181,7 +189,6 @@ deploy_pages:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: manual
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 
 pages:
   stage: deploy
@@ -193,7 +200,7 @@ pages:
       case "${VITE_API_BASE_URL:-}" in
         https://*) ;;
         *)
-          echo "Set VITE_API_BASE_URL to the public HTTP backend URL in GitLab CI/CD variables." >&2
+          echo "Set VITE_API_BASE_URL to the public HTTPS backend URL in GitLab CI/CD variables." >&2
           exit 1
           ;;
       esac

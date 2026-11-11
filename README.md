@@ -169,12 +169,33 @@ MySQL is required for tests.
 
 ## Manual deployment to the CS VM
  
-The backend and database run together from `compose.vm.yaml` in `~/private/forklore` on the VM, under the Docker Compose project name `forklore`. The VM builds the backend image from the repo (`./backend`), so nothing is built or copied from a laptop. Deployments are not automatic: the GitLab pipeline does not connect to the VM or update it. A maintainer must log in to the VM and run the manual deployment steps below after changes are ready.
+The backend and database run together from `compose.vm.yaml` in `~/private/forklore` on the VM, under the Docker Compose project name `forklore`. A user-space `cloudflared` Quick Tunnel provides public HTTPS to the backend's loopback-only port. The VM builds the backend image from the repo (`./backend`), so nothing is built or copied from a laptop. Backend deployments are not automatic: the GitLab pipeline does not connect to the VM or update it. A maintainer must log in to the VM and run the manual deployment steps below after changes are ready.
  
 | Service | Container | VM port |
 |---|---|---|
-| MySQL 8.4 | `forklore-db` | `53306` (maps to 3306 in the container) |
-| Spring Boot backend | `forklore-backend` | `8080` |
+| Spring Boot backend | `forklore-backend` | `127.0.0.1:8080` (proxied by `cloudflared`) |
+| MySQL 8.4 | `forklore-db` | `127.0.0.1:53306` (maps to 3306 in the container) |
+
+### Public endpoint and CORS configuration
+
+The VM's `.env` must define `CORS_ALLOWED_ORIGINS` as the exact GitLab Pages origin (scheme and
+hostname only, without a project path). For example:
+
+```
+CORS_ALLOWED_ORIGINS=https://project-2c-be2918.pages.doit.wisc.edu
+```
+
+Start the tunnel on the VM with `~/bin/cloudflared tunnel --url http://localhost:8080` and use the
+`https://<generated-name>.trycloudflare.com` address it prints as the GitLab project CI/CD
+variable `VITE_API_BASE_URL`. This URL is public configuration, not a secret. The frontend build
+fails if it is missing or does not use HTTPS. The tunnel URL must be kept current in GitLab and
+the VM's backend `.env` CORS list whenever the Quick Tunnel is restarted.
+
+Cloudflare Quick Tunnels do not require inbound VM ports, but their generated hostname is
+temporary and may change when the tunnel process restarts. `nohup` keeps the process detached
+from an SSH session, but does not make the Quick Tunnel survive a VM reboot or provide a stable
+hostname. For a stable deployment, replace it with a named Cloudflare Tunnel. MySQL and the
+backend's port 8080 are bound to loopback; do not make either port public.
  
 ### Manual deployment
 
@@ -183,17 +204,27 @@ Pipelines run lint, tests, and builds, but a successful pipeline does not deploy
 ```
 ssh <your-cs-login>@cs506x2c.cs.wisc.edu
 cd ~/private/forklore
+# Set CORS_ALLOWED_ORIGINS to the GitLab Pages origin in the VM's .env.
 git pull --ff-only origin main
 docker compose -f compose.vm.yaml -p forklore up --build -d
 curl -f http://localhost:8080/actuator/health
 docker logs --tail=100 forklore-backend
 ```
 
+Start the Quick Tunnel on the VM and copy its generated hostname to the GitLab
+`VITE_API_BASE_URL` variable. Verify the public endpoint with:
+
+```
+curl -f https://<generated-name>.trycloudflare.com/actuator/health
+```
+
 The VM clone uses a read-only GitLab deploy key to fetch the repository (Settings → Repository → Deploy keys); this is separate from SSH authentication to log in to the VM. The VM's `.env` is not in Git; if it's lost, recreate it from `.env.example` with the real passwords.
  
 ### Reaching the deployed backend
- 
-The VM backend is reached through an SSH tunnel. Use local port `8081` so it doesn't clash with a local backend on `8080`:
+
+The public API is available at the current `VITE_API_BASE_URL` tunnel hostname. The VM backend
+can also be reached through an SSH tunnel for development. Use local port `8081` so it doesn't
+clash with a local backend on `8080`:
  
 ```
 ssh -L 8081:localhost:8080 <your-cs-login>@cs506x2c.cs.wisc.edu
@@ -289,10 +320,10 @@ erDiagram
 ```
 #### CI/CD
 
-GitLab CI runs frontend linting, frontend tests, backend tests against H2 and MySQL, and a separate MySQL schema check. It also builds the frontend and backend, runs GitLab SAST and secret-detection scans. Compose smoke testing is omitted because the CI runner has reliability issues with Docker Compose; the database tests use isolated CI MySQL services and do not connect to the VM. Frontend
+GitLab CI runs frontend linting, frontend tests, backend tests against H2 and MySQL, and a separate MySQL schema check. It also builds the frontend and backend, runs GitLab SAST and secret-detection scans, and publishes the frontend to GitLab Pages from the default branch. Merge-request preview builds use the same `mr-$CI_MERGE_REQUEST_IID` path prefix as their Pages deployment; the default-branch site uses `/`. The Pages jobs copy `index.html` to `404.html` so app routes can load directly. Configure `VITE_API_BASE_URL` and the VM's `CORS_ALLOWED_ORIGINS` as described in [Public endpoint and CORS configuration](#public-endpoint-and-cors-configuration). Compose smoke testing is omitted because the CI runner has reliability issues with Docker Compose; the database tests use isolated CI MySQL services and do not connect to the VM. Frontend
 and backend test results are published as JUnit reports. Backend tests use `cleanTest` so Gradle cannot reuse results from a previous run and skip the real-MySQL integration test.
 
-Pipelines run for merge requests and branches; when a branch has an open merge request, its duplicate branch pipeline is skipped. The pipeline has lint, test, and build stages only: it does not publish container images or deploy to the VM. CI jobs require a GitLab runner tagged `dind`. A passing pipeline validates the changes but leaves the VM unchanged; see [Manual deployment to the CS VM](#manual-deployment-to-the-cs-vm) to update it.
+Pipelines run for merge requests and branches; when a branch has an open merge request, its duplicate branch pipeline is skipped. The `deploy_pages` job is a manual preview deployment for merge requests, while `pages` deploys the default-branch site. CI jobs require a GitLab runner tagged `dind`. The pipeline deploys the frontend but does not deploy the VM backend; see [Manual deployment to the CS VM](#manual-deployment-to-the-cs-vm) to update it. GitLab Pages must be enabled for the project.
 
 #### Class Diagram
 
