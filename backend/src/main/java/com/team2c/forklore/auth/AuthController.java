@@ -1,9 +1,7 @@
 package com.team2c.forklore.auth;
 
-import com.team2c.forklore.user.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,21 +19,21 @@ public class AuthController {
     }
 
     /** JSON body returned after a successful login. Never contains the password or its hash. */
-    public record LoginResponse(Long id, String username) {
+    public record LoginResponse(Long id, String username, String accessToken) {
     }
 
-    private final UserRepository users;
-    private final PasswordEncoder encoder;
+    private final AuthService authService;
+    private final JwtService jwtService;
 
     /**
      * Creates the controller. Spring supplies both arguments automatically.
      *
-     * @param users the repository used to look up accounts in the database
-     * @param encoder the encoder used to compare a password with a stored hash
+     * @param authService the service used to check account credentials
+     * @param jwtService the service used to issue an access token after successful login
      */
-    public AuthController(UserRepository users, PasswordEncoder encoder) {
-        this.users = users;
-        this.encoder = encoder;
+    public AuthController(AuthService authService, JwtService jwtService) {
+        this.authService = authService;
+        this.jwtService = jwtService;
     }
 
     /**
@@ -54,9 +52,9 @@ public class AuthController {
             return ResponseEntity.badRequest().build();
         }
 
-        return users.findByUsername(request.username())
-                .filter(user -> encoder.matches(request.password(), user.getPasswordHash()))
-                .map(user -> ResponseEntity.ok(new LoginResponse(user.getId(), user.getUsername())))
+        return authService.authenticate(request.username(), request.password())
+                .map(user -> ResponseEntity.ok(new LoginResponse(user.getId(), user.getUsername(),
+                        jwtService.generateToken(user.getId()))))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
     }
 }

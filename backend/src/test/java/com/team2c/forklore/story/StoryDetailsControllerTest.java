@@ -5,6 +5,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.team2c.forklore.TestJwt;
+import com.team2c.forklore.collaborator.Collaborator;
+import com.team2c.forklore.collaborator.CollaboratorRepository;
+import com.team2c.forklore.collaborator.CollaboratorRole;
 import com.team2c.forklore.node.StoryNode;
 import com.team2c.forklore.node.StoryNodeRepository;
 import com.team2c.forklore.user.User;
@@ -13,16 +17,17 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 
 /**
  * Tests {@code GET /api/stories/{storyId}} through the full stack on in-memory H2.
  * Each test's data is rolled back.
  */
 @SpringBootTest
-@AutoConfigureMockMvc
 @Transactional
 class StoryDetailsControllerTest {
 
@@ -30,6 +35,8 @@ class StoryDetailsControllerTest {
     private static final long MISSING_ID = 999_999L;
 
     @Autowired
+    private WebApplicationContext applicationContext;
+
     private MockMvc mockMvc;
 
     @Autowired
@@ -41,11 +48,20 @@ class StoryDetailsControllerTest {
     @Autowired
     private StoryNodeRepository storyNodes;
 
+    @Autowired
+    private CollaboratorRepository collaborators;
+
     private User alice;
+    private User bob;
 
     @BeforeEach
     void seed() {
         alice = users.save(new User("alice", "alice@example.com", "hash"));
+        bob = users.save(new User("bob", "bob@example.com", "hash"));
+        mockMvc = MockMvcBuilders.webAppContextSetup(applicationContext)
+                .apply(springSecurity())
+                .defaultRequest(get("/").with(TestJwt.asUser(alice.getId())))
+                .build();
     }
 
     /** A story with an opening chapter reports that chapter as its start node. */
@@ -81,5 +97,29 @@ class StoryDetailsControllerTest {
     void returns404ForMissingStory() throws Exception {
         mockMvc.perform(get("/api/stories/%d".formatted(MISSING_ID)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void privateStoryIsAvailableToCollaboratorsButNotStrangers() throws Exception {
+        Story story = stories.save(new Story(alice.getId(), "Private", null));
+
+        mockMvc.perform(get("/api/stories/%d".formatted(story.getId()))
+                        .with(TestJwt.asUser(bob.getId())))
+                .andExpect(status().isForbidden());
+
+        collaborators.save(new Collaborator(story.getId(), bob.getId(), CollaboratorRole.VIEWER));
+        mockMvc.perform(get("/api/stories/%d".formatted(story.getId()))
+                        .with(TestJwt.asUser(bob.getId())))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void publicStoryCanBeReadByNonMember() throws Exception {
+        Story story = stories.save(
+                new Story(alice.getId(), "Public", null, StoryVisibility.PUBLIC));
+
+        mockMvc.perform(get("/api/stories/%d".formatted(story.getId()))
+                        .with(TestJwt.asUser(bob.getId())))
+                .andExpect(status().isOk());
     }
 }

@@ -79,11 +79,8 @@ function stubFetch({
     if (options.method === 'POST') {
       return respond(requestUrl.endsWith('/edges') ? connected ?? created?.edge ?? created : created)
     }
-    if (requestUrl.endsWith('/edges')) {
-      return respond(edges)
-    }
-    if (requestUrl.endsWith('/nodes')) {
-      return respond(nodes)
+    if (requestUrl.endsWith('/graph')) {
+      return respond({ nodes, edges })
     }
     const nodeMatch = requestUrl.match(/\/nodes\/(\d+)$/)
     if (nodeMatch) {
@@ -207,6 +204,7 @@ describe('StoryGraphPage', () => {
     expect(putCalls(fetchMock)).toHaveLength(1)
     expect(putCalls(fetchMock)[0][0]).toBe('/api/stories/3/nodes/1')
     expect(JSON.parse(putCalls(fetchMock)[0][1].body)).toEqual({
+      actorId: 7,
       title: 'Arrival (revised)',
       content: 'Opening text.',
     })
@@ -275,7 +273,7 @@ describe('StoryGraphPage', () => {
     expect(screen.getByText('All changes saved')).toBeInTheDocument()
     expect(putCalls(fetchMock)).toHaveLength(1)
     expect(putCalls(fetchMock)[0][0]).toBe('/api/stories/3/edges/10')
-    expect(JSON.parse(putCalls(fetchMock)[0][1].body)).toEqual({ label: 'Climb the stairs' })
+    expect(JSON.parse(putCalls(fetchMock)[0][1].body)).toEqual({ actorId: 7, label: 'Climb the stairs' })
   })
 
   describe('a chapter with several choices leading in', () => {

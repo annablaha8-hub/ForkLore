@@ -51,7 +51,7 @@ function stubFetch({
       ? updated
       : options.method === 'POST'
         ? isEdges ? connected : created
-        : isEdges ? edges : nodes
+        : { nodes, edges }
     return Promise.resolve({ ok: true, json: async () => body })
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -77,10 +77,7 @@ describe('useStoryGraph', () => {
     expect(result.current.nodes).toEqual(nodes)
     expect(result.current.edges).toEqual(edges)
     expect(result.current.error).toBe('')
-    expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/nodes', {
-      headers: { 'Content-Type': 'application/json' },
-    })
-    expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/edges', {
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/graph', {
       headers: { 'Content-Type': 'application/json' },
     })
   })
@@ -110,7 +107,7 @@ describe('useStoryGraph', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/nodes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ authorId: 7, title: 'Arrival', content: '' }),
+      body: JSON.stringify({ title: 'Arrival', content: '' }),
     })
   })
 
@@ -210,7 +207,7 @@ describe('useStoryGraph', () => {
 
     expect(result.current.nodes.map((node) => node.id)).toEqual([1])
     expect(result.current.edges).toEqual([])
-    expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/nodes/2', {
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/nodes/2?actorId=7', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
     })
@@ -240,7 +237,7 @@ describe('useStoryGraph', () => {
 
     expect(result.current.nodes.map((node) => node.id)).toEqual([1, 2, 3])
     expect(result.current.edges.map((edge) => edge.id)).toEqual([10, 11])
-    expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/nodes/4', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/nodes/4?actorId=7', expect.objectContaining({
       method: 'DELETE',
     }))
   })
@@ -291,7 +288,7 @@ describe('useStoryGraph', () => {
     expect(result.current.edges).toContainEqual(edge)
     expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/edges', expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify({ fromNodeId: 2, toNodeId: 3, label: 'Return' }),
+      body: JSON.stringify({ actorId: 7, fromNodeId: 2, toNodeId: 3, label: 'Return' }),
     }))
   })
 

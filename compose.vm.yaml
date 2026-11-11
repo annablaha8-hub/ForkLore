@@ -34,6 +34,9 @@ services:
       DB_URL: jdbc:mysql://forklore-db:3306/${MYSQL_DATABASE}
       DB_USER: ${MYSQL_USER}
       DB_PASSWORD: ${MYSQL_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_ISSUER: ${JWT_ISSUER:-forklore}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-PT15M}
 
 volumes:
   forklore_vm_db_data:

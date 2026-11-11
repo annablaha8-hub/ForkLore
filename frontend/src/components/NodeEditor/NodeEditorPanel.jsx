@@ -15,8 +15,9 @@ import './NodeEditor.css'
  * @param editor the object returned by useNodeEditor for this chapter
  * @param chapterTitles the title of each chapter in the story, keyed by id, to name where each
  *   choice comes from
+ * @param readOnly whether the editor should be read-only
  */
-function NodeEditorPanel({ nodeId, editor, chapterTitles = {} }) {
+function NodeEditorPanel({ nodeId, editor, chapterTitles = {}, readOnly = false }) {
   const {
     isLoading, loadError, title, content, branches, setTitle, setContent, setLabel,
     isDirty, isValid, bytes, isSaving, saveError, save,
@@ -32,7 +33,9 @@ function NodeEditorPanel({ nodeId, editor, chapterTitles = {} }) {
   const isOverLimit = bytes > MAX_CONTENT_BYTES
   let status = 'All changes saved'
   let dotClass = 'node-editor-dot node-editor-dot-saved'
-  if (isSaving) {
+  if (readOnly) {
+    status = 'View only'
+  } else if (isSaving) {
     status = 'Saving...'
     dotClass = 'node-editor-dot node-editor-dot-saving'
   } else if (isDirty) {
@@ -60,16 +63,18 @@ function NodeEditorPanel({ nodeId, editor, chapterTitles = {} }) {
           <span className={dotClass} aria-hidden="true" />
           {status}
         </span>
-        <Button
-          type="submit"
-          variant="contained"
-          size="small"
-          disableElevation
-          className="node-editor-save"
-          disabled={!isDirty || !isValid || isSaving}
-        >
-          {isSaving ? 'Saving...' : 'Save'}
-        </Button>
+        {!readOnly && (
+          <Button
+            type="submit"
+            variant="contained"
+            size="small"
+            disableElevation
+            className="node-editor-save"
+            disabled={readOnly || !isDirty || !isValid || isSaving}
+          >
+            {isSaving ? 'Saving...' : 'Save'}
+          </Button>
+        )}
       </Box>
       {branches.length > 0 && (
         <Box className="node-editor-branches">
@@ -88,6 +93,7 @@ function NodeEditorPanel({ nodeId, editor, chapterTitles = {} }) {
                   <span className="node-editor-branch-from">{from}</span>
                   <InputBase
                     id={`node-branch-text-${edge.id}`}
+                    readOnly={readOnly}
                     placeholder="Branch text"
                     value={label}
                     onChange={(event) => setLabel(edge.id, event.target.value)}
@@ -104,6 +110,7 @@ function NodeEditorPanel({ nodeId, editor, chapterTitles = {} }) {
       <InputBase
         required
         fullWidth
+        readOnly={readOnly}
         id="node-title"
         className="node-editor-title"
         placeholder="Chapter title"
@@ -111,7 +118,7 @@ function NodeEditorPanel({ nodeId, editor, chapterTitles = {} }) {
         onChange={(event) => setTitle(event.target.value)}
         slotProps={{ input: { 'aria-label': 'Chapter title' } }}
       />
-      <RichTextEditor key={nodeId} value={content} onChange={setContent} />
+      <RichTextEditor key={nodeId} value={content} onChange={setContent} readOnly={readOnly} />
       {isOverLimit && (
         <p role="alert" className="node-editor-error">
           This chapter is too long to save. Shorten it by {(bytes - MAX_CONTENT_BYTES).toLocaleString()} bytes.

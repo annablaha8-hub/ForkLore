@@ -39,7 +39,10 @@ describe('DeleteStoryDialog', () => {
 
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(3))
     expect(onClose).toHaveBeenCalled()
-    expect(fetchMock).toHaveBeenCalledWith('/api/users/7/stories/3', { method: 'DELETE' })
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/users/7/stories/3',
+      expect.objectContaining({ method: 'DELETE' }),
+    )
   })
 
   it('shows the error and stays open when the server refuses', async () => {

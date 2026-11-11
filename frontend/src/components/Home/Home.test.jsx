@@ -112,7 +112,10 @@ describe('Home', () => {
     // Text queries, because the dialog hides the page from role queries while it closes
     await waitFor(() => expect(screen.queryByText('Lighthouse')).not.toBeInTheDocument())
     expect(screen.getByText('Harbor')).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledWith('/api/users/7/stories/1', { method: 'DELETE' })
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/users/7/stories/1',
+      expect.objectContaining({ method: 'DELETE' }),
+    )
   })
 
   it('shows no story menu to a viewer', async () => {

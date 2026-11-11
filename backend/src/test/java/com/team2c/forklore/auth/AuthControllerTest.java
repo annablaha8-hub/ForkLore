@@ -58,7 +58,8 @@ class AuthControllerTest {
                         .content(loginJson(USERNAME, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value(USERNAME))
-                .andExpect(jsonPath("$.id").isNumber());
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.accessToken").isString());
     }
 
     /** A wrong password for an existing user returns 401. */

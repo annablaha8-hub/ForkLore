@@ -1,17 +1,12 @@
 package com.team2c.forklore.node;
 
-import com.team2c.forklore.edge.StoryEdge;
+import com.team2c.forklore.auth.CurrentUser;
 import com.team2c.forklore.edge.StoryEdgeController.EdgeResponse;
-import com.team2c.forklore.edge.StoryEdgeRepository;
-import com.team2c.forklore.story.Story;
-import com.team2c.forklore.story.StoryRepository;
-import com.team2c.forklore.user.UserRepository;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
-import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,18 +25,17 @@ public class StoryNodeController {
      * Largest chapter text, in UTF-8 bytes, that the {@code content} TEXT column can hold. Counted
      * in bytes because accented letters and emoji take more than one byte each.
      */
-    static final int MAX_CONTENT_BYTES = 65_535;
+    static final int MAX_CONTENT_BYTES = StoryNodeService.MAX_CONTENT_BYTES;
 
     /**
      * JSON body sent by the client when creating a chapter.
      *
-     * @param authorId the user writing the chapter
      * @param title required chapter title
      * @param content chapter text; an empty string is allowed, null is not
      * @param fromNodeId omitted only for the opening chapter; otherwise the chapter being branched from
      * @param label choice text for the new branch, ignored when {@code fromNodeId} is omitted
      */
-    public record CreateNodeRequest(Long authorId, String title, String content, Long fromNodeId,
+    public record CreateNodeRequest(String title, String content, Long fromNodeId,
             String label) {
     }
 
@@ -67,40 +61,17 @@ public class StoryNodeController {
     public record CreateNodeResponse(NodeResponse node, EdgeResponse edge) {
     }
 
-    private final StoryNodeRepository storyNodes;
-    private final StoryEdgeRepository edges;
-    private final StoryRepository stories;
-    private final UserRepository users;
+    private final StoryNodeService storyNodeService;
+    private final CurrentUser currentUser;
 
     /**
      * Creates the controller. Spring supplies all arguments automatically.
      *
-     * @param storyNodes the repository used to read and write nodes
-     * @param edges the repository used to create the branch edge
-     * @param stories the repository used to check that the story exists and set the start node
-     * @param users the repository used to check that the author exists
+     * @param storyNodeService the service used to manage story nodes
      */
-    public StoryNodeController(StoryNodeRepository storyNodes, StoryEdgeRepository edges,
-            StoryRepository stories, UserRepository users) {
-        this.storyNodes = storyNodes;
-        this.edges = edges;
-        this.stories = stories;
-        this.users = users;
-    }
-
-    /**
-     * Lists every node in a story.
-     *
-     * @param storyId the story's id
-     * @return 200 with the story's nodes, possibly empty, or 404 if the story does not exist
-     */
-    @GetMapping
-    public ResponseEntity<List<NodeResponse>> getStoryNodes(@PathVariable Long storyId) {
-        if (!stories.existsById(storyId)) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(
-                storyNodes.findByStoryId(storyId).stream().map(NodeResponse::of).toList());
+    public StoryNodeController(StoryNodeService storyNodeService, CurrentUser currentUser) {
+        this.storyNodeService = storyNodeService;
+        this.currentUser = currentUser;
     }
 
     /**
@@ -108,15 +79,14 @@ public class StoryNodeController {
      *
      * @param storyId the story the node must belong to
      * @param nodeId the node's id
+     * @param jwt the logged-in user, if any
      * @return 200 with the node, or 404 if the story does not exist or the node is not in it
+     * @throws ResponseStatusException with 403 if the user cannot read a private story
      */
     @GetMapping("/{nodeId}")
     public ResponseEntity<NodeResponse> getStoryNode(@PathVariable Long storyId,
-            @PathVariable Long nodeId) {
-        if (!stories.existsById(storyId)) {
-            return ResponseEntity.notFound().build();
-        }
-        return storyNodes.findByIdAndStoryId(nodeId, storyId)
+            @PathVariable Long nodeId, @AuthenticationPrincipal Jwt jwt) {
+        return storyNodeService.findByIdAndStoryId(storyId, nodeId, currentUser.requireId(jwt))
                 .map(node -> ResponseEntity.ok(NodeResponse.of(node)))
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -129,49 +99,25 @@ public class StoryNodeController {
      * added from that parent, which is what the graph "branch" button uses.
      *
      * @param storyId the story to add the node to
-     * @param request the author, title, content, optional parent node and choice label
+     * @param request the title, content, optional parent node and choice label
+     * @param jwt the logged-in user
      * @return 201 with the node and optional edge, 400 if the request is invalid (including content
-     *     over {@value #MAX_CONTENT_BYTES} bytes), or 404 if the story does not exist
+     *     over {@value #MAX_CONTENT_BYTES} bytes), 403 if the user cannot edit the story, or 404
+     *     if the story does not exist
      */
     @PostMapping
-    @Transactional
     public ResponseEntity<CreateNodeResponse> createStoryNode(@PathVariable Long storyId,
-            @RequestBody CreateNodeRequest request) {
-        Story story = stories.findById(storyId).orElse(null);
-        if (story == null) {
-            return ResponseEntity.notFound().build();
-        }
-        if (request.authorId() == null || !isValid(request.title(), request.content())
-                || !users.existsById(request.authorId())) {
-            return ResponseEntity.badRequest().build();
-        }
-
-        // If the node is the story's first chapter, set the start node and create the node
-        if (request.fromNodeId() == null) {
-            if (story.getStartNodeId() != null || !storyNodes.findByStoryId(storyId).isEmpty()) {
-                return ResponseEntity.badRequest().build();
-            }
-            StoryNode saved = storyNodes.save(
-                    new StoryNode(storyId, request.authorId(), request.title(), request.content()));
-            story.setStartNodeId(saved.getId());
-            stories.saveAndFlush(story);
-            return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(new CreateNodeResponse(NodeResponse.of(saved), null));
-        }
-
-        if (storyNodes.findByIdAndStoryId(request.fromNodeId(), storyId).isEmpty()) {
-            return ResponseEntity.badRequest().build();
-        }
-
-        // A later chapter is saved together with the choice that reaches it.
-        StoryNode saved = storyNodes.save(
-                new StoryNode(storyId, request.authorId(), request.title(), request.content()));
-        // First choice leaving this chapter is 0, because the lookup returns -1 when there are none.
-        int displayOrder = edges.findMaxDisplayOrder(storyId, request.fromNodeId()) + 1;
-        StoryEdge edge = edges.save(new StoryEdge(storyId, request.fromNodeId(), saved.getId(),
-                request.label(), displayOrder));
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new CreateNodeResponse(NodeResponse.of(saved), EdgeResponse.of(edge)));
+            @RequestBody CreateNodeRequest request, @AuthenticationPrincipal Jwt jwt) {
+        StoryNodeService.CreateResult result = storyNodeService.create(storyId,
+                currentUser.requireId(jwt),
+                request.title(), request.content(), request.fromNodeId(), request.label());
+        return switch (result.status()) {
+            case SUCCESS -> ResponseEntity.status(HttpStatus.CREATED)
+                    .body(new CreateNodeResponse(NodeResponse.of(result.node()),
+                            result.edge() == null ? null : EdgeResponse.of(result.edge())));
+            case INVALID -> ResponseEntity.badRequest().build();
+            case NOT_FOUND -> ResponseEntity.notFound().build();
+        };
     }
 
     /**
@@ -180,25 +126,23 @@ public class StoryNodeController {
      * @param storyId the story the node must belong to
      * @param nodeId the node's id
      * @param request the new title and content
+     * @param jwt the logged-in user
      * @return 200 with the updated node, 400 if a field is missing, the title is blank, or the content
-     *     is over {@value #MAX_CONTENT_BYTES} bytes, or 404 if the story does not exist or the
-     *     node is not in it
+     *     is over {@value #MAX_CONTENT_BYTES} bytes, 403 if the user cannot edit the story, or
+     *     404 if the story does not exist or the node is not in it
      */
     @PutMapping("/{nodeId}")
     public ResponseEntity<NodeResponse> updateStoryNode(@PathVariable Long storyId,
-            @PathVariable Long nodeId, @RequestBody UpdateNodeRequest request) {
-        if (!stories.existsById(storyId)) {
-            return ResponseEntity.notFound().build();
-        }
-        if (!isValid(request.title(), request.content())) {
-            return ResponseEntity.badRequest().build();
-        }
-        return storyNodes.findByIdAndStoryId(nodeId, storyId)
-                .map(node -> {
-                    node.edit(request.title(), request.content());
-                    return ResponseEntity.ok(NodeResponse.of(storyNodes.saveAndFlush(node)));
-                })
-                .orElseGet(() -> ResponseEntity.notFound().build());
+            @PathVariable Long nodeId, @RequestBody UpdateNodeRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        StoryNodeService.UpdateResult result =
+                storyNodeService.update(storyId, nodeId, currentUser.requireId(jwt),
+                        request.title(), request.content());
+        return switch (result.status()) {
+            case SUCCESS -> ResponseEntity.ok(NodeResponse.of(result.node()));
+            case INVALID -> ResponseEntity.badRequest().build();
+            case NOT_FOUND -> ResponseEntity.notFound().build();
+        };
     }
 
     /**
@@ -206,47 +150,18 @@ public class StoryNodeController {
      *
      * @param storyId the story the node must belong to
      * @param nodeId the node's id
+     * @param jwt the logged-in user
      * @return 204 if the node and its incoming edges were deleted, 400 if the node is the start
-     *     node or still has children, or 404 if the story does not exist or the node is not in it
+     *     node or still has children, 403 if the user cannot edit the story, or 404 if the story
+     *     does not exist or the node is not in it
      */
     @DeleteMapping("/{nodeId}")
-    @Transactional
     public ResponseEntity<Void> deleteStoryNode(@PathVariable Long storyId,
-            @PathVariable Long nodeId) {
-        Story story = stories.findById(storyId).orElse(null);
-        if (story == null) {
-            return ResponseEntity.notFound().build();
-        }
-
-        StoryNode node = storyNodes.findByIdAndStoryId(nodeId, storyId).orElse(null);
-        if (node == null) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Start node cannot be deleted. 
-        // TODO: In a later sprint, we might want to allow deleting 
-        // (but immediately replacing it with a new empty start node).
-        if (nodeId.equals(story.getStartNodeId())) {
-            return ResponseEntity.badRequest().build();
-        }
-
-        // Leaf-only: cannot delete a node that still has branches.
-        if (edges.existsByStoryIdAndFromNodeId(storyId, nodeId)) {
-            return ResponseEntity.badRequest().build();
-        }
-
-        edges.deleteAll(edges.findByStoryIdAndToNodeId(storyId, nodeId));
-        storyNodes.delete(node);
-        return ResponseEntity.noContent().build();
-    }
-
-    /**
-     * A chapter needs a non-blank title. The body may be empty, since a chapter can be created
-     * before any text is written, but it may not be missing or longer than
-     * {@link #MAX_CONTENT_BYTES} bytes.
-     */
-    private static boolean isValid(String title, String content) {
-        return title != null && !title.isBlank() && content != null
-                && content.getBytes(StandardCharsets.UTF_8).length <= MAX_CONTENT_BYTES;
+            @PathVariable Long nodeId, @AuthenticationPrincipal Jwt jwt) {
+        return switch (storyNodeService.delete(storyId, nodeId, currentUser.requireId(jwt))) {
+            case SUCCESS -> ResponseEntity.noContent().build();
+            case INVALID -> ResponseEntity.badRequest().build();
+            case NOT_FOUND -> ResponseEntity.notFound().build();
+        };
     }
 }

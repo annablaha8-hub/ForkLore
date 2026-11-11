@@ -26,6 +26,7 @@ function StoryGraph({
   nodes,
   edges,
   layout = 'full',
+  readOnly = false,
   selectedNodeId,
   onSelectNode,
   onAddBranch,
@@ -81,41 +82,45 @@ function StoryGraph({
               {isStart && <span className="story-graph-start">Start</span>}
               <span>{node.title}</span>
             </button>
-            <div className="story-graph-node-tools">
-              <Tooltip title="Connect to an existing chapter" enterTouchDelay={0}>
-                <IconButton
+            {!readOnly && (
+              <>
+                <div className="story-graph-node-tools">
+                  <Tooltip title="Connect to an existing chapter" enterTouchDelay={0}>
+                    <IconButton
+                      type="button"
+                      className="story-graph-connect"
+                      aria-label={`Connect from ${node.title}`}
+                      onClick={() => onConnectNode(node.id)}
+                      size="small"
+                    >
+                      <AddLinkIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                  {!isStart && isLeaf && (
+                    <Tooltip title="Delete leaf chapter" enterTouchDelay={0}>
+                      <IconButton
+                        type="button"
+                        className="story-graph-delete"
+                        aria-label={`Delete chapter ${node.title}`}
+                        onClick={() => onDeleteNode(node.id)}
+                        size="small"
+                      >
+                        <DeleteOutlinedIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  )}
+                </div>
+                <button
                   type="button"
-                  className="story-graph-connect"
-                  aria-label={`Connect from ${node.title}`}
-                  onClick={() => onConnectNode(node.id)}
-                  size="small"
+                  className="story-graph-add"
+                  aria-label={`Add branch from ${node.title}`}
+                  title="Add branch"
+                  onClick={() => onAddBranch(node.id)}
                 >
-                  <AddLinkIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-              {!isStart && isLeaf && (
-                <Tooltip title="Delete leaf chapter" enterTouchDelay={0}>
-                  <IconButton
-                    type="button"
-                    className="story-graph-delete"
-                    aria-label={`Delete chapter ${node.title}`}
-                    onClick={() => onDeleteNode(node.id)}
-                    size="small"
-                  >
-                    <DeleteOutlinedIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              )}
-            </div>
-            <button
-              type="button"
-              className="story-graph-add"
-              aria-label={`Add branch from ${node.title}`}
-              title="Add branch"
-              onClick={() => onAddBranch(node.id)}
-            >
-              +
-            </button>
+                  +
+                </button>
+              </>
+            )}
           </article>
         )
       })}
