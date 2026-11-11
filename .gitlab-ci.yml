@@ -86,6 +86,8 @@ unit_test_frontend:
   extends: .node
   stage: test
   needs: []   # start immediately, don't wait for lint
+  variables:
+    VITE_API_BASE_URL: ""
   script:
     - npm test -- --run --reporter=default --reporter=junit --outputFile.junit=junit.xml
   artifacts:
