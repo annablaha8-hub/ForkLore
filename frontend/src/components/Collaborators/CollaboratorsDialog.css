@@ -1,0 +1,44 @@
+.collaborators-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 8px !important;
+}
+
+.collaborators-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.collaborators-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.collaborators-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.collaborators-role {
+  min-width: 190px;
+}
+
+.collaborators-add {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.collaborators-add .MuiTextField-root:first-child {
+  flex: 1 1 0;
+}

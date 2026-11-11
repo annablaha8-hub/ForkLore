@@ -101,7 +101,7 @@ export function useStoryGraph(storyId) {
       throw new Error('Only non-start leaf chapters can be deleted.')
     }
 
-    await deleteNode(storyId, nodeId)
+    await deleteNode(storyId, nodeId, user.id)
     setLoaded((current) => current?.storyId === storyId
       ? {
           ...current,
@@ -137,7 +137,7 @@ export function useStoryGraph(storyId) {
       throw new Error('These chapters are already connected.')
     }
 
-    const created = await createEdge(storyId, { fromNodeId, toNodeId, label })
+    const created = await createEdge(storyId, { actorId: user.id, fromNodeId, toNodeId, label })
     setLoaded((current) => current?.storyId === storyId
       ? { ...current, edges: [...current.edges, created] }
       : current)

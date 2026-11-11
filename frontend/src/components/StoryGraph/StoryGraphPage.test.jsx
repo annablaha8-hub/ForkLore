@@ -204,6 +204,7 @@ describe('StoryGraphPage', () => {
     expect(putCalls(fetchMock)).toHaveLength(1)
     expect(putCalls(fetchMock)[0][0]).toBe('/api/stories/3/nodes/1')
     expect(JSON.parse(putCalls(fetchMock)[0][1].body)).toEqual({
+      actorId: 7,
       title: 'Arrival (revised)',
       content: 'Opening text.',
     })
@@ -272,7 +273,7 @@ describe('StoryGraphPage', () => {
     expect(screen.getByText('All changes saved')).toBeInTheDocument()
     expect(putCalls(fetchMock)).toHaveLength(1)
     expect(putCalls(fetchMock)[0][0]).toBe('/api/stories/3/edges/10')
-    expect(JSON.parse(putCalls(fetchMock)[0][1].body)).toEqual({ label: 'Climb the stairs' })
+    expect(JSON.parse(putCalls(fetchMock)[0][1].body)).toEqual({ actorId: 7, label: 'Climb the stairs' })
   })
 
   describe('a chapter with several choices leading in', () => {

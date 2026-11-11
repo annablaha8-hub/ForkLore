@@ -207,7 +207,7 @@ describe('useStoryGraph', () => {
 
     expect(result.current.nodes.map((node) => node.id)).toEqual([1])
     expect(result.current.edges).toEqual([])
-    expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/nodes/2', {
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/nodes/2?actorId=7', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
     })
@@ -237,7 +237,7 @@ describe('useStoryGraph', () => {
 
     expect(result.current.nodes.map((node) => node.id)).toEqual([1, 2, 3])
     expect(result.current.edges.map((edge) => edge.id)).toEqual([10, 11])
-    expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/nodes/4', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/nodes/4?actorId=7', expect.objectContaining({
       method: 'DELETE',
     }))
   })
@@ -288,7 +288,7 @@ describe('useStoryGraph', () => {
     expect(result.current.edges).toContainEqual(edge)
     expect(fetchMock).toHaveBeenCalledWith('/api/stories/1/edges', expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify({ fromNodeId: 2, toNodeId: 3, label: 'Return' }),
+      body: JSON.stringify({ actorId: 7, fromNodeId: 2, toNodeId: 3, label: 'Return' }),
     }))
   })
 
