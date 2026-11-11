@@ -79,11 +79,8 @@ function stubFetch({
     if (options.method === 'POST') {
       return respond(requestUrl.endsWith('/edges') ? connected ?? created?.edge ?? created : created)
     }
-    if (requestUrl.endsWith('/edges')) {
-      return respond(edges)
-    }
-    if (requestUrl.endsWith('/nodes')) {
-      return respond(nodes)
+    if (requestUrl.endsWith('/graph')) {
+      return respond({ nodes, edges })
     }
     const nodeMatch = requestUrl.match(/\/nodes\/(\d+)$/)
     if (nodeMatch) {
