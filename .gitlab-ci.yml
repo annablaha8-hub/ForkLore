@@ -154,6 +154,7 @@ build_frontend:
       - frontend/dist/
     expire_in: 1 week
 
+# manually deploy a merge request preview site. GitLab Pages publishes this artifact on the default branch.
 deploy_pages:
   stage: deploy
   image: node:22-alpine
