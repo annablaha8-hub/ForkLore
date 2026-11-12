@@ -162,34 +162,6 @@ build_frontend:
       - frontend/dist/
     expire_in: 1 week
 
-# Manually publish a preview for a merge request.
-deploy_pages:
-  stage: deploy
-  image: node:22-alpine
-  dependencies:
-    - build_frontend
-  script:
-    - |
-      case "${VITE_API_BASE_URL:-}" in
-        https://*) ;;
-        *)
-          echo "Set VITE_API_BASE_URL to the public HTTPS backend URL in GitLab CI/CD variables." >&2
-          exit 1
-          ;;
-      esac
-    - mkdir -p public
-    - cp -R frontend/dist/. public/
-    - cp public/index.html public/404.html
-  pages:
-    path_prefix: 'mr-$CI_MERGE_REQUEST_IID'
-  artifacts:
-    paths:
-      - public
-    expire_in: never
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      when: manual
-
 pages:
   stage: deploy
   image: node:22-alpine
