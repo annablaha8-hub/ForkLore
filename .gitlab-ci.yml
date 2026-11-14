@@ -86,7 +86,7 @@ unit_test_frontend:
   stage: test
   needs: []   # start immediately, don't wait for lint
   script:
-    - npm test -- --run --reporter=default --reporter=junit --outputFile.junit=junit.xml
+    - VITE_API_BASE_URL="http://localhost:8080" npm test -- --run --reporter=default --reporter=junit --outputFile.junit=junit.xml
   artifacts:
     when: always
     reports:
