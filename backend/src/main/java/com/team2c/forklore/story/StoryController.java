@@ -16,7 +16,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** REST endpoints for listing, creating, editing and deleting a user's stories, under {@code /api/users/{userId}/stories}. */
+/** REST endpoints for listing, creating, editing and deleting a user's stories, under 
+ * {@code /api/users/{userId}/stories}. */
 @RestController
 @RequestMapping("/api/users/{userId}/stories")
 public class StoryController {
