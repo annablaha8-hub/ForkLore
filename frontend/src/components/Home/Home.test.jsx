@@ -52,8 +52,17 @@ describe('Home', () => {
     renderHome(alice)
 
     expect(screen.getByText('Welcome alice')).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: /lighthouse/i })).toHaveAttribute('href', '/stories/1')
+    expect(await screen.findByRole('link', { name: /^owner/i })).toHaveAttribute('href', '/stories/1')
     expect(screen.getByRole('button', { name: '+ Create Story' })).toBeInTheDocument()
+  })
+
+  it('offers every role a way to view the story in the reader', async () => {
+    stubFetch({ stories: [{ id: 1, title: 'Lighthouse', role: 'viewer', status: 'PUBLISHED', visibility: 'PUBLIC' }] })
+    renderHome(alice)
+
+    expect(await screen.findByRole('link', { name: 'View Lighthouse' }))
+      .toHaveAttribute('href', '/stories/1/read')
+    expect(screen.queryByRole('button', { name: 'Edit Lighthouse' })).not.toBeInTheDocument()
   })
 
   it('puts the user menu in the header and no navigation bar on the page', async () => {

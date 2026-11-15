@@ -176,8 +176,17 @@ function Home() {
                 <Chip size="small" variant="outlined" label={story.visibility.toLowerCase()} />
               </CardContent>
             </CardActionArea>
-            {['owner', 'editor'].includes(story.role) && (
-              <CardActions>
+            <CardActions>
+              <Button
+                size="small"
+                component={RouterLink}
+                to={`/stories/${story.id}/read`}
+                state={{ title: story.title }}
+                aria-label={`View ${story.title}`}
+              >
+                View Story
+              </Button>
+              {['owner', 'editor'].includes(story.role) && (
                 <Button
                   size="small"
                   aria-label={`Edit ${story.title}`}
@@ -185,8 +194,8 @@ function Home() {
                 >
                   Edit
                 </Button>
-              </CardActions>
-            )}
+              )}
+            </CardActions>
           </Card>
         ))}
       </Box>
