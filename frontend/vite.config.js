@@ -1,8 +1,11 @@
+import { env } from 'node:process'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  base: command === 'build' && env.CI_MERGE_REQUEST_IID
+    ? `/mr-${env.CI_MERGE_REQUEST_IID}/`
+    : '/',
   plugins: [react()],
   server: {
     proxy: {
@@ -16,4 +19,4 @@ export default defineConfig({
     // MUI dialog and select tests take well under a second locally but can pass 5s on the shared CI runner
     testTimeout: 20000,
   }
-})
+}))
