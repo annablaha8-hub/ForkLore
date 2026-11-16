@@ -39,7 +39,7 @@ sequenceDiagram
     participant DB as MySQL Database
 
     User->>React: Open a story and select "Add a branch"
-    React->>API: GET /api/stories/{storyId}/nodes and /edges
+    React->>API: GET /api/stories/{storyId}/graph
     API->>DB: Load story chapters and choices
     DB-->>API: Chapters and choices
     API-->>React: 200 OK + graph data

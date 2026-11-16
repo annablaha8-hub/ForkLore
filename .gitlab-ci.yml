@@ -5,6 +5,7 @@ stages:
   - lint
   - test
   - build
+  - deploy
 
 # Avoid duplicate pipelines (branch + merge request) for the same commit
 workflow:
@@ -86,7 +87,7 @@ unit_test_frontend:
   stage: test
   needs: []   # start immediately, don't wait for lint
   script:
-    - npm test -- --run --reporter=default --reporter=junit --outputFile.junit=junit.xml
+    - VITE_API_BASE_URL="" npm test -- --run --reporter=default --reporter=junit --outputFile.junit=junit.xml
   artifacts:
     when: always
     reports:
@@ -141,18 +142,49 @@ unit_test_backend:
 #####################################
 ############### Builds ##############
 #####################################
-# Frontend runs via `npm run dev` for now, so this job only verifies the
-# production build compiles. dist/ becomes useful once a frontend image exists.
+# Build the production site. GitLab Pages publishes this artifact on the default branch.
 build_frontend:
   extends: .node
   stage: build
   dependencies: []
   script:
+    - |
+      case "${VITE_API_BASE_URL:-}" in
+        https://*) ;;
+        *)
+          echo "Set VITE_API_BASE_URL to the public HTTPS backend URL in GitLab CI/CD variables." >&2
+          exit 1
+          ;;
+      esac
     - npm run build
   artifacts:
     paths:
       - frontend/dist/
     expire_in: 1 week
+
+pages:
+  stage: deploy
+  image: node:22-alpine
+  dependencies:
+    - build_frontend
+  script:
+    - |
+      case "${VITE_API_BASE_URL:-}" in
+        https://*) ;;
+        *)
+          echo "Set VITE_API_BASE_URL to the public HTTPS backend URL in GitLab CI/CD variables." >&2
+          exit 1
+          ;;
+      esac
+    - mkdir -p public
+    - cp -R frontend/dist/. public/
+    - cp public/index.html public/404.html
+  artifacts:
+    paths:
+      - public
+    expire_in: never
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 
 build_backend:
   extends: .gradle

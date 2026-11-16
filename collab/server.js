@@ -1,6 +1,11 @@
 import http from 'node:http'
 import { Server } from '@hocuspocus/server'
+import { TiptapTransformer } from '@hocuspocus/transformer'
+import { generateJSON } from '@tiptap/html/server'
+import StarterKit from '@tiptap/starter-kit'
+import { marked } from 'marked'
 
+const extensions = [StarterKit.configure({ underline: false, link: false, undoRedo: false })]
 const BACKEND_URL = process.env.BACKEND_URL ?? 'http://localhost:8080'
 const SECRET = process.env.COLLAB_SECRET
 const EDIT_ROLES = new Set(['OWNER', 'EDITOR'])
@@ -31,7 +36,30 @@ const server = new Server({
     connection.readOnly = !canEdit // viewers and commenters can see but not write
     return { userId, storyId: doc.storyId, role } // becomes connection context
   },
+  async onLoadDocument({ documentName, document }) {
+    const doc = parseDocumentName(documentName)
+    if (!doc) {
+      throw new Error('Unknown document')
+    }
+    if (!document.isEmpty('default')) {
+      return undefined // already in memory with live edits
+    }
+    const markdown = await loadMarkdown(doc)
+    const json = generateJSON(marked.parse(markdown), extensions)
+    return TiptapTransformer.toYdoc(json, 'default', extensions)
+  },
 })
+
+async function loadMarkdown({ storyId, nodeId }) {
+  const response = await fetch(
+    `${BACKEND_URL}/internal/collab/stories/${storyId}/nodes/${nodeId}/content`,
+    { headers: { 'X-Internal-Secret': SECRET } },
+  )
+  if (!response.ok) {
+    throw new Error(`Could not load chapter (${response.status})`)
+  }
+  return (await response.json()).content
+}
 
 // Re-evaluates live connections when Spring says someone's access changed.
 function applyAccessChange({ storyId, userId, role }) {
