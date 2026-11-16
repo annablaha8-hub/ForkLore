@@ -514,12 +514,7 @@ deactivate Java Spring Boot Backend
 2. Start the database and the backend (terminal 1):
 ```
 cp .env.example .env          # then edit the passwords, skip if already done
-docker compose up -d db       # start MySQL on localhost:3306
-set -a; source .env; set +a   # exports JWT_SECRET and COLLAB_SECRET too
-export DB_URL="jdbc:mysql://localhost:3306/${MYSQL_DATABASE}"
-export DB_USER="$MYSQL_USER"
-export DB_PASSWORD="$MYSQL_PASSWORD"
-export COLLAB_INTERNAL_URL="http://localhost:1235"   # where Spring reaches the collab server
+docker compose -f compose.yaml -f compose.local.yaml up --build # runs backend and collab server, uses a local MySQL db
 cd backend && ./gradlew bootRun
 ```
 
@@ -535,16 +530,7 @@ docker compose down -v
 bash seed.sh
 ```
 
-4. navigate to the `\collab` folder and run the following commands to start the collaboration server (terminal 2):
-
-```
-cd collab
-npm install
-set -a; source ../.env; set +a
-npm start
-```
-
-5. navigate to the `/frontend` folder and run the following commands (terminal 3):
+4. navigate to the `/frontend` folder and run the following commands (terminal 3):
 
 ```
 cd frontend
@@ -567,8 +553,8 @@ $ npm run dev
   ➜  press h + enter to show help
 ```
 
-6. In a browser of your choice, go to http://localhost:5173/
-7. Login with the following credentials
+5. In a browser of your choice, go to http://localhost:5173/
+6. Login with the following credentials
 
 ```
 alice

@@ -18,28 +18,25 @@ import './NodeEditor.css'
 const extensions = [StarterKit.configure({ underline: false, link: false }), Markdown]
 
 /**
- * Rich-text box for a chapter. The text goes in and out as Markdown.
- * It reads value only when it first appears, so give it a new key to show different text.
+ * Rich-text box for a chapter, shared live with the other people editing it.
+ * The text goes in and out as Markdown. It reads value only when it first appears, so give it a
+ * new key to show different text.
  *
  * @param value the Markdown to start with
  * @param onChange called with the new Markdown after every edit
  * @param label accessible name of the text area
  * @param readOnly whether the editor should be read-only
- * @param collaborative
- * @param storyId
- * @param nodeId
+ * @param storyId the story the chapter belongs to
+ * @param nodeId the chapter being edited
  */
-function RichTextEditor({
-  value = '',
-  onChange,
-  label = 'Chapter text',
-  readOnly = false,
-  storyId,
-  nodeId,
-}) {
-  const [collab] = useState(() => {
-    const ydoc = new Doc()
+function RichTextEditor({ storyId, nodeId, ...props }) {
+  const [collab, setCollab] = useState(null)
 
+  // The connection is created in an effect, not in useState's initializer. React StrictMode mounts,
+  // cleans up and mounts again in development; an initializer would run once, so the second mount
+  // would reuse a connection the cleanup had already destroyed and the editor would never sync.
+  useEffect(() => {
+    const ydoc = new Doc()
     const provider = new HocuspocusProvider({
       url: import.meta.env.VITE_COLLAB_URL ?? 'ws://localhost:1234',
       name: `story-${storyId}-node-${nodeId}`,
@@ -49,10 +46,29 @@ function RichTextEditor({
         // TODO: display an access/authentication error
       },
     })
+    setCollab({ ydoc, provider })
 
-    return { ydoc, provider }
-  })
+    return () => {
+      setCollab(null)
+      provider.destroy()
+      ydoc.destroy()
+    }
+  }, [storyId, nodeId])
 
+  if (!collab) {
+    return null
+  }
+  return <CollaborativeEditor collab={collab} {...props} />
+}
+
+/** The editor itself, once the collaboration connection exists. */
+function CollaborativeEditor({
+  collab,
+  value = '',
+  onChange,
+  label = 'Chapter text',
+  readOnly = false,
+}) {
   const isInitialized = useRef(false)
 
   const editor = useEditor({
@@ -116,13 +132,6 @@ function RichTextEditor({
   useEffect(() => {
     editor?.setEditable(!readOnly)
   }, [editor, readOnly])
-
-  useEffect(() => {
-    return () => {
-      collab.provider.destroy()
-      collab.ydoc.destroy()
-    }
-  }, [collab])
 
   return (
     <Box className="rich-text">

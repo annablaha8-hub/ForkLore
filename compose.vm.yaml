@@ -41,10 +41,14 @@ services:
       COLLAB_SECRET: ${COLLAB_SECRET:?Set COLLAB_SECRET in .env}
 
   collab:
+    container_name: forklore-collab
     build:
       context: ./collab
+    restart: unless-stopped
+    depends_on:
+      -backend
     ports:
-      - "1234:1234"
+      - "127.0.0.1:1234:1234" # loopback only; cloudflared proxies public traffic to it
     environment:
       BACKEND_URL: http://backend:8080
       COLLAB_SECRET: ${COLLAB_SECRET:?Set COLLAB_SECRET in .env}

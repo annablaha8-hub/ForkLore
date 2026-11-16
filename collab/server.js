@@ -20,20 +20,28 @@ const server = new Server({
   port: Number(process.env.PORT ?? 1234),
 
   // Runs on every connection. Throwing rejects it.
-  async onAuthenticate({ token, documentName, connection }) {
+  async onAuthenticate({ token, documentName, connectionConfig }) {
     const doc = parseDocumentName(documentName)
     if (!doc || !token) {
       throw new Error('Unauthorized')
     }
-    const response = await fetch(
-      `${BACKEND_URL}/api/stories/${doc.storyId}/nodes/${doc.nodeId}/collab-access`,
-      { headers: { Authorization: `Bearer ${token}` } },
-    )
+    let response
+    try {
+      response = await fetch(
+        `${BACKEND_URL}/api/stories/${doc.storyId}/nodes/${doc.nodeId}/collab-access`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      )
+    } catch (error) {
+      console.warn(`[onAuthenticate] cannot reach backend at ${BACKEND_URL}:`, error.cause ?? error)
+      throw new Error('Forbidden')
+    }
     if (!response.ok) {
-      throw new Error('Forbidden') // non-collaborator, bad/expired token, unknown chapter
+      // non-collaborator, bad/expired token, unknown chapter
+      console.warn(`[onAuthenticate] ${documentName}: backend returned ${response.status}`)
+      throw new Error('Forbidden')
     }
     const { userId, role, canEdit } = await response.json()
-    connection.readOnly = !canEdit // viewers and commenters can see but not write
+    connectionConfig.readOnly = !canEdit // viewers can see but not write
     return { userId, storyId: doc.storyId, role } // becomes connection context
   },
   async onLoadDocument({ documentName, document }) {
