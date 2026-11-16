@@ -5,6 +5,8 @@ import { Link as RouterLink } from 'react-router'
 import logo from '../../assets/logo.png'
 import { useAuth } from '../../auth/useAuth'
 import { getStories } from '../../services/api'
+import DeleteStoryDialog from '../DeleteStoryDialog/DeleteStoryDialog'
+import OptionsPopUp from '../OptionsPopUp/OptionsPopUp'
 import StoryDialog from '../StoryDialog/StoryDialog'
 import UserMenu from '../UserMenu/UserMenu'
 import './Home.css'
@@ -26,6 +28,8 @@ function Home() {
   const [loaded, setLoaded] = useState({ userId: null, stories: [], error: '' })
   // null = closed, { story: null } = creating, { story } = editing that story
   const [dialog, setDialog] = useState(null)
+  // The story waiting for delete confirmation, or null when nothing is being deleted
+  const [storyToDelete, setStoryToDelete] = useState(null)
   // How visible the header banner is. It fades as the page scrolls down, and CSS brings it back
   // to full strength while the pointer is over it
   const [headerOpacity, setHeaderOpacity] = useState(1)
@@ -108,6 +112,11 @@ function Home() {
     })
   }
 
+  // Called with the id of a story the server has deleted
+  const handleDeleted = (storyId) => {
+    setLoaded({ userId: user.id, stories: stories.filter((s) => s.id !== storyId), error: '' })
+  }
+
   return (
     <Container maxWidth={false} className="home">
       {/* Header banner with the welcome message, the main action and the user menu. It stays at
@@ -177,14 +186,12 @@ function Home() {
               </CardContent>
             </CardActionArea>
             {['owner', 'editor'].includes(story.role) && (
-              <CardActions>
-                <Button
-                  size="small"
-                  aria-label={`Edit ${story.title}`}
-                  onClick={() => setDialog({ story })}
-                >
-                  Edit
-                </Button>
+              <CardActions className="story-card-actions">
+                <OptionsPopUp
+                  story={story}
+                  onEdit={() => setDialog({ story })}
+                  onDelete={() => setStoryToDelete(story)}
+                />
               </CardActions>
             )}
           </Card>
@@ -200,6 +207,11 @@ function Home() {
           onSaved={handleSaved}
         />
       )}
+      <DeleteStoryDialog
+        story={storyToDelete}
+        onClose={() => setStoryToDelete(null)}
+        onDeleted={handleDeleted}
+      />
     </Container>
   )
 }

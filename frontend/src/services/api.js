@@ -73,6 +73,14 @@ export function updateStory(userId, storyId, { title, description, status }) {
   })
 }
 
+// Deletes a story with all its chapters and choices. Only the owner may delete it.
+export function deleteStory(userId, storyId) {
+  return request(`/api/users/${userId}/stories/${storyId}`, { method: 'DELETE' }, {
+    403: 'Only the owner can delete this story.',
+    404: 'Story not found.',
+  })
+}
+
 /**
  * Changes a user's password. Throws an Error with a message safe to show the user if the server
  * rejects the request.

@@ -156,6 +156,10 @@
   text-decoration: none;
 }
 
+.story-card-actions {
+  justify-content: flex-end;
+}
+
 .story-card-description {
   flex-grow: 1;
   display: -webkit-box;

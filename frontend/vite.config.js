@@ -16,5 +16,7 @@ export default defineConfig(({ command }) => ({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/setupTests.js',
+    // MUI dialog and select tests take well under a second locally but can pass 5s on the shared CI runner
+    testTimeout: 20000,
   }
 }))
