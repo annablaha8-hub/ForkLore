@@ -3,8 +3,10 @@ package com.team2c.forklore.story;
 import com.team2c.forklore.auth.CurrentUser;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,7 +16,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** REST endpoints for stories, under {@code /api/users/{userId}/stories}. */
+/** REST endpoints for listing, creating, editing and deleting a user's stories, under 
+ * {@code /api/users/{userId}/stories}. */
 @RestController
 @RequestMapping("/api/users/{userId}/stories")
 public class StoryController {
@@ -29,6 +32,10 @@ public class StoryController {
 
     /** JSON body sent by the client when editing a story. All three fields are replaced. */
     public record UpdateStoryRequest(String title, String description, StoryStatus status) {
+    }
+
+    /** JSON body sent by the client when setting a story's tags. */
+    public record SetTagsRequest(List<String> tags) {
     }
 
     private final StoryService storyService;
@@ -92,6 +99,41 @@ public class StoryController {
         return storyService.update(currentUser.requireMatchingId(userId, jwt), storyId,
                 request.title(), request.description(),
                 request.status());
+    }
+
+    /**
+     * Deletes a story together with its chapters, choices and collaborators. Only the owner may
+     * delete it.
+     *
+     * @param userId the id of the user asking to delete; must be the caller and the owner
+     * @param storyId the story's id
+     * @return 204 once the story and everything in it is deleted
+     * @throws ResponseStatusException with 403 if the route user differs from the caller or is not
+     *     the owner, or 404 if the user or story does not exist
+     */
+    @DeleteMapping("/{storyId}")
+    public ResponseEntity<Void> deleteStory(@PathVariable Long userId, @PathVariable Long storyId,
+            @AuthenticationPrincipal Jwt jwt) {
+        storyService.delete(currentUser.requireMatchingId(userId, jwt), storyId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Replaces the tags on a story. Only the owner and editors may do this, and only existing
+     * tags can be used.
+     *
+     * @param userId the user making the change
+     * @param storyId the story to change
+     * @param request the names of the tags the story should have afterwards
+     * @return the updated story, as seen by the user
+     * @throws ResponseStatusException with 404 if the user or story does not exist, 403 if the
+     *     user is not the owner or an editor, or 400 if a tag does not exist
+     */
+    @PutMapping("/{storyId}/tags")
+    public StorySummary setTags(@PathVariable Long userId, @PathVariable Long storyId,
+            @RequestBody SetTagsRequest request, @AuthenticationPrincipal Jwt jwt) {
+        return storyService.setTags(currentUser.requireMatchingId(userId, jwt), storyId,
+                request.tags());
     }
 
 }
