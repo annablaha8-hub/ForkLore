@@ -14,9 +14,6 @@ import { useEffect, useRef, useState } from 'react'
 
 import './NodeEditor.css'
 
-// Underline and links cannot be written in Markdown, so they are left out of the editor.
-const extensions = [StarterKit.configure({ underline: false, link: false }), Markdown]
-
 /**
  * Rich-text box for a chapter, shared live with the other people editing it.
  * The text goes in and out as Markdown. It reads value only when it first appears, so give it a
@@ -29,50 +26,23 @@ const extensions = [StarterKit.configure({ underline: false, link: false }), Mar
  * @param storyId the story the chapter belongs to
  * @param nodeId the chapter being edited
  */
-function RichTextEditor({ storyId, nodeId, ...props }) {
-  const [collab, setCollab] = useState(null)
-
-  // The connection is created in an effect, not in useState's initializer. React StrictMode mounts,
-  // cleans up and mounts again in development; an initializer would run once, so the second mount
-  // would reuse a connection the cleanup had already destroyed and the editor would never sync.
-  useEffect(() => {
-    const ydoc = new Doc()
-    const provider = new HocuspocusProvider({
-      url: import.meta.env.VITE_COLLAB_URL ?? 'ws://localhost:1234',
-      name: `story-${storyId}-node-${nodeId}`,
-      document: ydoc,
-      token: () => getAccessToken(),
-      onAuthenticationFailed: () => {
-        // TODO: display an access/authentication error
-      },
-    })
-    setCollab({ ydoc, provider })
-
-    return () => {
-      setCollab(null)
-      provider.destroy()
-      ydoc.destroy()
-    }
-  }, [storyId, nodeId])
-
-  if (!collab) {
-    return null
-  }
-  return <CollaborativeEditor collab={collab} {...props} />
-}
-
-/** The editor itself, once the collaboration connection exists. */
-function CollaborativeEditor({
-  collab,
+function RichTextEditor({
   value = '',
   onChange,
   label = 'Chapter text',
   readOnly = false,
+  storyId,
+  nodeId,
 }) {
+  // The shared document. It is never destroyed on cleanup: React StrictMode mounts, cleans up and
+  // mounts again in development, so a document destroyed by cleanup would be reused dead.
+  const [ydoc] = useState(() => new Doc())
   const isInitialized = useRef(false)
+  const latestValue = useRef(value)
 
   const editor = useEditor({
     extensions: [
+      // Underline and links cannot be written in Markdown, so they are left out of the editor.
       StarterKit.configure({
         underline: false,
         link: false,
@@ -80,7 +50,7 @@ function CollaborativeEditor({
       }),
       Markdown,
       Collaboration.configure({
-        document: collab.ydoc,
+        document: ydoc,
       }),
     ],
     editable: !readOnly,
@@ -99,16 +69,32 @@ function CollaborativeEditor({
     },
   })
 
-  // Initialize an empty collaborative document with the existing Markdown.
   useEffect(() => {
-    if (!editor) return
+    latestValue.current = value
+  }, [value])
+
+  // Connect to the collaboration server, and fill an empty document with the saved Markdown once
+  // it has synchronized. The connection is created here and destroyed by the cleanup, so each
+  // mount, including StrictMode's second one, gets its own live connection.
+  useEffect(() => {
+    if (!editor) return undefined
+
+    const provider = new HocuspocusProvider({
+      url: import.meta.env.VITE_COLLAB_URL ?? 'ws://localhost:1234',
+      name: `story-${storyId}-node-${nodeId}`,
+      document: ydoc,
+      token: () => getAccessToken(),
+      onAuthenticationFailed: () => {
+        // TODO: display an access/authentication error
+      },
+    })
 
     const initializeDocument = () => {
-      const fragment = collab.ydoc.getXmlFragment('default')
+      const fragment = ydoc.getXmlFragment('default')
 
       // Only initialize an empty document with the existing Markdown.
-      if (fragment.length === 0 && value) {
-        editor.commands.setContent(value, {
+      if (fragment.length === 0 && latestValue.current) {
+        editor.commands.setContent(latestValue.current, {
           contentType: 'markdown',
           emitUpdate: false,
         })
@@ -117,17 +103,18 @@ function CollaborativeEditor({
       isInitialized.current = true
     }
 
-    collab.provider.on('synced', initializeDocument)
+    provider.on('synced', initializeDocument)
 
-    // Handle the case where synchronization finished before this effect.
-    if (collab.provider.synced) {
+    // Handle the case where synchronization finished before the listener was added.
+    if (provider.synced) {
       initializeDocument()
     }
 
     return () => {
-      collab.provider.off('synced', initializeDocument)
+      provider.off('synced', initializeDocument)
+      provider.destroy()
     }
-  }, [editor, collab, value])
+  }, [editor, ydoc, storyId, nodeId])
 
   useEffect(() => {
     editor?.setEditable(!readOnly)
