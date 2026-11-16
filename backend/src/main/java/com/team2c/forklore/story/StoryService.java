@@ -4,11 +4,16 @@ import com.team2c.forklore.collaborator.CollaboratorRepository;
 import com.team2c.forklore.collaborator.CollaboratorRole;
 import com.team2c.forklore.edge.StoryEdgeRepository;
 import com.team2c.forklore.node.StoryNodeRepository;
+import com.team2c.forklore.tag.Tag;
+import com.team2c.forklore.tag.TagRepository;
 import com.team2c.forklore.user.UserRepository;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +32,7 @@ public class StoryService {
     private final StoryNodeRepository storyNodes;
     private final StoryEdgeRepository edges;
     private final CollaboratorRepository collaborators;
+    private final TagRepository tags;
 
     /**
      * Creates a new story service.
@@ -37,16 +43,19 @@ public class StoryService {
      * @param storyNodes the repository used to delete a story's chapters
      * @param edges the repository used to delete a story's choices
      * @param collaborators the repository used to delete a story's collaborators
+     * @param tags the repository for looking up tags
      */
     public StoryService(StoryRepository stories, UserRepository users,
             StoryAuthorizationService authorization, StoryNodeRepository storyNodes,
-            StoryEdgeRepository edges, CollaboratorRepository collaborators) {
+            StoryEdgeRepository edges, CollaboratorRepository collaborators,
+            TagRepository tags) {
         this.stories = stories;
         this.users = users;
         this.authorization = authorization;
         this.storyNodes = storyNodes;
         this.edges = edges;
         this.collaborators = collaborators;
+        this.tags = tags;
     }
 
     /**
@@ -165,6 +174,46 @@ public class StoryService {
         collaborators.deleteAll(collaborators.findByIdStoryId(storyId));
         storyNodes.deleteAll(storyNodes.findByStoryId(storyId));
         stories.delete(story);
+    }
+
+    /**
+     * Replaces the tags on a story. Only existing tags can be used.
+     *
+     * @param userId the user making the change
+     * @param storyId the story's id
+     * @param tagNames the names of the tags the story should have; empty removes all tags
+     * @return the updated story summary
+     * @throws ResponseStatusException with 404 if the user or story does not exist, 403 if the
+     *     user is not the owner or an editor, or 400 if the list is missing or names a tag
+     *     that does not exist
+     */
+    @Transactional
+    public StorySummary setTags(Long userId, Long storyId, List<String> tagNames) {
+        if (!users.existsById(userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+        }
+        Story story = authorization.requireEditAccess(storyId, userId);
+        String role = story.getOwnerId().equals(userId) ? "owner" : "editor";
+        if (tagNames == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "tags is required");
+        }
+
+        Map<String, Tag> available = new LinkedHashMap<>();
+        for (Tag tag : tags.findAll()) {
+            available.put(tag.getName().toLowerCase(Locale.ROOT), tag);
+        }
+        Set<Tag> chosen = new HashSet<>();
+        for (String name : tagNames) {
+            Tag tag = name == null ? null : available.get(name.strip().toLowerCase(Locale.ROOT));
+            if (tag == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Unknown tag: " + name);
+            }
+            chosen.add(tag);
+        }
+
+        story.setTags(chosen);
+        return StorySummary.of(stories.saveAndFlush(story), role);
     }
 
     /**

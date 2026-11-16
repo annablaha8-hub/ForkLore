@@ -9,6 +9,9 @@ import {
   deleteStory,
   deleteNode,
   getGraph,
+  getPublicStories,
+  getTags,
+  setStoryTags,
   getStories,
   login,
   updateNode,
@@ -414,5 +417,73 @@ describe('authenticated API requests', () => {
       },
     })
     expect(getAccessToken()).toBe('test-token')
+  })
+})
+// Tests for the public story browse and search request
+describe('getPublicStories', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('asks for the first page by default', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items: [] }) })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await getPublicStories()
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/stories?page=0&size=20')
+  })
+
+  it('sends the page, search text and each tag', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items: [] }) })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await getPublicStories({ page: 2, size: 5, query: ' dragon ', tags: ['fantasy', 'sci-fi'] })
+
+    expect(fetchMock.mock.calls[0][0])
+      .toBe('/api/stories?page=2&size=5&q=dragon&tags=fantasy&tags=sci-fi')
+  })
+})
+
+// Test for loading the tag list
+describe('getTags', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('loads the tags from the tags endpoint', async () => {
+    const tags = [{ id: 1, name: 'fantasy' }]
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => tags })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getTags()).resolves.toEqual(tags)
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/tags')
+  })
+})
+
+// Test for saving a story's tags
+describe('setStoryTags', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('puts the tag names on the story', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: 3 }) })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await setStoryTags(7, 3, ['fantasy', 'horror'])
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/users/7/stories/3/tags', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tags: ['fantasy', 'horror'] }),
+    })
+  })
+
+  it('explains a permission error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }))
+
+    await expect(setStoryTags(7, 3, [])).rejects.toThrow(/permission/i)
   })
 })

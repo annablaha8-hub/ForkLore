@@ -50,6 +50,25 @@ export function getStories(userId) {
   })
 }
 
+// This function loads one page of public, published stories for the discovery page, newest first.
+// query is optional text to find in the title or description; tags is an optional list of tag
+// names the story must all have. Returns { items, page, size, totalElements, totalPages }.
+export function getPublicStories({ page = 0, size = 20, query = '', tags = [] } = {}) {
+  const params = new URLSearchParams({ page: String(page), size: String(size) })
+  if (query.trim()) {
+    params.set('q', query.trim())
+  }
+  tags.forEach((tag) => params.append('tags', tag))
+  return request(`/api/stories?${params}`, {}, {
+    400: 'Those search options are not valid.',
+  })
+}
+
+// This function loads every available tag, sorted by name, as [{ id, name }]
+export function getTags() {
+  return request('/api/tags')
+}
+
 // This function creates a draft story owned by the user and returns the new story
 export function createStory(userId, { title, description, visibility }) {
   return request(`/api/users/${userId}/stories`, {
@@ -58,6 +77,18 @@ export function createStory(userId, { title, description, visibility }) {
   }, {
     400: 'Please enter a title of at most 1000 characters.',
     404: 'User not found.',
+  })
+}
+
+// This function replaces the tags on a story with the given tag names and returns the updated story
+export function setStoryTags(userId, storyId, tags) {
+  return request(`/api/users/${userId}/stories/${storyId}/tags`, {
+    method: 'PUT',
+    body: JSON.stringify({ tags }),
+  }, {
+    400: 'One of the chosen tags no longer exists.',
+    403: 'You do not have permission to change this story\'s tags.',
+    404: 'Story not found.',
   })
 }
 
