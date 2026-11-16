@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig(({ command }) => ({
+  // Give merge-request previews their own URL prefix; regular builds deploy at the site root.
   base: command === 'build' && env.CI_MERGE_REQUEST_IID
     ? `/mr-${env.CI_MERGE_REQUEST_IID}/`
     : '/',

@@ -15,6 +15,7 @@ function App() {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <AuthProvider>
+        {/* Match client-side routes to Vite's root or merge-request preview deployment path. */}
         <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
           <Routes>
             <Route path="/" element={<Home />} />

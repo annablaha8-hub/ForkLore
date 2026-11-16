@@ -28,10 +28,12 @@ public class JwtConfig {
     public SecretKey jwtSecretKey(@Value("${forklore.jwt.secret}") String encodedSecret) {
         byte[] keyBytes;
         try {
+            // Configuration carries the secret as Base64 so arbitrary key bytes survive env vars.
             keyBytes = Base64.getDecoder().decode(encodedSecret);
         } catch (IllegalArgumentException exception) {
             throw new IllegalStateException("JWT_SECRET must be valid Base64", exception);
         }
+        // HS256 requires a sufficiently strong key; fail startup rather than issue weak tokens.
         if (keyBytes.length < 32) {
             throw new IllegalStateException("JWT_SECRET must decode to at least 32 bytes");
         }
@@ -62,6 +64,7 @@ public class JwtConfig {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
+        // In addition to signature and time checks, reject tokens from a different issuer.
         decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(issuer));
         return decoder;
     }

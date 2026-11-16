@@ -21,6 +21,7 @@ public class CurrentUser {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "A user token is required");
         }
         try {
+            // JwtService writes the database user ID as the subject; do not trust a caller-supplied ID.
             long userId = Long.parseLong(jwt.getSubject());
             if (userId <= 0) {
                 throw new NumberFormatException("User ID must be positive");

@@ -85,16 +85,12 @@ export function useStoryGraph(storyId) {
     return created
   }, [nodes.length, storyId, user])
 
-  /** Deletes an eligible leaf and its incoming choices on the server and in the local graph. */
-  /**
-   * Allows removing a chapter from the story graph.
-   * @param {string} nodeId - The ID of the chapter to remove.
-   * @throws {Error} If the chapter is the start chapter or has child chapters.
-   */
+  /** Deletes a non-start leaf; its incoming choices are removed with it. */
   const removeChapter = useCallback(async (nodeId) => {
     if (!user) {
       throw new Error('Log in to delete a chapter.')
     }
+    // Keep the frontend rule aligned with the API: the start and chapters with children are protected.
     const isStart = !edges.some((edge) => edge.toNodeId === nodeId)
     const hasChildren = edges.some((edge) => edge.fromNodeId === nodeId)
     if (isStart || hasChildren) {
@@ -102,6 +98,7 @@ export function useStoryGraph(storyId) {
     }
 
     await deleteNode(storyId, nodeId, user.id)
+    // Update local state only after the server confirms the deletion.
     setLoaded((current) => current?.storyId === storyId
       ? {
           ...current,
@@ -114,11 +111,8 @@ export function useStoryGraph(storyId) {
   }, [edges, storyId, user])
 
   /**
-   * Allows connecting two chapters in the story graph by creating an edge between them.
-   * @param {{ fromNodeId: string, toNodeId: string, label: string }} params - The parameters for the connection.
-   * @returns The created edge.
-   * @throws {Error} If the source or destination chapter does not exist, if the chapters are the same, if the destination
-   * chapter already has an incoming choice, or if the chapters are already connected.
+   * Connects existing chapters with a choice. The destination must already have an incoming choice,
+   * preserving the graph's single start chapter; duplicate and self-connections are rejected.
    */
   const connectChapters = useCallback(async ({ fromNodeId, toNodeId, label }) => {
     if (!user) {
@@ -138,6 +132,7 @@ export function useStoryGraph(storyId) {
     }
 
     const created = await createEdge(storyId, { actorId: user.id, fromNodeId, toNodeId, label })
+    // Reflect the confirmed edge without reloading chapter content.
     setLoaded((current) => current?.storyId === storyId
       ? { ...current, edges: [...current.edges, created] }
       : current)

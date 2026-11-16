@@ -103,6 +103,7 @@ function StoryGraphPage() {
   const title = story?.title || state?.title || 'Story'
   const pageError = storyError || graphError
   const incomingNodeIds = new Set(edges.map((edge) => edge.toNodeId))
+  // Connections may target only existing non-start chapters, and duplicate choices are excluded.
   const connectionCandidates = connectingFromNode
     ? nodes.filter((node) => (
         node.id !== connectingFromNode.id
@@ -166,6 +167,7 @@ function StoryGraphPage() {
       setDeletingNode(null)
       setDeleteError('')
       if (nodeId === activeNodeId && remaining.length > 0) {
+        // The editor cannot stay on a deleted chapter, so select a valid node in the updated graph.
         const remainingEdges = edges.filter(
           (edge) => edge.fromNodeId !== nodeId && edge.toNodeId !== nodeId,
         )
@@ -330,6 +332,7 @@ function StoryGraphPage() {
         onSubmit={handleAddChapter}
       />
       <ConnectNodeDialog
+        // Changing the source resets the dialog's destination, label, and request state.
         key={`connect-${connectingFromNode?.id ?? 'closed'}`}
         sourceNode={connectingFromNode}
         candidates={connectionCandidates}

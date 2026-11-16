@@ -41,6 +41,7 @@ variables:
 .node:
   image: node:22-alpine
   cache:
+    # Keep npm's download cache between jobs, invalidating it when dependencies change.
     key:
       files:
         - frontend/package-lock.json
@@ -148,6 +149,7 @@ build_frontend:
   stage: build
   dependencies: []
   script:
+    # The compiled frontend embeds this URL, so refuse builds that cannot reach the deployed API.
     - |
       case "${VITE_API_BASE_URL:-}" in
         https://*) ;;
@@ -177,6 +179,7 @@ pages:
           ;;
       esac
     - mkdir -p public
+    # GitLab Pages serves public/; a copied index also lets the SPA handle direct route loads.
     - cp -R frontend/dist/. public/
     - cp public/index.html public/404.html
   artifacts:
