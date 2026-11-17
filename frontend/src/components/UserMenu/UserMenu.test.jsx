@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../../auth/context'
 import UserMenu from './UserMenu'
@@ -54,5 +54,23 @@ describe('UserMenu', () => {
 
     expect(await screen.findByLabelText(/new username/i)).toBeInTheDocument()
   })
-  
+
+  it('navigates to settings from the profile menu while keeping logout available', () => {
+    render(
+      <AuthContext.Provider value={{ user: { id: 7, username: 'alice' }, setUser: vi.fn() }}>
+        <MemoryRouter>
+          <Routes>
+            <Route path="/" element={<UserMenu />} />
+            <Route path="/settings" element={<p>settings page</p>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /open account menu/i }))
+    expect(screen.getByRole('menuitem', { name: /logout/i })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
+
+    expect(screen.getByText('settings page')).toBeInTheDocument()
+  })
 })

@@ -72,8 +72,14 @@ test('welcomes the user after login and returns to the logged-out home after log
   })
   fireEvent.click(screen.getByRole('button', { name: /^login$/i }))
 
-  // After login the landing page is discovery; the user's own stories are one click away
+  // After login, use the profile menu to open settings before checking the stories page.
   expect(await screen.findByText('Welcome alice')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /open account menu/i }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
+  expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Account' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
+
   fireEvent.click(screen.getByRole('link', { name: 'My stories' }))
   expect(await screen.findByRole('heading', { name: 'My stories' })).toBeInTheDocument()
   expect(fetchMock).toHaveBeenCalledWith('/api/users/7/stories', {

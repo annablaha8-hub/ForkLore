@@ -30,6 +30,12 @@ function UserMenu() {
     setIsUsernameDialogOpen(true)
   }
 
+  // Closes the menu and opens the settings page
+  const handleSettings = () => {
+    handleClose()
+    navigate('/settings')
+  }
+
   // Closes the menu without doing anything else
   const handleClose = () => setAnchorEl(null)
 
@@ -63,6 +69,7 @@ function UserMenu() {
       >
         <MenuItem onClick={handleChangeUsername}>Change username</MenuItem>
         <MenuItem onClick={handleChangePassword}>Change password</MenuItem>
+        <MenuItem onClick={handleSettings}>Settings</MenuItem>
         <MenuItem onClick={handleLogout}>Logout</MenuItem>
       </Menu>
       <ChangePasswordDialog
