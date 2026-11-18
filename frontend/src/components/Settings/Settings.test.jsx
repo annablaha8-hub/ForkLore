@@ -1,11 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { ThemeProvider, useColorScheme } from '@mui/material/styles'
+import { useColorScheme } from '@mui/material/styles'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext } from '../../auth/context'
-import { PreferencesProvider } from '../../preferences/PreferencesContext'
-import theme from '../../theme'
+import UserSettingsProviders from '../../preferences/UserSettingsProviders'
 import Settings from './Settings'
 
 function ColorSchemeState() {
@@ -15,29 +14,42 @@ function ColorSchemeState() {
 
 // Renders the settings route for a logged-in user, with a home route for redirect assertions.
 function renderSettings(user, setUser = vi.fn()) {
-  const result = render(
-    <ThemeProvider theme={theme} defaultMode="system">
-      <PreferencesProvider>
-        <AuthContext.Provider value={{ user, setUser }}>
-          <MemoryRouter initialEntries={['/settings']}>
-            <Routes>
-              <Route path="/settings" element={<Settings />} />
-              <Route path="/" element={<p>home page</p>} />
-            </Routes>
-          </MemoryRouter>
-          <ColorSchemeState />
-        </AuthContext.Provider>
-      </PreferencesProvider>
-    </ThemeProvider>,
+  const renderUser = (currentUser) => (
+    <AuthContext.Provider value={{ user: currentUser, setUser }}>
+      <UserSettingsProviders>
+        <MemoryRouter initialEntries={['/settings']}>
+          <Routes>
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/" element={<p>home page</p>} />
+          </Routes>
+        </MemoryRouter>
+        <ColorSchemeState />
+      </UserSettingsProviders>
+    </AuthContext.Provider>
   )
-  return { ...result, setUser }
+  const result = render(renderUser(user))
+  return {
+    ...result,
+    rerenderUser: (nextUser) => result.rerender(renderUser(nextUser)),
+    setUser,
+  }
 }
 
 describe('Settings', () => {
+  const userIds = ['7', '8', 'anonymous']
+
+  const clearStoredSettings = () => {
+    userIds.forEach((userId) => {
+      window.localStorage.removeItem(`forklore.mode.${userId}`)
+      window.localStorage.removeItem(`forklore.preferences.v1.${userId}`)
+    })
+  }
+
+  beforeEach(clearStoredSettings)
+
   afterEach(() => {
     vi.unstubAllGlobals()
-    window.localStorage.removeItem('mode')
-    window.localStorage.removeItem('forklore.preferences.v1')
+    clearStoredSettings()
     document.documentElement.removeAttribute('data-light')
     document.documentElement.removeAttribute('data-dark')
     document.documentElement.removeAttribute('data-editor-font-size')
@@ -145,7 +157,7 @@ describe('Settings', () => {
       expect(document.documentElement).toHaveAttribute('data-dark')
     })
     expect(screen.getByTestId('theme-mode')).toHaveTextContent('system')
-    expect(window.localStorage.getItem('mode')).toBeNull()
+    expect(window.localStorage.getItem('forklore.mode.7')).toBeNull()
   })
 
   it('switches color mode and persists the selection across provider remounts', async () => {
@@ -156,7 +168,7 @@ describe('Settings', () => {
     expect(screen.getByLabelText('Dark mode')).toBeChecked()
     expect(screen.getByTestId('theme-mode')).toHaveTextContent('dark')
     await waitFor(() => {
-      expect(window.localStorage.getItem('mode')).toBe('dark')
+      expect(window.localStorage.getItem('forklore.mode.7')).toBe('dark')
       expect(document.documentElement).toHaveAttribute('data-dark')
     })
     expect(screen.getByLabelText('Dark mode')).toBeChecked()
@@ -175,7 +187,7 @@ describe('Settings', () => {
     fireEvent.click(screen.getByLabelText('Light mode'))
 
     await waitFor(() => {
-      expect(window.localStorage.getItem('mode')).toBe('light')
+      expect(window.localStorage.getItem('forklore.mode.7')).toBe('light')
       expect(document.documentElement).toHaveAttribute('data-light')
     })
     expect(screen.getByLabelText('Light mode')).toBeChecked()
@@ -193,7 +205,7 @@ describe('Settings', () => {
     await waitFor(() => {
       expect(document.documentElement).toHaveAttribute('data-editor-font-size', 'large')
       expect(document.documentElement).toHaveAttribute('data-editor-width', 'wide')
-      expect(JSON.parse(window.localStorage.getItem('forklore.preferences.v1'))).toMatchObject({
+      expect(JSON.parse(window.localStorage.getItem('forklore.preferences.v1.7'))).toMatchObject({
         editorFontSize: 'large',
         editorWidth: 'wide',
       })
@@ -216,7 +228,7 @@ describe('Settings', () => {
     await waitFor(() => {
       expect(document.documentElement).toHaveAttribute('data-interface-text', 'large')
       expect(document.documentElement).toHaveAttribute('data-reduce-motion', 'true')
-      expect(JSON.parse(window.localStorage.getItem('forklore.preferences.v1'))).toMatchObject({
+      expect(JSON.parse(window.localStorage.getItem('forklore.preferences.v1.7'))).toMatchObject({
         largerInterfaceText: true,
         reduceMotion: true,
       })
@@ -243,6 +255,40 @@ describe('Settings', () => {
       expect(screen.getByLabelText('Reduce motion')).toBeChecked()
       expect(document.documentElement).toHaveAttribute('data-reduce-motion', 'true')
     })
-    expect(window.localStorage.getItem('forklore.preferences.v1')).toBeNull()
+    expect(window.localStorage.getItem('forklore.preferences.v1.7')).toBeNull()
+  })
+
+  it('keeps preferences isolated between accounts and restores them on return', async () => {
+    const aliceRender = renderSettings({ id: 7, username: 'alice' })
+    fireEvent.click(screen.getByLabelText('Dark mode'))
+    fireEvent.click(screen.getByLabelText('Larger interface text'))
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Editor text size' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Large' }))
+
+    await waitFor(() => {
+      expect(window.localStorage.getItem('forklore.mode.7')).toBe('dark')
+      expect(JSON.parse(window.localStorage.getItem('forklore.preferences.v1.7')))
+        .toMatchObject({ editorFontSize: 'large', largerInterfaceText: true })
+    })
+
+    aliceRender.rerenderUser({ id: 8, username: 'bob' })
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Light mode')).toBeChecked()
+      expect(screen.getByRole('combobox', { name: 'Editor text size' }))
+        .toHaveTextContent('Medium')
+      expect(screen.getByLabelText('Larger interface text')).not.toBeChecked()
+      expect(document.documentElement).toHaveAttribute('data-editor-font-size', 'medium')
+      expect(document.documentElement).toHaveAttribute('data-interface-text', 'normal')
+    })
+
+    aliceRender.rerenderUser({ id: 7, username: 'alice' })
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Dark mode')).toBeChecked()
+      expect(screen.getByRole('combobox', { name: 'Editor text size' }))
+        .toHaveTextContent('Large')
+      expect(screen.getByLabelText('Larger interface text')).toBeChecked()
+    })
   })
 })

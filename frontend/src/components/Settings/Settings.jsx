@@ -56,7 +56,7 @@ function Settings() {
   const handleColorModeChange = (event) => {
     const nextMode = event.target.value
     try {
-      window.localStorage.setItem('mode', nextMode)
+      window.localStorage.setItem(`forklore.mode.${user.id}`, nextMode)
       setMode(nextMode)
       setAppearanceError('')
     } catch {

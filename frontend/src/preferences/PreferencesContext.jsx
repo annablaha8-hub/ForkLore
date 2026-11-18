@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { PreferencesContext } from './context'
 
-const STORAGE_KEY = 'forklore.preferences.v1'
+const STORAGE_KEY_PREFIX = 'forklore.preferences.v1'
 
 const DEFAULT_PREFERENCES = {
   editorFontSize: 'medium',
@@ -16,12 +16,12 @@ function getSystemReducedMotion() {
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-function readPreferences() {
+function readPreferences(storageKey) {
   try {
     if (typeof window === 'undefined') {
       return { preferences: DEFAULT_PREFERENCES, error: '' }
     }
-    const stored = window.localStorage.getItem(STORAGE_KEY)
+    const stored = window.localStorage.getItem(storageKey)
     if (!stored) {
       return { preferences: DEFAULT_PREFERENCES, error: '' }
     }
@@ -52,8 +52,9 @@ function readPreferences() {
   }
 }
 
-export function PreferencesProvider({ children }) {
-  const [storedState] = useState(readPreferences)
+export function PreferencesProvider({ children, userId }) {
+  const storageKey = `${STORAGE_KEY_PREFIX}.${userId}`
+  const [storedState] = useState(() => readPreferences(storageKey))
   const [preferences, setPreferences] = useState(storedState.preferences)
   const [storageError, setStorageError] = useState(storedState.error)
   const [systemReducedMotion, setSystemReducedMotion] = useState(getSystemReducedMotion)
@@ -79,7 +80,7 @@ export function PreferencesProvider({ children }) {
   const updatePreference = (key, value) => {
     const updated = { ...preferences, [key]: value }
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
+      window.localStorage.setItem(storageKey, JSON.stringify(updated))
       setPreferences(updated)
       setStorageError('')
     } catch {
