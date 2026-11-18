@@ -37,6 +37,21 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       JWT_ISSUER: ${JWT_ISSUER:-forklore}
       JWT_EXPIRATION: ${JWT_EXPIRATION:-PT15M}
+      COLLAB_INTERNAL_URL: http://collab:1235
+      COLLAB_SECRET: ${COLLAB_SECRET:?Set COLLAB_SECRET in .env}
+
+  collab:
+    container_name: forklore-collab
+    build:
+      context: ./collab
+    restart: unless-stopped
+    depends_on:
+      -backend
+    ports:
+      - "127.0.0.1:1234:1234" # loopback only; cloudflared proxies public traffic to it
+    environment:
+      BACKEND_URL: http://backend:8080
+      COLLAB_SECRET: ${COLLAB_SECRET:?Set COLLAB_SECRET in .env}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Set CORS_ALLOWED_ORIGINS in .env}
 
 volumes:

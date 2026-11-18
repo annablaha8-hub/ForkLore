@@ -1,32 +1,96 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { providers } = vi.hoisted(() => ({
+  providers: [],
+}))
+
+vi.mock('@hocuspocus/provider', () => ({
+  HocuspocusProvider: class {
+    constructor() {
+      this.synced = false
+      this.listeners = new Map()
+      providers.push(this)
+    }
+
+    on(event, callback) {
+      this.listeners.set(event, callback)
+    }
+
+    off(event, callback) {
+      if (this.listeners.get(event) === callback) {
+        this.listeners.delete(event)
+      }
+    }
+
+    emit(event) {
+      this.listeners.get(event)?.()
+    }
+
+    destroy() {}
+  },
+}))
 
 import RichTextEditor from './RichTextEditor'
 
+beforeEach(() => {
+  providers.length = 0
+})
+
+// Render the editor and simulate the server synchronizing its document.
+async function renderSyncedEditor(value, onChange = vi.fn()) {
+  render(<RichTextEditor value={value} onChange={onChange} />)
+
+  const text = await screen.findByRole('textbox', { name: 'Chapter text' })
+  const provider = providers.at(-1)
+
+  await waitFor(() => {
+    expect(provider.listeners.has('synced')).toBe(true)
+  })
+
+  act(() => {
+    provider.synced = true
+    provider.emit('synced')
+  })
+
+  return { text, onChange }
+}
+
 describe('RichTextEditor', () => {
   it('shows Markdown as formatted text', async () => {
-    render(<RichTextEditor value={'Some **bold** and *italic* words.\n\n- one\n- two'} onChange={vi.fn()} />)
+    const { text } = await renderSyncedEditor(
+      'Some **bold** and *italic* words.\n\n- one\n- two',
+    )
 
-    const text = await screen.findByRole('textbox', { name: 'Chapter text' })
-    expect(text.querySelector('strong')).toHaveTextContent('bold')
-    expect(text.querySelector('em')).toHaveTextContent('italic')
-    expect(text.querySelectorAll('li')).toHaveLength(2)
+    await waitFor(() => {
+      expect(text.querySelector('strong')).toHaveTextContent('bold')
+      expect(text.querySelector('em')).toHaveTextContent('italic')
+      expect(text.querySelectorAll('li')).toHaveLength(2)
+    })
   })
 
   it('has buttons for the formatting that Markdown can hold', async () => {
-    render(<RichTextEditor value="Hello" onChange={vi.fn()} />)
-    await screen.findByRole('textbox', { name: 'Chapter text' })
+    await renderSyncedEditor('Hello')
 
-    for (const name of ['Bold', 'Italic', 'Heading 1', 'Heading 2', 'Bulleted list', 'Numbered list']) {
+    for (const name of [
+      'Bold',
+      'Italic',
+      'Heading 1',
+      'Heading 2',
+      'Bulleted list',
+      'Numbered list',
+    ]) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument()
     }
-    expect(screen.queryByRole('button', { name: /underline/i })).not.toBeInTheDocument()
+
+    expect(
+      screen.queryByRole('button', { name: /underline/i }),
+    ).not.toBeInTheDocument()
   })
 
   it('reports the new Markdown when formatting is applied', async () => {
     const onChange = vi.fn()
-    render(<RichTextEditor value="Hello" onChange={onChange} />)
-    await screen.findByRole('textbox', { name: 'Chapter text' })
+    await renderSyncedEditor('Hello', onChange)
 
     fireEvent.click(screen.getByRole('button', { name: 'Heading 1' }))
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('# Hello'))
@@ -40,8 +104,7 @@ describe('RichTextEditor', () => {
 
   it('does not report a change just for opening the text', async () => {
     const onChange = vi.fn()
-    render(<RichTextEditor value={'Plain text.'} onChange={onChange} />)
-    await screen.findByRole('textbox', { name: 'Chapter text' })
+    await renderSyncedEditor('Plain text.', onChange)
 
     expect(onChange).not.toHaveBeenCalled()
   })

@@ -1,5 +1,6 @@
 package com.team2c.forklore.story;
 
+import com.team2c.forklore.collaborator.Collaborator;
 import com.team2c.forklore.collaborator.CollaboratorId;
 import com.team2c.forklore.collaborator.CollaboratorRepository;
 import com.team2c.forklore.collaborator.CollaboratorRole;
@@ -26,6 +27,19 @@ public class StoryAuthorizationService {
     public StoryAuthorizationService(StoryRepository stories, CollaboratorRepository collaborators) {
         this.stories = stories;
         this.collaborators = collaborators;
+    }
+
+    /** Returns the user's role in the story, or throws 403 if the user is not a member. */
+    @Transactional(readOnly = true)
+    public CollaboratorRole requireMemberRole(Long storyId, Long userId) {
+        Story story = requireStory(storyId);
+        if (story.getOwnerId().equals(userId)) {
+            return CollaboratorRole.OWNER;
+        }
+        return collaborators.findById(new CollaboratorId(storyId, userId))
+                .map(Collaborator::getRole)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "You are not a collaborator on this story"));
     }
 
     /**
