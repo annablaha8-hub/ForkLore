@@ -53,6 +53,9 @@ test('welcomes the user after login and returns to the logged-out home after log
           if (url === '/api/auth/login') {
             return { id: 7, username: 'alice', accessToken: 'test-token' }
           }
+          if (url === '/api/users/7/username') {
+            return { id: 7, username: 'alicia', email: 'a@x.com' }
+          }
           // The discovery page asks for a page of public stories, My stories for a plain list
           return url.startsWith('/api/stories')
             ? { items: [], page: 0, size: 12, totalElements: 0, totalPages: 0 }
@@ -79,6 +82,13 @@ test('welcomes the user after login and returns to the logged-out home after log
   expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Account' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Change username' }))
+  fireEvent.change(screen.getByLabelText(/^new username/i), { target: { value: 'alicia' } })
+  fireEvent.click(screen.getByRole('button', { name: /^change username$/i }))
+  expect(await screen.findByRole('status')).toHaveTextContent(/username has been updated/i)
+  fireEvent.click(screen.getByRole('link', { name: 'Discover' }))
+  expect(await screen.findByText('Welcome alicia')).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('link', { name: 'My stories' }))
   expect(await screen.findByRole('heading', { name: 'My stories' })).toBeInTheDocument()
