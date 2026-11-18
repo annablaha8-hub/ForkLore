@@ -82,9 +82,13 @@ describe('StoryReaderPage', () => {
     stubFetch()
     renderReader()
 
-    const choices = within(await screen.findByRole('navigation', { name: 'Choices' }))
+    const navigation = await screen.findByRole('navigation', { name: 'Choices' })
+    const choices = within(navigation)
     expect(choices.getAllByRole('button').map((button) => button.textContent))
       .toEqual(['Climb', 'Go down to the cellar'])
+    const chapter = screen.getByRole('heading', { name: 'The Arrival' }).closest('article')
+    expect(chapter.compareDocumentPosition(navigation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(chapter.closest('.reader-scroll')).toContainElement(navigation)
   })
 
   it('opens the chapter a choice leads to and records it in the URL', async () => {

@@ -31,9 +31,9 @@ const DEFAULT_TEXT_SCALE_INDEX = 1
 
 /**
  * Story viewer at /stories/:storyId/read. Shows one chapter at a time in a centered column that
- * scrolls, with reading settings beside it and a button for each choice along the bottom of the
- * screen. The open chapter is kept in the URL as ?node= so the browser's back button returns to
- * the previous chapter.
+ * scrolls, with reading settings beside it and choice buttons after the chapter text. The open
+ * chapter is kept in the URL as ?node= so the browser's back button returns to the previous
+ * chapter.
  */
 function StoryReaderPage() {
   const { storyId } = useParams()
@@ -130,34 +130,34 @@ function StoryReader({ storyId, fallbackTitle, settings }) {
           style={{ '--reader-text-scale': settings.textScale }}
         >
           {content}
+          {chapter && (
+            choices.length > 0 ? (
+              <Box component="nav" aria-label="Choices" className="reader-footer">
+                {choices.map((edge) => (
+                  <Button
+                    key={edge.id}
+                    variant="contained"
+                    className="reader-choice"
+                    onClick={() => openChapter(edge.toNodeId)}
+                  >
+                    {choiceText(edge, nodes)}
+                  </Button>
+                ))}
+              </Box>
+            ) : (
+              <Box className="reader-footer">
+                <Button variant="contained" className="reader-choice" onClick={() => openChapter(startNodeId)}>
+                  Read again
+                </Button>
+                <Button variant="outlined" className="reader-choice" component={RouterLink} to="/">
+                  Back to stories
+                </Button>
+              </Box>
+            )
+          )}
         </Box>
         <ReaderSettings {...settings} />
       </Box>
-      {chapter && (
-        choices.length > 0 ? (
-          <Box component="nav" aria-label="Choices" className="reader-footer">
-            {choices.map((edge) => (
-              <Button
-                key={edge.id}
-                variant="contained"
-                className="reader-choice"
-                onClick={() => openChapter(edge.toNodeId)}
-              >
-                {choiceText(edge, nodes)}
-              </Button>
-            ))}
-          </Box>
-        ) : (
-          <Box className="reader-footer">
-            <Button variant="contained" className="reader-choice" onClick={() => openChapter(startNodeId)}>
-              Read again
-            </Button>
-            <Button variant="outlined" className="reader-choice" component={RouterLink} to="/">
-              Back to stories
-            </Button>
-          </Box>
-        )
-      )}
     </>
   )
 }

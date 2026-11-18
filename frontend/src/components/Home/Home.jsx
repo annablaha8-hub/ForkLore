@@ -27,6 +27,9 @@ function Home() {
         Write branching stories, fork them, and let readers choose where the tale goes next.
       </Typography>
       <Stack direction="row" spacing={2} className="home-actions">
+        <Button component={RouterLink} to="/discover" variant="contained" size="large">
+          View Stories
+        </Button>
         <Button component={RouterLink} to="/login" variant="contained" size="large">
           Log in
         </Button>

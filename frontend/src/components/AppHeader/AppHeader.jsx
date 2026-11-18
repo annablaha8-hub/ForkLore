@@ -2,6 +2,7 @@ import { Box, Button, Typography } from '@mui/material'
 import { useEffect, useState } from 'react'
 import { Link as RouterLink, useLocation } from 'react-router'
 
+import { useAuth } from '../../auth/useAuth'
 import logo from '../../assets/logo.png'
 import UserMenu from '../UserMenu/UserMenu'
 import '../Home/Home.css'
@@ -12,10 +13,9 @@ const MIN_HEADER_OPACITY = 0.3
 const HEADER_FADE_DISTANCE = 300
 
 /**
- * Banner shown at the top of the pages a logged-in user browses. The logo and a "Discover" button
- * lead to the discovery page, "My stories" leads to the stories the user owns or edits, and the
- * user menu sits at the end. The banner stays at the top of the page and fades as the page
- * scrolls; CSS brings it back to full strength while the pointer is over it.
+ * Banner shown at the top of the pages a user browses. It links to discovery and, when logged in,
+ * the user's stories and account menu. The banner stays at the top of the page and fades as the
+ * page scrolls; CSS brings it back to full strength while the pointer is over it.
  *
  * @param title the page heading shown next to the logo
  * @param subtitle the line of text under the heading
@@ -23,6 +23,7 @@ const HEADER_FADE_DISTANCE = 300
  */
 function AppHeader({ title, subtitle, children }) {
   const { pathname } = useLocation()
+  const { user } = useAuth()
   // How visible the banner is, from 1 at the top of the page down to MIN_HEADER_OPACITY
   const [headerOpacity, setHeaderOpacity] = useState(1)
 
@@ -52,21 +53,34 @@ function AppHeader({ title, subtitle, children }) {
         {children}
         <Button
           component={RouterLink}
-          to="/"
+          to={user ? '/' : '/discover'}
           className="home-create"
-          aria-current={pathname === '/' ? 'page' : undefined}
+          aria-current={pathname === '/' || pathname === '/discover' ? 'page' : undefined}
         >
           Discover
         </Button>
-        <Button
-          component={RouterLink}
-          to="/my-stories"
-          className="home-create"
-          aria-current={pathname === '/my-stories' ? 'page' : undefined}
-        >
-          My stories
-        </Button>
-        <UserMenu />
+        {user ? (
+          <>
+            <Button
+              component={RouterLink}
+              to="/my-stories"
+              className="home-create"
+              aria-current={pathname === '/my-stories' ? 'page' : undefined}
+            >
+              My stories
+            </Button>
+            <UserMenu />
+          </>
+        ) : (
+          <>
+            <Button component={RouterLink} to="/login" className="home-create">
+              Log in
+            </Button>
+            <Button component={RouterLink} to="/signup" className="home-create">
+              Create account
+            </Button>
+          </>
+        )}
       </Box>
     </Box>
   )
