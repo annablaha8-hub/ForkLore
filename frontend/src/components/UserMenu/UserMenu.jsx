@@ -1,26 +1,18 @@
 import { IconButton, Menu, MenuItem, Tooltip } from '@mui/material'
 import AccountCircleIcon from '@mui/icons-material/AccountCircle'
-import ChangePasswordDialog from '../ChangePasswordDialog/ChangePasswordDialog'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { useAuth } from '../../auth/useAuth'
 
 /**
- * User icon button that opens a small menu with a logout option.
+ * User icon button that opens the settings and logout menu.
  * Logging out clears the user and returns to the logged-out home page.
  */
 function UserMenu() {
   const { setUser } = useAuth()
   const navigate = useNavigate()
   const [anchorEl, setAnchorEl] = useState(null)
-  const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false)
-
-  // Closes the menu and opens the change password dialog
-  const handleChangePassword = () => {
-    handleClose()
-    setIsPasswordDialogOpen(true)
-  }
 
   // Closes the menu and opens the settings page
   const handleSettings = () => {
@@ -59,14 +51,9 @@ function UserMenu() {
         open={Boolean(anchorEl)}
         onClose={handleClose}
       >
-        <MenuItem onClick={handleChangePassword}>Change password</MenuItem>
         <MenuItem onClick={handleSettings}>Settings</MenuItem>
         <MenuItem onClick={handleLogout}>Logout</MenuItem>
       </Menu>
-      <ChangePasswordDialog
-        open={isPasswordDialogOpen}
-        onClose={() => setIsPasswordDialogOpen(false)}
-      />
     </>
   )
 }

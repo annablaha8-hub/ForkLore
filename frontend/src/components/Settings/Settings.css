@@ -8,13 +8,22 @@
   text-align: left;
 }
 
-.settings-username-action {
+.settings-current-username {
+  margin-bottom: 20px;
+}
+
+.settings-account-action {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
+  gap: 4px;
+  margin-bottom: 24px;
 }
 
-.settings-change-username {
+.settings-action-button {
   padding: 10px 24px;
+}
+
+h3 {
+  margin-bottom: 0px;
 }

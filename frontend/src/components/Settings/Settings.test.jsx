@@ -32,9 +32,20 @@ describe('Settings', () => {
     expect(screen.getByRole('heading', { name: 'Account' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /open account menu/i })).toBeInTheDocument()
-    expect(screen.getByText('Current username: alice')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Change username' }))
-      .toHaveClass('settings-change-username')
+    expect(screen.getByText(/current username: alice/i)).toBeInTheDocument()
+    const accountContent = screen.getByRole('heading', { name: 'Account' }).parentElement
+    const accountText = accountContent.textContent
+    expect(accountText.indexOf('Current Username: alice'))
+      .toBeLessThan(accountText.indexOf('Change Username:'))
+    expect(accountText.indexOf('Change Username:'))
+      .toBeLessThan(accountText.indexOf('Change Password:'))
+    expect(screen.getByRole('heading', { name: 'Change Username:' }))
+      .toHaveClass('MuiTypography-subtitle1')
+    expect(screen.getByRole('heading', { name: 'Change Password:' }))
+      .toHaveClass('MuiTypography-subtitle1')
+    expect(screen.getByRole('button', { name: /^change username$/i }))
+      .toHaveClass('settings-action-button')
+    expect(screen.getByRole('button', { name: /^change password$/i })).toBeInTheDocument()
     expect(screen.queryByLabelText(/^new username/i)).not.toBeInTheDocument()
   })
 
@@ -51,7 +62,7 @@ describe('Settings', () => {
     vi.stubGlobal('fetch', fetchMock)
     const { setUser } = renderSettings({ id: 7, username: 'alice' })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Change username' }))
+    fireEvent.click(screen.getByRole('button', { name: /^change username$/i }))
     fireEvent.change(screen.getByLabelText(/^new username/i), { target: { value: 'alicia' } })
     fireEvent.click(screen.getByRole('button', { name: /^change username$/i }))
 
@@ -70,7 +81,7 @@ describe('Settings', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderSettings({ id: 7, username: 'alice' })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Change username' }))
+    fireEvent.click(screen.getByRole('button', { name: /^change username$/i }))
     fireEvent.change(screen.getByLabelText(/^new username/i), { target: { value: 'alice' } })
     fireEvent.click(screen.getByRole('button', { name: /^change username$/i }))
 
@@ -82,11 +93,21 @@ describe('Settings', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 409 }))
     const { setUser } = renderSettings({ id: 7, username: 'alice' })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Change username' }))
+    fireEvent.click(screen.getByRole('button', { name: /^change username$/i }))
     fireEvent.change(screen.getByLabelText(/^new username/i), { target: { value: 'bob' } })
     fireEvent.click(screen.getByRole('button', { name: /^change username$/i }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/already taken/i)
     expect(setUser).not.toHaveBeenCalled()
+  })
+
+  it('opens the password change dialog from Settings', () => {
+    renderSettings({ id: 7, username: 'alice' })
+
+    fireEvent.click(screen.getByRole('button', { name: /^change password$/i }))
+
+    expect(screen.getByLabelText(/current password/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^new password/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/confirm new password/i)).toBeInTheDocument()
   })
 })

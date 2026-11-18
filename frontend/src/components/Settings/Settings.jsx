@@ -13,6 +13,7 @@ import { useState } from 'react'
 import { useAuth } from '../../auth/useAuth'
 import AppHeader from '../AppHeader/AppHeader'
 import '../Home/Home.css'
+import ChangePasswordDialog from '../ChangePasswordDialog/ChangePasswordDialog'
 import ChangeUsernameDialog from '../ChangeUsernameDialog/ChangeUsernameDialog'
 import './Settings.css'
 
@@ -22,6 +23,7 @@ import './Settings.css'
 function Settings() {
   const { user } = useAuth()
   const [isUsernameDialogOpen, setIsUsernameDialogOpen] = useState(false)
+  const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false)
   const [success, setSuccess] = useState('')
 
   if (!user) {
@@ -41,22 +43,34 @@ function Settings() {
             <Typography variant="h5" component="h2" gutterBottom>
               Account
             </Typography>
-            <Typography variant="h6" component="h3" gutterBottom>
-              Change username
+            <Typography color="text.secondary" className="settings-current-username">
+              Current Username: {user.username}
             </Typography>
-            <Box className="settings-username-action">
-              <Typography color="text.secondary">
-                Current username: {user.username}
+            <Box className="settings-account-action">
+              <Typography variant="subtitle1" component="h3">
+                Change Username:
               </Typography>
               <Button
-                className="settings-change-username"
+                className="settings-action-button"
                 variant="contained"
                 onClick={() => setIsUsernameDialogOpen(true)}
               >
                 Change username
               </Button>
+              {success && <Alert severity="success" role="status">{success}</Alert>}
             </Box>
-            {success && <Alert severity="success" role="status">{success}</Alert>}
+            <Box className="settings-account-action">
+              <Typography variant="subtitle1" component="h3">
+                Change Password:
+              </Typography>
+              <Button
+                className="settings-action-button"
+                variant="contained"
+                onClick={() => setIsPasswordDialogOpen(true)}
+              >
+                Change password
+              </Button>
+            </Box>
           </CardContent>
         </Card>
         <Card variant="outlined">
@@ -74,6 +88,10 @@ function Settings() {
         open={isUsernameDialogOpen}
         onClose={() => setIsUsernameDialogOpen(false)}
         onUpdated={() => setSuccess('Your username has been updated.')}
+      />
+      <ChangePasswordDialog
+        open={isPasswordDialogOpen}
+        onClose={() => setIsPasswordDialogOpen(false)}
       />
     </Container>
   )
