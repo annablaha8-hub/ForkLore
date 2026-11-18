@@ -5,8 +5,14 @@ import {
   Card,
   CardContent,
   Container,
+  FormControl,
+  FormControlLabel,
+  FormLabel,
+  Radio,
+  RadioGroup,
   Typography,
 } from '@mui/material'
+import { useColorScheme } from '@mui/material/styles'
 import { Navigate } from 'react-router'
 import { useState } from 'react'
 
@@ -22,12 +28,29 @@ import './Settings.css'
  */
 function Settings() {
   const { user } = useAuth()
+  const { mode, setMode, systemMode } = useColorScheme()
   const [isUsernameDialogOpen, setIsUsernameDialogOpen] = useState(false)
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false)
   const [success, setSuccess] = useState('')
+  const [appearanceError, setAppearanceError] = useState('')
 
   if (!user) {
     return <Navigate to="/" replace />
+  }
+
+  const selectedMode = mode === 'system'
+    ? systemMode ?? 'light'
+    : mode ?? 'light'
+
+  const handleColorModeChange = (event) => {
+    const nextMode = event.target.value
+    try {
+      window.localStorage.setItem('mode', nextMode)
+      setMode(nextMode)
+      setAppearanceError('')
+    } catch {
+      setAppearanceError('Unable to save your color mode preference. Please try again.')
+    }
   }
 
   return (
@@ -78,9 +101,19 @@ function Settings() {
             <Typography variant="h5" component="h2" gutterBottom>
               Appearance
             </Typography>
-            <Typography color="text.secondary">
-              Choose between light and dark mode.
-            </Typography>
+            <FormControl>
+              <FormLabel id="settings-color-mode-label">Color mode</FormLabel>
+              <RadioGroup
+                aria-labelledby="settings-color-mode-label"
+                name="settings-color-mode"
+                value={selectedMode}
+                onChange={handleColorModeChange}
+              >
+                <FormControlLabel value="light" control={<Radio />} label="Light mode" />
+                <FormControlLabel value="dark" control={<Radio />} label="Dark mode" />
+              </RadioGroup>
+            </FormControl>
+            {appearanceError && <Alert severity="error" role="alert">{appearanceError}</Alert>}
           </CardContent>
         </Card>
       </Box>

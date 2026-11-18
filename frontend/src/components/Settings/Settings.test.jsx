@@ -1,28 +1,41 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { ThemeProvider, useColorScheme } from '@mui/material/styles'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext } from '../../auth/context'
+import theme from '../../theme'
 import Settings from './Settings'
+
+function ColorSchemeState() {
+  const { mode } = useColorScheme()
+  return <span data-testid="theme-mode">{mode}</span>
+}
 
 // Renders the settings route for a logged-in user, with a home route for redirect assertions.
 function renderSettings(user, setUser = vi.fn()) {
-  render(
-    <AuthContext.Provider value={{ user, setUser }}>
-      <MemoryRouter initialEntries={['/settings']}>
-        <Routes>
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/" element={<p>home page</p>} />
-        </Routes>
-      </MemoryRouter>
-    </AuthContext.Provider>,
+  const result = render(
+    <ThemeProvider theme={theme} defaultMode="system">
+      <AuthContext.Provider value={{ user, setUser }}>
+        <MemoryRouter initialEntries={['/settings']}>
+          <Routes>
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/" element={<p>home page</p>} />
+          </Routes>
+        </MemoryRouter>
+        <ColorSchemeState />
+      </AuthContext.Provider>
+    </ThemeProvider>,
   )
-  return { setUser }
+  return { ...result, setUser }
 }
 
 describe('Settings', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    window.localStorage.removeItem('mode')
+    document.documentElement.removeAttribute('data-light')
+    document.documentElement.removeAttribute('data-dark')
   })
 
   it('shows the settings sections and profile menu for a logged-in user', () => {
@@ -109,5 +122,54 @@ describe('Settings', () => {
     expect(screen.getByLabelText(/current password/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/^new password/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/confirm new password/i)).toBeInTheDocument()
+  })
+
+  it('uses the system color mode when no preference has been saved', async () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({
+      matches: true,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })))
+    renderSettings({ id: 7, username: 'alice' })
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Dark mode')).toBeChecked()
+      expect(document.documentElement).toHaveAttribute('data-dark')
+    })
+    expect(screen.getByTestId('theme-mode')).toHaveTextContent('system')
+    expect(window.localStorage.getItem('mode')).toBeNull()
+  })
+
+  it('switches color mode and persists the selection across provider remounts', async () => {
+    const firstRender = renderSettings({ id: 7, username: 'alice' })
+
+    fireEvent.click(screen.getByLabelText('Dark mode'))
+
+    expect(screen.getByLabelText('Dark mode')).toBeChecked()
+    expect(screen.getByTestId('theme-mode')).toHaveTextContent('dark')
+    await waitFor(() => {
+      expect(window.localStorage.getItem('mode')).toBe('dark')
+      expect(document.documentElement).toHaveAttribute('data-dark')
+    })
+    expect(screen.getByLabelText('Dark mode')).toBeChecked()
+
+    firstRender.unmount()
+    renderSettings({ id: 7, username: 'alice' })
+
+    expect(screen.getByLabelText('Dark mode')).toBeChecked()
+    expect(document.documentElement).toHaveAttribute('data-dark')
+  })
+
+  it('saves light mode when selected', async () => {
+    renderSettings({ id: 7, username: 'alice' })
+
+    fireEvent.click(screen.getByLabelText('Dark mode'))
+    fireEvent.click(screen.getByLabelText('Light mode'))
+
+    await waitFor(() => {
+      expect(window.localStorage.getItem('mode')).toBe('light')
+      expect(document.documentElement).toHaveAttribute('data-light')
+    })
+    expect(screen.getByLabelText('Light mode')).toBeChecked()
   })
 })
