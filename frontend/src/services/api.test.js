@@ -181,6 +181,8 @@ describe('change username API service', () => {
 // Tests for the change password api service
 describe('change password API service', () => {
   afterEach(() => {
+    setAccessToken(null)
+    localStorage.clear()
     vi.unstubAllGlobals()
   })
 
@@ -199,10 +201,18 @@ describe('change password API service', () => {
   })
 
   it('reports a wrong current password when the server responds with 401', async () => {
+    setAccessToken('valid-token')
+    localStorage.setItem('forklore-auth-session', JSON.stringify({
+      id: 7,
+      username: 'alice',
+      accessToken: 'valid-token',
+    }))
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401 }))
 
     await expect(changePassword(7, { currentPassword: 'wrong', newPassword: 'new-pw' }))
       .rejects.toThrow(/current password is incorrect/i)
+    expect(getAccessToken()).toBe('valid-token')
+    expect(localStorage.getItem('forklore-auth-session')).not.toBeNull()
   })
 
   it('reports a password problem when the server responds with 400', async () => {
@@ -400,6 +410,7 @@ describe('delete story API service', () => {
 describe('authenticated API requests', () => {
   afterEach(() => {
     setAccessToken(null)
+    localStorage.clear()
     vi.unstubAllGlobals()
   })
 
@@ -418,7 +429,23 @@ describe('authenticated API requests', () => {
     })
     expect(getAccessToken()).toBe('test-token')
   })
+
+  it('clears the session when a protected API request responds with 401', async () => {
+    setAccessToken('expired-token')
+    localStorage.setItem('forklore-auth-session', JSON.stringify({
+      id: 7,
+      username: 'alice',
+      accessToken: 'expired-token',
+    }))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401 }))
+
+    await expect(getStories(7)).rejects.toThrow('Request failed with status 401.')
+
+    expect(getAccessToken()).toBeNull()
+    expect(localStorage.getItem('forklore-auth-session')).toBeNull()
+  })
 })
+
 // Tests for the public story browse and search request
 describe('getPublicStories', () => {
   afterEach(() => {

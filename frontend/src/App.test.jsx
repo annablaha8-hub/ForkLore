@@ -1,10 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import App from './App'
 import { afterEach, beforeEach, test, expect, vi } from 'vitest'
+import { getAccessToken, setAccessToken } from './auth/accessToken'
 
 // BrowserRouter reads the jsdom URL, so start every test on the home page
 beforeEach(() => {
   window.history.pushState({}, '', '/')
+  localStorage.clear()
+  setAccessToken(null)
 })
 
 afterEach(() => {
@@ -44,6 +47,57 @@ test('opens the login page from the home page', () => {
   expect(screen.queryByRole('button', { name: /open account menu/i })).not.toBeInTheDocument()
 })
 
+test('restores a persisted session when the app is mounted after a refresh', async () => {
+  localStorage.setItem('forklore-auth-session', JSON.stringify({
+    id: 7,
+    username: 'alice',
+    accessToken: 'test-token',
+  }))
+  const fetchMock = vi.fn((url) => Promise.resolve({
+    ok: true,
+    json: async () => url === '/api/tags'
+      ? []
+      : { items: [], page: 0, size: 12, totalPages: 0 },
+  }))
+  vi.stubGlobal('fetch', fetchMock)
+
+  render(<App />)
+
+  expect(await screen.findByText('Welcome alice')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /open account menu/i })).toBeInTheDocument()
+  expect(getAccessToken()).toBe('test-token')
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/stories?page=0&size=12',
+    expect.objectContaining({
+      headers: expect.objectContaining({
+        'Content-Type': 'application/json',
+        Authorization: expect.stringContaining('test-token'),
+      }),
+    }),
+  )
+})
+
+test('requires login after a persisted session receives an unauthorized response', async () => {
+  localStorage.setItem('forklore-auth-session', JSON.stringify({
+    id: 7,
+    username: 'alice',
+    accessToken: 'invalid-token',
+  }))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({ ok: false, status: 401 }),
+  )
+
+  render(<App />)
+
+  expect(await screen.findByRole('heading', { name: /welcome to forklore/i }))
+    .toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /log in/i })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /open account menu/i })).not.toBeInTheDocument()
+  expect(localStorage.getItem('forklore-auth-session')).toBeNull()
+  expect(getAccessToken()).toBeNull()
+})
+
 // Test for the full login and logout flow
 test('welcomes the user after login and returns to the logged-out home after logout', async () => {
   const fetchMock = vi.fn((url) =>
@@ -61,7 +115,7 @@ test('welcomes the user after login and returns to the logged-out home after log
       })
     )
   vi.stubGlobal('fetch', fetchMock)
-  render(<App />)
+  const { unmount } = render(<App />)
 
   fireEvent.click(screen.getByRole('link', { name: /log in/i }))
   fireEvent.change(screen.getByLabelText(/username/i), {
@@ -85,6 +139,14 @@ test('welcomes the user after login and returns to the logged-out home after log
 
   fireEvent.click(screen.getByRole('button', { name: /open account menu/i }))
   fireEvent.click(screen.getByRole('menuitem', { name: /logout/i }))
+
+  expect(screen.getByRole('heading', { name: /welcome to forklore/i })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /open account menu/i })).not.toBeInTheDocument()
+  expect(localStorage.getItem('forklore-auth-session')).toBeNull()
+  expect(getAccessToken()).toBeNull()
+
+  unmount()
+  render(<App />)
 
   expect(screen.getByRole('heading', { name: /welcome to forklore/i })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /open account menu/i })).not.toBeInTheDocument()

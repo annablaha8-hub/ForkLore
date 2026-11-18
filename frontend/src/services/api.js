@@ -1,4 +1,4 @@
-import { getAccessToken } from '../auth/accessToken'
+import { expireSession, getAccessToken } from '../auth/accessToken'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 
@@ -17,6 +17,15 @@ async function request(path, options = {}, errorMessages = {}) {
   })
 
   if (!response.ok) {
+    if (
+      response.status === 401
+      && accessToken
+      && getAccessToken() === accessToken
+      && !errorMessages[401]
+    ) {
+      expireSession()
+    }
+
     throw new Error(
       errorMessages[response.status]
         ?? (response.status === 403
