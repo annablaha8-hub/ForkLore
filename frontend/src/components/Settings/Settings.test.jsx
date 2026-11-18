@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext } from '../../auth/context'
+import { PreferencesProvider } from '../../preferences/PreferencesContext'
 import theme from '../../theme'
 import Settings from './Settings'
 
@@ -16,15 +17,17 @@ function ColorSchemeState() {
 function renderSettings(user, setUser = vi.fn()) {
   const result = render(
     <ThemeProvider theme={theme} defaultMode="system">
-      <AuthContext.Provider value={{ user, setUser }}>
-        <MemoryRouter initialEntries={['/settings']}>
-          <Routes>
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/" element={<p>home page</p>} />
-          </Routes>
-        </MemoryRouter>
-        <ColorSchemeState />
-      </AuthContext.Provider>
+      <PreferencesProvider>
+        <AuthContext.Provider value={{ user, setUser }}>
+          <MemoryRouter initialEntries={['/settings']}>
+            <Routes>
+              <Route path="/settings" element={<Settings />} />
+              <Route path="/" element={<p>home page</p>} />
+            </Routes>
+          </MemoryRouter>
+          <ColorSchemeState />
+        </AuthContext.Provider>
+      </PreferencesProvider>
     </ThemeProvider>,
   )
   return { ...result, setUser }
@@ -34,8 +37,13 @@ describe('Settings', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     window.localStorage.removeItem('mode')
+    window.localStorage.removeItem('forklore.preferences.v1')
     document.documentElement.removeAttribute('data-light')
     document.documentElement.removeAttribute('data-dark')
+    document.documentElement.removeAttribute('data-editor-font-size')
+    document.documentElement.removeAttribute('data-editor-width')
+    document.documentElement.removeAttribute('data-reduce-motion')
+    document.documentElement.removeAttribute('data-interface-text')
   })
 
   it('shows the settings sections and profile menu for a logged-in user', () => {
@@ -171,5 +179,70 @@ describe('Settings', () => {
       expect(document.documentElement).toHaveAttribute('data-light')
     })
     expect(screen.getByLabelText('Light mode')).toBeChecked()
+  })
+
+  it('updates and persists writing preferences', async () => {
+    const firstRender = renderSettings({ id: 7, username: 'alice' })
+
+    expect(screen.getByRole('heading', { name: 'Writing' })).toBeInTheDocument()
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Editor text size' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Large' }))
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Editor text width' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Wide' }))
+
+    await waitFor(() => {
+      expect(document.documentElement).toHaveAttribute('data-editor-font-size', 'large')
+      expect(document.documentElement).toHaveAttribute('data-editor-width', 'wide')
+      expect(JSON.parse(window.localStorage.getItem('forklore.preferences.v1'))).toMatchObject({
+        editorFontSize: 'large',
+        editorWidth: 'wide',
+      })
+    })
+
+    firstRender.unmount()
+    renderSettings({ id: 7, username: 'alice' })
+
+    expect(screen.getByRole('combobox', { name: 'Editor text size' })).toHaveTextContent('Large')
+    expect(screen.getByRole('combobox', { name: 'Editor text width' })).toHaveTextContent('Wide')
+  })
+
+  it('applies and persists accessibility preferences', async () => {
+    const firstRender = renderSettings({ id: 7, username: 'alice' })
+
+    expect(screen.getByRole('heading', { name: 'Accessibility' })).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Larger interface text'))
+    fireEvent.click(screen.getByLabelText('Reduce motion'))
+
+    await waitFor(() => {
+      expect(document.documentElement).toHaveAttribute('data-interface-text', 'large')
+      expect(document.documentElement).toHaveAttribute('data-reduce-motion', 'true')
+      expect(JSON.parse(window.localStorage.getItem('forklore.preferences.v1'))).toMatchObject({
+        largerInterfaceText: true,
+        reduceMotion: true,
+      })
+    })
+
+    firstRender.unmount()
+    renderSettings({ id: 7, username: 'alice' })
+
+    expect(screen.getByLabelText('Larger interface text')).toBeChecked()
+    expect(screen.getByLabelText('Reduce motion')).toBeChecked()
+  })
+
+  it('uses the operating system reduced-motion preference until the user chooses', async () => {
+    vi.stubGlobal('matchMedia', vi.fn((query) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })))
+    renderSettings({ id: 7, username: 'alice' })
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Reduce motion')).toBeChecked()
+      expect(document.documentElement).toHaveAttribute('data-reduce-motion', 'true')
+    })
+    expect(window.localStorage.getItem('forklore.preferences.v1')).toBeNull()
   })
 })
