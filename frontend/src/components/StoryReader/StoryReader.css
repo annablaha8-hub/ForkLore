@@ -1,35 +1,77 @@
-/* The reader fills exactly one screen. The page inside it scrolls, not the window. */
+/* The reader fills exactly one screen. The text column scrolls, not the window. */
 .reader {
   flex: none;
   height: 100svh;
   display: flex;
   flex-direction: column;
-  padding: 0 24px 24px;
+  padding: 0 24px;
   text-align: left;
   box-sizing: border-box;
   overflow: hidden;
+  transition: background-color 0.2s, color 0.2s;
 }
 
-/* The centered page the chapter is printed on. It takes the screen height left over by the
-   space above and below it, and by the banner while the banner is open. */
-.reader-page.reader-page {
+/* Three columns: empty space, the text, then the settings. The empty first column is as wide as
+   the last, so the text stays centered on the screen. */
+.reader-body {
   flex: 1;
   min-height: 0;
-  width: 100%;
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 48px 56px;
-  overflow-y: auto;
-  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 680px) 1fr;
+  column-gap: 24px;
+  padding-top: 56px;
 }
 
-@media (max-width: 600px) {
+/* A thin scrollbar sits right beside the text, as in the mockup. */
+.reader-scroll {
+  grid-column: 2;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 32px 32px 0;
+  scrollbar-width: thin;
+  scrollbar-color: #b5b5b5 transparent;
+}
+
+.reader-settings {
+  grid-column: 3;
+  justify-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.reader-settings .MuiIconButton-root {
+  color: #b5b5b5;
+}
+
+.reader-settings .MuiIconButton-root:hover {
+  color: inherit;
+}
+
+/* Narrow screens have no room beside the text, so the settings go in a row above it. */
+@media (max-width: 760px) {
   .reader {
-    padding: 0 8px 8px;
+    padding: 0 12px;
   }
 
-  .reader-page.reader-page {
-    padding: 32px 20px;
+  .reader-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    padding-top: 16px;
+  }
+
+  .reader-scroll {
+    grid-column: 1;
+    grid-row: 2;
+    padding-right: 12px;
+  }
+
+  .reader-settings {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: end;
+    flex-direction: row;
   }
 }
 
@@ -42,22 +84,16 @@
   text-align: center;
 }
 
-/* At least as tall as the page, so a short chapter still has its choices at the bottom. */
-.reader-chapter {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-}
-
 /* index.css gives every h1 the app's own text color, which is light in dark mode. */
 .reader-title.reader-title {
-  margin: 0 0 32px;
+  margin: 0 0 24px;
   font-weight: 700;
   color: inherit;
 }
 
+/* --reader-text-scale is the text size chosen in the settings. */
 .reader-text {
-  font-size: 1.05rem;
+  font-size: calc(0.95rem * var(--reader-text-scale, 1));
   line-height: 1.75;
   outline: none;
   overflow-wrap: break-word;
@@ -76,52 +112,52 @@
 }
 
 .reader-text h1 {
-  font-size: 1.6rem;
+  font-size: 1.6em;
 }
 
 .reader-text h2 {
-  font-size: 1.3rem;
+  font-size: 1.3em;
 }
 
-/* Choice buttons share each row evenly and wrap to a new row when they run out of room. */
-.reader-choices {
+.reader-end.reader-end {
+  margin-top: 40px;
+  text-align: center;
+}
+
+/* Choice buttons along the bottom of the screen. They wrap to more rows when they run out of
+   room, and a long list scrolls instead of pushing the text off the screen. */
+.reader-footer {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
-  margin-top: auto;
-  padding-top: 40px;
+  gap: 12px 48px;
+  max-height: 40svh;
+  overflow-y: auto;
+  padding: 24px 0 32px;
 }
 
 /* Long choice text wraps inside the button instead of being cut off. */
 .reader-choice.reader-choice {
-  flex: 1 1 180px;
+  min-width: 140px;
   max-width: 320px;
-  min-height: 44px;
+  min-height: 36px;
+  padding: 6px 20px;
   border-radius: 10px;
+  box-shadow: none;
   text-transform: none;
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.3;
 }
 
-.reader-end {
-  margin-top: auto;
-  padding-top: 48px;
-  text-align: center;
-}
-
-.reader-end .reader-choices {
-  padding-top: 16px;
-}
-
-/* The space above the page. Hovering it, or the banner once open, keeps the banner open. */
+/* The space above the text. Hovering it, or the banner once open, keeps the banner open. */
 .reader-top {
   flex: none;
   padding-top: 24px;
 }
 
-/* Folds the banner to zero height, so opening it pushes the page down instead of covering it. */
+/* Folds the banner to zero height, so opening it pushes the text down instead of covering it. */
 .reader-bar-slot {
   display: grid;
   grid-template-rows: 0fr;

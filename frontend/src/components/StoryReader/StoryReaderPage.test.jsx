@@ -158,6 +158,48 @@ describe('StoryReaderPage', () => {
     expect(await screen.findByText('Story list')).toBeInTheDocument()
   })
 
+  it('switches between light and dark mode', async () => {
+    stubFetch()
+    renderReader()
+
+    await screen.findByRole('heading', { name: 'The Arrival' })
+    fireEvent.click(screen.getByRole('button', { name: 'Dark mode' }))
+    expect(screen.getByRole('button', { name: 'Light mode' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Light mode' }))
+    expect(screen.getByRole('button', { name: 'Dark mode' })).toBeInTheDocument()
+  })
+
+  it('changes the text size within its limits', async () => {
+    stubFetch()
+    renderReader()
+
+    const text = (await screen.findByText('old')).closest('.reader-scroll')
+    const larger = screen.getByRole('button', { name: 'Larger text' })
+    const smaller = screen.getByRole('button', { name: 'Smaller text' })
+
+    fireEvent.click(larger)
+    expect(text.style.getPropertyValue('--reader-text-scale')).toBe('1.15')
+
+    fireEvent.click(smaller)
+    fireEvent.click(smaller)
+    expect(text.style.getPropertyValue('--reader-text-scale')).toBe('0.85')
+    expect(smaller).toBeDisabled()
+
+    for (let i = 0; i < 4; i += 1) {
+      fireEvent.click(larger)
+    }
+    expect(larger).toBeDisabled()
+  })
+
+  it('shows bookmarks as not available yet', async () => {
+    stubFetch()
+    renderReader()
+
+    await screen.findByRole('heading', { name: 'The Arrival' })
+    expect(screen.getByRole('button', { name: 'Bookmark' })).toBeDisabled()
+  })
+
   it('asks a logged-out visitor to log in instead of loading the story', () => {
     const fetchMock = stubFetch()
     renderReader({ user: null })

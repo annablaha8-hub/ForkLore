@@ -1,44 +1,79 @@
+import BookmarkIcon from '@mui/icons-material/Bookmark'
+import DarkModeIcon from '@mui/icons-material/DarkMode'
 import HomeIcon from '@mui/icons-material/Home'
-import { Alert, Box, Button, CircularProgress, Paper, ThemeProvider, Typography } from '@mui/material'
-import { useEffect, useRef } from 'react'
+import LightModeIcon from '@mui/icons-material/LightMode'
+import TextDecreaseIcon from '@mui/icons-material/TextDecrease'
+import TextIncreaseIcon from '@mui/icons-material/TextIncrease'
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  IconButton,
+  ThemeProvider,
+  Tooltip,
+  Typography,
+} from '@mui/material'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link as RouterLink, useLocation, useParams, useSearchParams } from 'react-router'
 
 import logo from '../../assets/logo.png'
 import { useAuth } from '../../auth/useAuth'
 import UserMenu from '../UserMenu/UserMenu'
 import ChapterText from './ChapterText'
-import readerLightTheme from './readerTheme'
+import { createReaderTheme } from './readerTheme'
 import { useChapter, useStoryReader } from './useStoryReader'
 import './StoryReader.css'
 
+// Text sizes the reader can step through, as multiples of the normal size.
+const TEXT_SCALES = [0.85, 1, 1.15, 1.3, 1.5]
+const DEFAULT_TEXT_SCALE_INDEX = 1
+
 /**
- * Story viewer at /stories/:storyId/read. Shows one chapter at a time on a centered page sized to
- * the screen, with a button for each choice at the end. The chapter scrolls inside the page. The
- * open chapter is kept in the URL as ?node= so the browser's back button returns to the previous
- * chapter.
+ * Story viewer at /stories/:storyId/read. Shows one chapter at a time in a centered column that
+ * scrolls, with reading settings beside it and a button for each choice along the bottom of the
+ * screen. The open chapter is kept in the URL as ?node= so the browser's back button returns to
+ * the previous chapter.
  */
 function StoryReaderPage() {
   const { storyId } = useParams()
   const { user } = useAuth()
   const location = useLocation()
+  const [mode, setMode] = useState('light')
+  const [textScaleIndex, setTextScaleIndex] = useState(DEFAULT_TEXT_SCALE_INDEX)
+  const theme = useMemo(() => createReaderTheme(mode), [mode])
+
+  const settings = {
+    mode,
+    textScale: TEXT_SCALES[textScaleIndex],
+    onToggleMode: () => setMode((current) => (current === 'light' ? 'dark' : 'light')),
+    canGrowText: textScaleIndex < TEXT_SCALES.length - 1,
+    canShrinkText: textScaleIndex > 0,
+    onGrowText: () => setTextScaleIndex((index) => Math.min(index + 1, TEXT_SCALES.length - 1)),
+    onShrinkText: () => setTextScaleIndex((index) => Math.max(index - 1, 0)),
+  }
 
   return (
-    <ThemeProvider theme={readerLightTheme}>
+    <ThemeProvider theme={theme}>
       <Box
         className="reader"
         sx={{ bgcolor: 'background.default', color: 'text.primary', fontFamily: 'fontFamily' }}
       >
         {user ? (
-          <StoryReader storyId={Number(storyId)} fallbackTitle={location.state?.title} />
+          <StoryReader
+            storyId={Number(storyId)}
+            fallbackTitle={location.state?.title}
+            settings={settings}
+          />
         ) : (
           <>
             <ReaderBar title={location.state?.title} />
-            <Paper className="reader-page reader-message">
+            <Box className="reader-message">
               <Typography>Log in to read this story.</Typography>
-              <Button component={RouterLink} to="/login" variant="contained">
+              <Button component={RouterLink} to="/login" variant="contained" className="reader-choice">
                 Log in
               </Button>
-            </Paper>
+            </Box>
           </>
         )}
       </Box>
@@ -51,78 +86,90 @@ function StoryReaderPage() {
  *
  * @param storyId the story to read
  * @param fallbackTitle title passed from the story list, shown until the story loads
+ * @param settings the reading settings and their handlers, from StoryReaderPage
  */
-function StoryReader({ storyId, fallbackTitle }) {
+function StoryReader({ storyId, fallbackTitle, settings }) {
   const { story, nodes, edges, error, isLoading } = useStoryReader(storyId)
   const [searchParams, setSearchParams] = useSearchParams()
   const startNodeId = findStartNodeId(story, nodes, edges)
   const nodeId = isLoading ? null : findOpenNodeId(searchParams.get('node'), nodes, startNodeId)
-  const pageRef = useRef(null)
+  const chapterState = useChapter(storyId, nodeId)
+  const { chapter } = chapterState
+  const scrollRef = useRef(null)
 
-  // Each chapter starts at the top of the page.
+  // Each chapter starts at the top of the text.
   useEffect(() => {
-    if (pageRef.current) {
-      pageRef.current.scrollTop = 0
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0
     }
   }, [nodeId])
 
   const openChapter = (id) => setSearchParams({ node: String(id) })
-  const title = story?.title ?? fallbackTitle
+  const choices = edges
+    .filter((edge) => edge.fromNodeId === nodeId)
+    .sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id)
 
-  let body
-  if (isLoading) {
-    body = <Loading />
-  } else if (error) {
-    body = <Alert severity="error">{error}</Alert>
+  let content
+  if (isLoading || chapterState.isLoading) {
+    content = <Loading />
+  } else if (error || chapterState.error) {
+    content = <Alert severity="error">{error || chapterState.error}</Alert>
   } else if (nodeId == null) {
-    body = <Typography className="reader-message">This story has no chapters yet.</Typography>
-  } else {
-    body = (
-      <Chapter
-        storyId={storyId}
-        nodeId={nodeId}
-        nodes={nodes}
-        edges={edges}
-        onChoose={openChapter}
-        onRestart={() => openChapter(startNodeId)}
-      />
-    )
+    content = <Typography className="reader-message">This story has no chapters yet.</Typography>
+  } else if (chapter) {
+    content = <Chapter nodeId={nodeId} chapter={chapter} isEnd={choices.length === 0} />
   }
 
   return (
     <>
-      <ReaderBar title={title} showUserMenu />
-      <Paper ref={pageRef} className="reader-page" elevation={2}>
-        {body}
-      </Paper>
+      <ReaderBar title={story?.title ?? fallbackTitle} showUserMenu />
+      <Box className="reader-body">
+        <Box
+          ref={scrollRef}
+          className="reader-scroll"
+          style={{ '--reader-text-scale': settings.textScale }}
+        >
+          {content}
+        </Box>
+        <ReaderSettings {...settings} />
+      </Box>
+      {chapter && (
+        choices.length > 0 ? (
+          <Box component="nav" aria-label="Choices" className="reader-footer">
+            {choices.map((edge) => (
+              <Button
+                key={edge.id}
+                variant="contained"
+                className="reader-choice"
+                onClick={() => openChapter(edge.toNodeId)}
+              >
+                {choiceText(edge, nodes)}
+              </Button>
+            ))}
+          </Box>
+        ) : (
+          <Box className="reader-footer">
+            <Button variant="contained" className="reader-choice" onClick={() => openChapter(startNodeId)}>
+              Read again
+            </Button>
+            <Button variant="outlined" className="reader-choice" component={RouterLink} to="/">
+              Back to stories
+            </Button>
+          </Box>
+        )
+      )}
     </>
   )
 }
 
 /**
- * One chapter: its title, its text and the choices leading out of it.
+ * One chapter's title and text.
  *
- * @param nodes every chapter in the story, used to name choices that have no text
- * @param edges every choice in the story; only those leaving this chapter are shown
- * @param onChoose called with the chapter id a choice leads to
- * @param onRestart called when the reader starts over from the end of the story
+ * @param isEnd whether no choices lead out of this chapter, so the story ends here
  */
-function Chapter({ storyId, nodeId, nodes, edges, onChoose, onRestart }) {
-  const { chapter, error, isLoading } = useChapter(storyId, nodeId)
-
-  if (isLoading) {
-    return <Loading />
-  }
-  if (error) {
-    return <Alert severity="error">{error}</Alert>
-  }
-
-  const choices = edges
-    .filter((edge) => edge.fromNodeId === nodeId)
-    .sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id)
-
+function Chapter({ nodeId, chapter, isEnd }) {
   return (
-    <article aria-labelledby="reader-chapter-title" className="reader-chapter">
+    <article aria-labelledby="reader-chapter-title">
       <Typography id="reader-chapter-title" variant="h5" component="h1" className="reader-title">
         {chapter.title}
       </Typography>
@@ -133,41 +180,61 @@ function Chapter({ storyId, nodeId, nodes, edges, onChoose, onRestart }) {
           This chapter has no text yet.
         </Typography>
       )}
-
-      {choices.length > 0 ? (
-        <Box component="nav" aria-label="Choices" className="reader-choices">
-          {choices.map((edge) => (
-            <Button
-              key={edge.id}
-              variant="contained"
-              className="reader-choice"
-              onClick={() => onChoose(edge.toNodeId)}
-            >
-              {choiceText(edge, nodes)}
-            </Button>
-          ))}
-        </Box>
-      ) : (
-        <Box className="reader-end">
-          <Typography variant="h6" component="p">The End</Typography>
-          <Box className="reader-choices">
-            <Button variant="contained" className="reader-choice" onClick={onRestart}>
-              Read again
-            </Button>
-            <Button variant="outlined" className="reader-choice" component={RouterLink} to="/">
-              Back to stories
-            </Button>
-          </Box>
-        </Box>
+      {isEnd && (
+        <Typography variant="h6" component="p" className="reader-end">
+          The End
+        </Typography>
       )}
     </article>
   )
 }
 
+/** Column of reading settings beside the text. Bookmarks are shown but not available yet. */
+function ReaderSettings({
+  mode,
+  onToggleMode,
+  canGrowText,
+  canShrinkText,
+  onGrowText,
+  onShrinkText,
+}) {
+  const modeLabel = mode === 'light' ? 'Dark mode' : 'Light mode'
+  return (
+    <Box role="toolbar" aria-label="Reading settings" aria-orientation="vertical" className="reader-settings">
+      <Tooltip title={modeLabel} placement="left">
+        <IconButton aria-label={modeLabel} onClick={onToggleMode}>
+          {mode === 'light' ? <DarkModeIcon /> : <LightModeIcon />}
+        </IconButton>
+      </Tooltip>
+      <Tooltip title="Larger text" placement="left">
+        <span>
+          <IconButton aria-label="Larger text" onClick={onGrowText} disabled={!canGrowText}>
+            <TextIncreaseIcon />
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Tooltip title="Smaller text" placement="left">
+        <span>
+          <IconButton aria-label="Smaller text" onClick={onShrinkText} disabled={!canShrinkText}>
+            <TextDecreaseIcon />
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Tooltip title="Bookmarks are coming soon" placement="left">
+        <span>
+          <IconButton aria-label="Bookmark" disabled>
+            <BookmarkIcon />
+          </IconButton>
+        </span>
+      </Tooltip>
+    </Box>
+  )
+}
+
 /**
  * Banner styled like the home page's, with the story title and a way home. It is folded away
- * until the pointer is over the space above the page or one of its buttons has keyboard focus.
- * Then it slides down and pushes the page down with it.
+ * until the pointer is over the space above the text or one of its buttons has keyboard focus.
+ * Then it slides down and pushes the text down with it.
  *
  * @param showUserMenu whether to show the account menu, which needs a logged-in user
  */
