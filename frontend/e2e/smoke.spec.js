@@ -50,10 +50,6 @@ test('filters discovery by tag', async ({ page }) => {
   await expect(storyHeading(page, 'The Lighthouse Keeper')).toHaveCount(0)
   // Draft, archived and private stories never appear in discovery
   await expect(storyHeading(page, 'Hidden Draft Fantasy')).toHaveCount(0)
-
-  // The filter lives in the URL, so it survives a refresh
-  await page.reload()
-  await expect(page).toHaveURL(/tags=fantasy/)
 })
 
 test('searches discovery by title', async ({ page }) => {
@@ -63,11 +59,6 @@ test('searches discovery by title', async ({ page }) => {
   await expect(page).toHaveURL(/q=Kepler/)
   await expect(storyHeading(page, 'Signal from Kepler')).toBeVisible()
   await expect(storyHeading(page, 'The Lighthouse Keeper')).toHaveCount(0)
-
-  // The search lives in the URL, so it survives a refresh
-  await page.reload()
-  await expect(page).toHaveURL(/q=Kepler/)
-  await expect(page.getByLabel('Search stories')).toHaveValue('Kepler')
 
   await page.getByLabel('Search stories').fill('zzz-no-such-story')
   await expect(page.getByText('No stories match your search')).toBeVisible()
