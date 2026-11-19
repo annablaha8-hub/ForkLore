@@ -18,6 +18,25 @@ test('logs in and lands on discovery', async ({ page }) => {
   await login(page)
   await expect(page.getByRole('heading', { name: 'Discover stories' })).toBeVisible()
   await expect(storyHeading(page, 'The Lighthouse Keeper')).toBeVisible()
+  // Only public, published stories are listed (seeded: public draft, archived and private stories)
+  await expect(storyHeading(page, 'Hidden Draft Fantasy')).toHaveCount(0)
+  await expect(storyHeading(page, 'Archived Space Opera')).toHaveCount(0)
+  await expect(storyHeading(page, 'Private Ghost Story')).toHaveCount(0)
+})
+
+test('loads more stories', async ({ page }) => {
+  // Shrink the page size so the seeded stories span several pages; the backend is still real
+  await page.route(/\/api\/stories\?/, (route) => {
+    const url = new URL(route.request().url())
+    url.searchParams.set('size', '2')
+    return route.continue({ url: url.toString() })
+  })
+  await login(page)
+
+  const cards = page.getByRole('heading', { level: 3 })
+  await expect(cards).toHaveCount(2)
+  await page.getByRole('button', { name: 'Load more' }).click()
+  await expect(cards).toHaveCount(4)
 })
 
 test('filters discovery by tag', async ({ page }) => {
@@ -31,6 +50,10 @@ test('filters discovery by tag', async ({ page }) => {
   await expect(storyHeading(page, 'The Lighthouse Keeper')).toHaveCount(0)
   // Draft, archived and private stories never appear in discovery
   await expect(storyHeading(page, 'Hidden Draft Fantasy')).toHaveCount(0)
+
+  // The filter lives in the URL, so it survives a refresh
+  await page.reload()
+  await expect(page).toHaveURL(/tags=fantasy/)
 })
 
 test('searches discovery by title', async ({ page }) => {
@@ -40,6 +63,11 @@ test('searches discovery by title', async ({ page }) => {
   await expect(page).toHaveURL(/q=Kepler/)
   await expect(storyHeading(page, 'Signal from Kepler')).toBeVisible()
   await expect(storyHeading(page, 'The Lighthouse Keeper')).toHaveCount(0)
+
+  // The search lives in the URL, so it survives a refresh
+  await page.reload()
+  await expect(page).toHaveURL(/q=Kepler/)
+  await expect(page.getByLabel('Search stories')).toHaveValue('Kepler')
 
   await page.getByLabel('Search stories').fill('zzz-no-such-story')
   await expect(page.getByText('No stories match your search')).toBeVisible()
