@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Runs the Playwright smoke tests against the real stack (MySQL + backend via compose, seeded demo data).
 # Usage: scripts/e2e.sh [extra playwright args]   (needs Docker and a .env, see .env.example)
+#   scripts/e2e.sh --headed    watch the browser (add --workers=1 to run one test at a time)
+#   scripts/e2e.sh --ui        Playwright's interactive UI mode
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

@@ -574,4 +574,4 @@ Requires Docker running and Node. One command from the repo root:
 scripts/e2e.sh
 ```
 
-It starts the database and backend with `compose.local.yaml`, waits for the backend, seeds the data, installs Chromium on first run and runs the tests. Extra arguments go to Playwright, e.g. `scripts/e2e.sh --headed` or `scripts/e2e.sh -g "search"`. If the stack is already running and seeded, use `cd frontend && npm run e2e`. The HTML report is written to `frontend/playwright-report/`.
+It starts the database and backend with `compose.local.yaml`, waits for the backend, seeds the data, installs Chromium on first run and runs the tests. Extra arguments go to Playwright, e.g. `scripts/e2e.sh --headed` (watch the browser; add `--workers=1` to run one test at a time), `scripts/e2e.sh --ui` (interactive UI mode) or `scripts/e2e.sh -g "search"`. If the stack is already running and seeded, use `cd frontend && npm run e2e`. The HTML report is written to `frontend/playwright-report/`.
