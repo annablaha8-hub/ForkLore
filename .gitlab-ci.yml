@@ -137,6 +137,8 @@ e2e_smoke:
     DB_URL: jdbc:mysql://mysql:3306/forklore_ci
     DB_USER: forklore_ci
     DB_PASSWORD: forklore_ci_password
+    # A project-level VITE_API_BASE_URL (for deploys) would send the browser to the VM instead of the local backend
+    VITE_API_BASE_URL: ""
     JWT_SECRET: Y2ktb25seS1qd3Qtc2VjcmV0LWZvci1lMmUtdGVzdHMtMDEyMzQ1Njc4OQ==
     COLLAB_SECRET: Y2ktb25seS1jb2xsYWItc2VjcmV0LWZvci1lMmUtdGVzdHMtMDEyMzQ1Njc4OQ==
   rules:
