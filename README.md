@@ -326,7 +326,7 @@ erDiagram
 ```
 #### CI/CD
 
-GitLab CI runs frontend linting, frontend tests, backend tests against H2 and MySQL, and a separate MySQL schema check. It also builds the frontend and backend, runs GitLab SAST and secret-detection scans, and publishes the frontend to GitLab Pages from the default branch. The default-branch site uses `/`, and the Pages job copies `index.html` to `404.html` so app routes can load directly. Configure `VITE_API_BASE_URL` and the VM's `CORS_ALLOWED_ORIGINS` as described in [Public endpoint and CORS configuration](#public-endpoint-and-cors-configuration). Compose smoke testing is omitted because the CI runner has reliability issues with Docker Compose; the database tests use isolated CI MySQL services and do not connect to the VM. Frontend
+GitLab CI runs frontend linting, frontend tests, backend tests against H2 and MySQL, and a separate MySQL schema check. It also builds the frontend and backend, runs GitLab SAST and secret-detection scans, and publishes the frontend to GitLab Pages from the default branch. The default-branch site uses `/`, and the Pages job copies `index.html` to `404.html` so app routes can load directly. Configure `VITE_API_BASE_URL` and the VM's `CORS_ALLOWED_ORIGINS` as described in [Public endpoint and CORS configuration](#public-endpoint-and-cors-configuration). The `e2e_smoke` job (Playwright, see [End-to-end smoke tests](#end-to-end-smoke-tests)) runs on the default branch or manually from a merge request and is allowed to fail, so it does not block merge requests until it proves stable; it uses Docker Compose, which has had reliability issues on the CI runner. The database tests use isolated CI MySQL services and do not connect to the VM. Frontend
 and backend test results are published as JUnit reports. Backend tests use `cleanTest` so Gradle cannot reuse results from a previous run and skip the real-MySQL integration test.
 
 Pipelines run for merge requests and branches; when a branch has an open merge request, its duplicate branch pipeline is skipped. The `pages` job automatically deploys the frontend from the default branch; merge-request pipelines validate the build but do not publish preview sites. CI jobs require a GitLab runner tagged `dind`. The pipeline deploys the frontend but does not deploy the VM backend; see [Manual deployment to the CS VM](#manual-deployment-to-the-cs-vm) to update it. GitLab Pages must be enabled for the project.
@@ -563,3 +563,15 @@ demo1234
 
 #### Troubleshooting the application
 If your user is properly added into the database, but you can't log in, make sure that you ran `cd backend && ./gradlew bootRun` because the backend may not be connected.
+
+### End-to-end smoke tests
+
+Playwright smoke tests in `frontend/e2e/` run against the real backend and MySQL (compose stack with the demo seed data) and the Vite dev server. They log in as the seeded user `alice` (password `demo1234`) and cover login/discovery, tag filter, search, creating a story with tags, and My stories. Tests do not depend on each other or on order.
+
+Requires Docker running and Node. One command from the repo root:
+
+```bash
+scripts/e2e.sh
+```
+
+It starts the database and backend with `compose.local.yaml`, waits for the backend, seeds the data, installs Chromium on first run and runs the tests. Extra arguments go to Playwright, e.g. `scripts/e2e.sh --headed` or `scripts/e2e.sh -g "search"`. If the stack is already running and seeded, use `cd frontend && npm run e2e`. The HTML report is written to `frontend/playwright-report/`.
