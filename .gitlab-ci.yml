@@ -137,8 +137,8 @@ e2e_smoke:
     DB_URL: jdbc:mysql://mysql:3306/forklore_ci
     DB_USER: forklore_ci
     DB_PASSWORD: forklore_ci_password
-    JWT_SECRET: ci-only-jwt-secret-for-e2e-smoke-tests-0123456789abcdef
-    COLLAB_SECRET: ci-only-collab-secret-for-e2e-smoke-tests-0123456789
+    JWT_SECRET: Y2ktb25seS1qd3Qtc2VjcmV0LWZvci1lMmUtdGVzdHMtMDEyMzQ1Njc4OQ==
+    COLLAB_SECRET: Y2ktb25seS1jb2xsYWItc2VjcmV0LWZvci1lMmUtdGVzdHMtMDEyMzQ1Njc4OQ==
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       allow_failure: true
