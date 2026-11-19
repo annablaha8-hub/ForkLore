@@ -326,7 +326,7 @@ erDiagram
 ```
 #### CI/CD
 
-GitLab CI runs frontend linting, frontend tests, backend tests against H2 and MySQL, and a separate MySQL schema check. It also builds the frontend and backend, runs GitLab SAST and secret-detection scans, and publishes the frontend to GitLab Pages from the default branch. The default-branch site uses `/`, and the Pages job copies `index.html` to `404.html` so app routes can load directly. Configure `VITE_API_BASE_URL` and the VM's `CORS_ALLOWED_ORIGINS` as described in [Public endpoint and CORS configuration](#public-endpoint-and-cors-configuration). The `e2e_smoke` job (Playwright, see [End-to-end smoke tests](#end-to-end-smoke-tests)) runs on the default branch or manually from a merge request and is allowed to fail, so it does not block merge requests until it proves stable; it does not use Docker Compose, because the CI runner cannot start a docker-in-docker service (it runs the backend jar against a MySQL service instead). The database tests use isolated CI MySQL services and do not connect to the VM. Frontend
+GitLab CI runs frontend linting, frontend tests, backend tests against H2 and MySQL, and a separate MySQL schema check. It also builds the frontend and backend, runs GitLab SAST and secret-detection scans, and publishes the frontend to GitLab Pages from the default branch. The default-branch site uses `/`, and the Pages job copies `index.html` to `404.html` so app routes can load directly. Configure `VITE_API_BASE_URL` and the VM's `CORS_ALLOWED_ORIGINS` as described in [Public endpoint and CORS configuration](#public-endpoint-and-cors-configuration). The `e2e_smoke` job (Playwright, see [Playwright tests](#playwright-tests)) runs on the default branch or manually from a merge request and is allowed to fail, so it does not block merge requests until it proves stable; it does not use Docker Compose, because the CI runner cannot start a docker-in-docker service (it runs the backend jar against a MySQL service instead). The database tests use isolated CI MySQL services and do not connect to the VM. Frontend
 and backend test results are published as JUnit reports. Backend tests use `cleanTest` so Gradle cannot reuse results from a previous run and skip the real-MySQL integration test.
 
 Pipelines run for merge requests and branches; when a branch has an open merge request, its duplicate branch pipeline is skipped. The `pages` job automatically deploys the frontend from the default branch; merge-request pipelines validate the build but do not publish preview sites. CI jobs require a GitLab runner tagged `dind`. The pipeline deploys the frontend but does not deploy the VM backend; see [Manual deployment to the CS VM](#manual-deployment-to-the-cs-vm) to update it. GitLab Pages must be enabled for the project.
@@ -564,14 +564,42 @@ demo1234
 #### Troubleshooting the application
 If your user is properly added into the database, but you can't log in, make sure that you ran `cd backend && ./gradlew bootRun` because the backend may not be connected.
 
-### End-to-end smoke tests
+### Playwright tests
 
-Playwright smoke tests in `frontend/e2e/` run against the real backend and MySQL (compose stack with the demo seed data) and the Vite dev server. They log in as the seeded user `alice` (password `demo1234`) and cover login/discovery, tag filter, search, creating a story with tags, and My stories. Tests do not depend on each other or on order.
+The Playwright smoke tests are small end-to-end tests that drive a real browser against the real app. Unlike the mocked vitest tests, they catch frontend/backend contract breaks: the frontend calls the real backend, which reads a real MySQL database loaded with the demo seed data.
 
-Requires Docker running and Node. One command from the repo root:
+#### How it works
+
+- **Tests** live in `frontend/e2e/smoke.spec.js`; config is `frontend/playwright.config.js` (Chromium only, `baseURL` `http://localhost:5173`).
+- **The stack:** MySQL and the Spring Boot backend run in Docker (`compose.local.yaml`), seeded by `database/seed.sh`. Playwright starts the Vite dev server itself (`webServer` in the config), and Vite proxies `/api` to the backend on port 8080.
+- **What is covered:** log in and land on discovery (only public, published stories show), load more, tag filter, search, create a story with tags, and My stories.
+- **Independent tests:** every test logs in through the UI as the seeded user `alice` (password `demo1234`; `bob` and `carol` also exist). The access token only lives in memory, so there is no saved login state. Tests only read seed data or create stories with unique titles, so they can run in any order or in parallel.
+- **Selectors** use roles and labels (there are no `data-testid` attributes), e.g. `getByRole('button', { name: 'fantasy' })`.
+- **Vitest ignores `e2e/`**; unit tests still run with `npm test`.
+
+#### Running the tests locally
+
+Requires Docker running, Node, and a `.env` (see `.env.example`; it needs `JWT_SECRET` and `COLLAB_SECRET`). From the repo root:
 
 ```bash
 scripts/e2e.sh
 ```
 
-It starts the database and backend with `compose.local.yaml`, waits for the backend, seeds the data, installs Chromium on first run and runs the tests. Extra arguments go to Playwright, e.g. `scripts/e2e.sh --headed` (watch the browser; add `--workers=1` to run one test at a time), `scripts/e2e.sh --ui` (interactive UI mode) or `scripts/e2e.sh -g "search"`. If the stack is already running and seeded, use `cd frontend && npm run e2e`. The HTML report is written to `frontend/playwright-report/`.
+The script starts the database and backend with `compose.local.yaml`, waits for `/actuator/health`, seeds the data (safe to re-run), installs Chromium on first run and runs the tests. Extra arguments go to Playwright:
+
+| Command | What it does |
+|---|---|
+| `scripts/e2e.sh` | Run all tests headless |
+| `scripts/e2e.sh --headed` | Watch the browser (add `--workers=1` to run one test at a time) |
+| `scripts/e2e.sh --ui` | Playwright's interactive UI mode |
+| `scripts/e2e.sh -g "search"` | Run only tests whose name matches |
+
+If the stack is already running and seeded, skip the script: `cd frontend && npm run e2e` (same arguments work, e.g. `npm run e2e -- --headed`). Stop the stack with `docker compose -f compose.yaml -f compose.local.yaml down`. The HTML report is written to `frontend/playwright-report/` (`npx playwright show-report`).
+
+#### In CI
+
+The `e2e_smoke` job (stage `e2e`) runs on the default branch, or manually from a merge request, and is allowed to fail so it does not block merge requests until it proves stable. The CI runner cannot run docker-in-docker, so the job does not use Compose: it runs in the Playwright image with a `mysql:8.4` service, loads `database/schema.sql` and `seed.sql` with the MySQL client, starts the backend jar from `build_backend`, and lets Playwright start Vite. It sets `VITE_API_BASE_URL` empty inline so the browser uses the local backend instead of the deployed one. The report, `test-results/` and `backend.log` are uploaded as job artifacts.
+
+#### Known limitation
+
+A page refresh currently logs the user out (the access token is only kept in memory), so the tests do not assert that a filtered or searched view survives a refresh.
