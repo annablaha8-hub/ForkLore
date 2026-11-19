@@ -5,6 +5,7 @@ stages:
   - lint
   - test
   - build
+  - e2e
   - deploy
 
 # Avoid duplicate pipelines (branch + merge request) for the same commit
@@ -122,7 +123,7 @@ database_schema_test:
 # the Vite dev server (started by Playwright) all run inside the Playwright container.
 # Runs on the default branch or manually from an MR, and is allowed to fail so it never blocks MRs until proven stable.
 e2e_smoke:
-  stage: test
+  stage: e2e
   needs: [build_backend]
   image: mcr.microsoft.com/playwright:v1.65.1-noble
   services:
