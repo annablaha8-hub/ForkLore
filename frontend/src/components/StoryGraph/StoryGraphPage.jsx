@@ -290,6 +290,7 @@ function StoryGraphPage() {
         <Box className={collapsed ? `story-workspace story-workspace-${collapsed}-collapsed` : 'story-workspace'}>
           <Box className="story-editor-column" hidden={collapsed === 'editor'}>
             <NodeEditorPanel 
+              storyId={storyId}
               nodeId={activeNodeId} 
               editor={editor} 
               chapterTitles={chapterTitles} 

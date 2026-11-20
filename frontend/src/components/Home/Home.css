@@ -156,10 +156,39 @@
   text-decoration: none;
 }
 
+.story-card-actions {
+  justify-content: flex-end;
+}
+
 .story-card-description {
   flex-grow: 1;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.story-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.discovery-status {
+  display: flex;
+  justify-content: center;
+  padding: 24px 0;
+}
+
+.tag-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.discovery-search {
+  margin-bottom: 16px;
 }

@@ -36,7 +36,7 @@ public class SecurityConfig {
      * @throws Exception if the security configuration cannot be built
      */
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
                 .cors(Customizer.withDefaults())
                 // Requests authenticate with an Authorization bearer header, not a session cookie.
@@ -46,6 +46,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/users")
                         .permitAll()
+                        // Not public: CollabInternalController requires the X-Internal-Secret header.
+                        .requestMatchers("/internal/collab/**")
+                        .permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html",
                                 "/actuator/health", "/actuator/health/**")
                         .permitAll()
@@ -54,7 +57,7 @@ public class SecurityConfig {
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(Customizer.withDefaults()))
                 .build();
-    }
+        }
 
     /**
      * Configures browser access to the API from the comma-separated allowed frontend origins.

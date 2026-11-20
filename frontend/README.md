@@ -14,6 +14,7 @@ This is the frontend for our branching story application. It is built with React
 1. Install dependencies:
    ```bash
    npm install
+   cd frontend && npm install @hocuspocus/provider@^3.4.4
    ```
 
 2. Start the development server:

@@ -6,8 +6,12 @@ import {
   createEdge,
   createStory,
   createUser,
+  deleteStory,
   deleteNode,
   getGraph,
+  getPublicStories,
+  getTags,
+  setStoryTags,
   getStories,
   login,
   updateNode,
@@ -177,6 +181,8 @@ describe('change username API service', () => {
 // Tests for the change password api service
 describe('change password API service', () => {
   afterEach(() => {
+    setAccessToken(null)
+    localStorage.clear()
     vi.unstubAllGlobals()
   })
 
@@ -195,10 +201,18 @@ describe('change password API service', () => {
   })
 
   it('reports a wrong current password when the server responds with 401', async () => {
+    setAccessToken('valid-token')
+    localStorage.setItem('forklore-auth-session', JSON.stringify({
+      id: 7,
+      username: 'alice',
+      accessToken: 'valid-token',
+    }))
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401 }))
 
     await expect(changePassword(7, { currentPassword: 'wrong', newPassword: 'new-pw' }))
       .rejects.toThrow(/current password is incorrect/i)
+    expect(getAccessToken()).toBe('valid-token')
+    expect(localStorage.getItem('forklore-auth-session')).not.toBeNull()
   })
 
   it('reports a password problem when the server responds with 400', async () => {
@@ -361,9 +375,42 @@ describe('update story API service', () => {
   })
 })
 
+// Tests for the delete story api service
+describe('delete story API service', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('sends a delete for the story', async () => {
+    // A successful delete returns 204 with no body, so the mock has no json method
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 204 })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(deleteStory(7, 3)).resolves.toBeUndefined()
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/users/7/stories/3', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+    })
+  })
+
+  it('reports that only the owner can delete on 403', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }))
+
+    await expect(deleteStory(7, 3)).rejects.toThrow('Only the owner can delete this story.')
+  })
+
+  it('reports a missing story on 404', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }))
+
+    await expect(deleteStory(7, 3)).rejects.toThrow('Story not found.')
+  })
+})
+
 describe('authenticated API requests', () => {
   afterEach(() => {
     setAccessToken(null)
+    localStorage.clear()
     vi.unstubAllGlobals()
   })
 
@@ -381,5 +428,89 @@ describe('authenticated API requests', () => {
       },
     })
     expect(getAccessToken()).toBe('test-token')
+  })
+
+  it('clears the session when a protected API request responds with 401', async () => {
+    setAccessToken('expired-token')
+    localStorage.setItem('forklore-auth-session', JSON.stringify({
+      id: 7,
+      username: 'alice',
+      accessToken: 'expired-token',
+    }))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401 }))
+
+    await expect(getStories(7)).rejects.toThrow('Request failed with status 401.')
+
+    expect(getAccessToken()).toBeNull()
+    expect(localStorage.getItem('forklore-auth-session')).toBeNull()
+  })
+})
+
+// Tests for the public story browse and search request
+describe('getPublicStories', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('asks for the first page by default', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items: [] }) })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await getPublicStories()
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/stories?page=0&size=20')
+  })
+
+  it('sends the page, search text and each tag', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items: [] }) })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await getPublicStories({ page: 2, size: 5, query: ' dragon ', tags: ['fantasy', 'sci-fi'] })
+
+    expect(fetchMock.mock.calls[0][0])
+      .toBe('/api/stories?page=2&size=5&q=dragon&tags=fantasy&tags=sci-fi')
+  })
+})
+
+// Test for loading the tag list
+describe('getTags', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('loads the tags from the tags endpoint', async () => {
+    const tags = [{ id: 1, name: 'fantasy' }]
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => tags })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getTags()).resolves.toEqual(tags)
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/tags')
+  })
+})
+
+// Test for saving a story's tags
+describe('setStoryTags', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('puts the tag names on the story', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: 3 }) })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await setStoryTags(7, 3, ['fantasy', 'horror'])
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/users/7/stories/3/tags', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tags: ['fantasy', 'horror'] }),
+    })
+  })
+
+  it('explains a permission error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }))
+
+    await expect(setStoryTags(7, 3, [])).rejects.toThrow(/permission/i)
   })
 })
