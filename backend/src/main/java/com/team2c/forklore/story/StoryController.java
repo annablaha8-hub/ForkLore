@@ -30,8 +30,12 @@ public class StoryController {
     public record CreateStoryRequest(String title, String description, StoryVisibility visibility) {
     }
 
-    /** JSON body sent by the client when editing a story. All three fields are replaced. */
-    public record UpdateStoryRequest(String title, String description, StoryStatus status) {
+    /**
+     * JSON body sent by the client when editing a story. Title, description and status are
+     * replaced; visibility is optional and left unchanged when omitted.
+     */
+    public record UpdateStoryRequest(String title, String description, StoryStatus status,
+            StoryVisibility visibility) {
     }
 
     /** JSON body sent by the client when setting a story's tags. */
@@ -91,14 +95,15 @@ public class StoryController {
      * @param request the new title, description and status
      * @return the updated story, as seen by the user
      * @throws ResponseStatusException with 404 if the user or story does not exist, 403 if the user
-     *     is not the owner or an editor, or 400 if the title is blank or too long or the status is missing
+     *     is not the owner or an editor or if a non-owner tries to change the visibility, 
+     *     or 400 if the title is blank or too long or the status is missing
      */
     @PutMapping("/{storyId}")
     public StorySummary update(@PathVariable Long userId, @PathVariable Long storyId,
             @RequestBody UpdateStoryRequest request, @AuthenticationPrincipal Jwt jwt) {
         return storyService.update(currentUser.requireMatchingId(userId, jwt), storyId,
-                request.title(), request.description(),
-                request.status());
+                request.title(), request.description(), request.status(),
+                request.visibility());
     }
 
     /**
