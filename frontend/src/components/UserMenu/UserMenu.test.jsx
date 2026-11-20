@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../../auth/context'
 import UserMenu from './UserMenu'
@@ -23,8 +23,7 @@ describe('UserMenu', () => {
     expect(setUser).toHaveBeenCalledWith(null)
   })
 
-  // Test for opening the change password dialog from the account menu
-  it('opens the change password dialog from the account menu', async () => {
+  it('does not show account settings actions in the profile menu', () => {
     render(
       <AuthContext.Provider value={{ user: { id: 7, username: 'alice' }, setUser: vi.fn() }}>
         <MemoryRouter>
@@ -34,25 +33,28 @@ describe('UserMenu', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: /open account menu/i }))
-    fireEvent.click(screen.getByRole('menuitem', { name: /change password/i }))
 
-    expect(await screen.findByLabelText(/current password/i)).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /change password/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /logout/i })).toBeInTheDocument()
   })
 
-  // Test for opening the change username dialog from the account menu
-  it('opens the change username dialog from the account menu', async () => {
+  it('navigates to settings from the profile menu while keeping logout available', () => {
     render(
       <AuthContext.Provider value={{ user: { id: 7, username: 'alice' }, setUser: vi.fn() }}>
         <MemoryRouter>
-          <UserMenu />
+          <Routes>
+            <Route path="/" element={<UserMenu />} />
+            <Route path="/settings" element={<p>settings page</p>} />
+          </Routes>
         </MemoryRouter>
       </AuthContext.Provider>,
     )
 
     fireEvent.click(screen.getByRole('button', { name: /open account menu/i }))
-    fireEvent.click(screen.getByRole('menuitem', { name: /change username/i }))
+    expect(screen.getByRole('menuitem', { name: /logout/i })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
 
-    expect(await screen.findByLabelText(/new username/i)).toBeInTheDocument()
+    expect(screen.getByText('settings page')).toBeInTheDocument()
   })
-  
 })
