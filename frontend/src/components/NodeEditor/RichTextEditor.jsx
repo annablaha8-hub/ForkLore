@@ -3,6 +3,10 @@ import FormatItalicIcon from '@mui/icons-material/FormatItalic'
 import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted'
 import FormatListNumberedIcon from '@mui/icons-material/FormatListNumbered'
 import { Box, ToggleButton } from '@mui/material'
+import Collaboration from '@tiptap/extension-collaboration'
+import { HocuspocusProvider } from '@hocuspocus/provider'
+import { Doc } from 'yjs'
+import { getAccessToken } from '../../auth/accessToken'
 import { Markdown } from '@tiptap/markdown'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -10,35 +14,46 @@ import { useEffect, useRef, useState } from 'react'
 
 import './NodeEditor.css'
 
-// Underline and links cannot be written in Markdown, so they are left out of the editor.
-const extensions = [StarterKit.configure({ underline: false, link: false }), Markdown]
-
 /**
- * Rich-text box for a chapter. The text goes in and out as Markdown.
- * It reads value only when it first appears, so give it a new key to show different text.
+ * Rich-text box for a chapter, shared live with the other people editing it.
+ * The text goes in and out as Markdown. It reads value only when it first appears, so give it a
+ * new key to show different text.
  *
  * @param value the Markdown to start with
  * @param onChange called with the new Markdown after every edit
  * @param label accessible name of the text area
  * @param readOnly whether the editor should be read-only
+ * @param storyId the story the chapter belongs to
+ * @param nodeId the chapter being edited
  */
-function RichTextEditor({ value, onChange, label = 'Chapter text', readOnly = false }) {
-  // The editor owns the text once it is open, so later values from the parent are ignored.
-  const [initialValue] = useState(value)
-  const lastReported = useRef(initialValue.trimEnd())
+function RichTextEditor({
+  value = '',
+  onChange,
+  label = 'Chapter text',
+  readOnly = false,
+  storyId,
+  nodeId,
+}) {
+  // The shared document. It is never destroyed on cleanup: React StrictMode mounts, cleans up and
+  // mounts again in development, so a document destroyed by cleanup would be reused dead.
+  const [ydoc] = useState(() => new Doc())
+  const isInitialized = useRef(false)
+  const latestValue = useRef(value)
+
   const editor = useEditor({
-    extensions,
-    content: initialValue,
-    contentType: 'markdown',
+    extensions: [
+      // Underline and links cannot be written in Markdown, so they are left out of the editor.
+      StarterKit.configure({
+        underline: false,
+        link: false,
+        undoRedo: false,
+      }),
+      Markdown,
+      Collaboration.configure({
+        document: ydoc,
+      }),
+    ],
     editable: !readOnly,
-    // The editor keeps an empty paragraph after a final heading or list; it is not part of the text.
-    onUpdate: ({ editor: updated }) => {
-      const markdown = updated.getMarkdown().trimEnd()
-      if (markdown !== lastReported.current) {
-        lastReported.current = markdown
-        onChange(markdown)
-       }
-    },
     editorProps: {
       attributes: {
         role: 'textbox',
@@ -47,9 +62,60 @@ function RichTextEditor({ value, onChange, label = 'Chapter text', readOnly = fa
         class: 'rich-text-content',
       },
     },
+    onUpdate: ({ editor }) => {
+      if (!isInitialized.current) return
+
+      onChange?.(editor.getMarkdown().trimEnd())
+    },
   })
 
-  // The role can arrive after the editor was created, so keep editable in step with it.
+  useEffect(() => {
+    latestValue.current = value
+  }, [value])
+
+  // Connect to the collaboration server, and fill an empty document with the saved Markdown once
+  // it has synchronized. The connection is created here and destroyed by the cleanup, so each
+  // mount, including StrictMode's second one, gets its own live connection.
+  useEffect(() => {
+    if (!editor) return undefined
+
+    const provider = new HocuspocusProvider({
+      url: import.meta.env.VITE_COLLAB_URL ?? 'ws://localhost:1234',
+      name: `story-${storyId}-node-${nodeId}`,
+      document: ydoc,
+      token: () => getAccessToken(),
+      onAuthenticationFailed: () => {
+        // TODO: display an access/authentication error
+      },
+    })
+
+    const initializeDocument = () => {
+      const fragment = ydoc.getXmlFragment('default')
+
+      // Only initialize an empty document with the existing Markdown.
+      if (fragment.length === 0 && latestValue.current) {
+        editor.commands.setContent(latestValue.current, {
+          contentType: 'markdown',
+          emitUpdate: false,
+        })
+      }
+
+      isInitialized.current = true
+    }
+
+    provider.on('synced', initializeDocument)
+
+    // Handle the case where synchronization finished before the listener was added.
+    if (provider.synced) {
+      initializeDocument()
+    }
+
+    return () => {
+      provider.off('synced', initializeDocument)
+      provider.destroy()
+    }
+  }, [editor, ydoc, storyId, nodeId])
+
   useEffect(() => {
     editor?.setEditable(!readOnly)
   }, [editor, readOnly])

@@ -32,18 +32,21 @@ Writters, authors and anyone who wants to collaborate with others to produce lit
 ```mermaid
 flowchart RL
 subgraph Front End
-    A(React Java)
+    A(React)
+    T(TipTap Editor)
 end
-    
+
 subgraph Back End
-    B(Java: SpringBoot)
+    B(Java: Spring Boot)
+    H(Node.js: Hocuspocus)
 end
-    
+
 subgraph Database
     C[(MySQL)]
 end
 
-A <-->|HTTP| B
+A <-->|HTTP / REST API| B
+A <-->|WebSocket / Yjs| H
 B <--> C
 ```
 
@@ -68,7 +71,7 @@ created/updated from entities (`spring.jpa.hibernate.ddl-auto=update`).
 - Campus VPN connected (required for SSH to the VM)
 - Docker and Docker Compose
 - Your CS login, and access to the team VM (`<your-cs-login>@cs506x2c.cs.wisc.edu`)
-- The database password 
+- The database password and collaboration secret
 
 ### One-time setup
 
@@ -85,9 +88,12 @@ created/updated from entities (`spring.jpa.hibernate.ddl-auto=update`).
    | `MYSQL_USER` | shared user for db|
    | `MYSQL_PASSWORD` | the shared app-user password (from the team lead) |
    | `JWT_SECRET` | Base64-encoded random secret with at least 32 bytes |
+   | `COLLAB_SECRET` | Base64-encoded random secret with at least 32 bytes |
 
 Generate a signing secret with `openssl rand -base64 32` and put its output in `.env` as
 `JWT_SECRET`. Do not commit or share the secret. The backend uses it to sign HS256 access tokens; changing it invalidates tokens signed with the previous value. Tokens expire after 15 minutes by default. `JWT_ISSUER` and `JWT_EXPIRATION` can optionally override the defaults (`forklore` and`PT15M`).
+
+Do the same thing for `COLLAB_SECRET`. This is what allows the Spring Boot backend and Hocuspocus collaboration server to trust each other.
 
 
 After login, send the returned token on protected API requests using
@@ -502,17 +508,13 @@ deactivate Java Spring Boot Backend
 [Style Guide & Conventions](STYLE.md)
 
 
-### Running the application
+### Running the application locally
 
 1. Open docker desktop
-2. docker compose 
+2. Start the database and the backend (terminal 1):
 ```
 cp .env.example .env          # then edit the passwords, skip if already done
-docker compose up -d db       # start MySQL on localhost:3306
-set -a; source .env; set +a   # to make sure local vars updated correctly
-export DB_URL="jdbc:mysql://localhost:3306/${MYSQL_DATABASE}"
-export DB_USER="$MYSQL_USER"
-export DB_PASSWORD="$MYSQL_PASSWORD"
+docker compose -f compose.yaml -f compose.local.yaml up --build # runs backend and collab server, uses a local MySQL db
 cd backend && ./gradlew bootRun
 ```
 
@@ -528,11 +530,12 @@ docker compose down -v
 bash seed.sh
 ```
 
-4. navigate to the `/frontend` folder and run the following commands
+4. navigate to the `/frontend` folder and run the following commands (terminal 3):
 
 ```
-npm install # to install dependencies if needed
-npm run dev # this will run the server
+cd frontend
+npm install
+npm run dev
 ```
 You should get output that looks like this:
 
@@ -554,8 +557,8 @@ $ npm run dev
 6. Login with the following credentials
 
 ```
-testuser
-TestPassword123!
+alice
+demo1234
 ```
 
 #### Troubleshooting the application

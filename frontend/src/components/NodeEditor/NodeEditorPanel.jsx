@@ -11,16 +11,17 @@ import './NodeEditor.css'
  * Every choice that leads into the chapter is listed above the title, each with its own editable
  * branch text. The opening chapter has none.
  *
+ * @param storyId the story being edited
  * @param nodeId the chapter being edited
  * @param editor the object returned by useNodeEditor for this chapter
  * @param chapterTitles the title of each chapter in the story, keyed by id, to name where each
  *   choice comes from
  * @param readOnly whether the editor should be read-only
  */
-function NodeEditorPanel({ nodeId, editor, chapterTitles = {}, readOnly = false }) {
+function NodeEditorPanel({ storyId, nodeId, editor, chapterTitles = {}, readOnly = false }) {
   const {
-    isLoading, loadError, title, content, branches, setTitle, setContent, setLabel,
-    isDirty, isValid, bytes, isSaving, saveError, save,
+    isLoading, loadError, title, content, branches, setTitle, setLabel,
+    isDirty, isValid, bytes, isSaving, saveError, save, setContent
   } = editor
 
   if (isLoading) {
@@ -118,7 +119,14 @@ function NodeEditorPanel({ nodeId, editor, chapterTitles = {}, readOnly = false 
         onChange={(event) => setTitle(event.target.value)}
         slotProps={{ input: { 'aria-label': 'Chapter title' } }}
       />
-      <RichTextEditor key={nodeId} value={content} onChange={setContent} readOnly={readOnly} />
+      <RichTextEditor
+        key={nodeId}
+        storyId={storyId}
+        nodeId={nodeId}
+        value={content}
+        onChange={setContent}
+        readOnly={readOnly}
+      />
       {isOverLimit && (
         <p role="alert" className="node-editor-error">
           This chapter is too long to save. Shorten it by {(bytes - MAX_CONTENT_BYTES).toLocaleString()} bytes.

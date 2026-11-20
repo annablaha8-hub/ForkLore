@@ -79,7 +79,9 @@ export function useNodeEditor(storyId, nodeId, edges = NO_EDGES, { onNodeSaved, 
     [draft, edges, saved],
   )
   const isDirty = draft != null && (
-    draft.title !== saved.title || draft.content !== saved.content || changedEdges.length > 0
+    draft.title !== saved.title
+    || draft.content !== saved.content
+    || changedEdges.length > 0
   )
   const bytes = draft ? contentBytes(draft.content) : 0
   const isValid = draft != null
@@ -124,14 +126,21 @@ export function useNodeEditor(storyId, nodeId, edges = NO_EDGES, { onNodeSaved, 
     setSaveState({ key, isSaving: true, error: '' })
     try {
       if (chapterChanged) {
-        const updated = await updateNode(storyId, nodeId, { actorId,title: sent.title, content: sent.content })
+        const updated = await updateNode(storyId, nodeId, {
+          actorId,
+          title: sent.title,
+          content: sent.content,
+        })
         setLoaded((current) => (current?.key === key
           ? { key, saved: { title: updated.title, content: updated.content }, error: '' }
           : current))
         onNodeSaved?.(updated)
       }
       for (const edge of changedEdges) {
-        const updated = await updateEdge(storyId, edge.id, { actorId,label: sent.labels[edge.id] })
+        const updated = await updateEdge(storyId, edge.id, {
+          actorId,
+          label: sent.labels[edge.id],
+        })
         onEdgeSaved?.(updated)
       }
       // Keep anything typed while the requests ran; clear the draft only if it was what we sent.
