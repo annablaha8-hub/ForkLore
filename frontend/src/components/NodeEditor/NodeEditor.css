@@ -250,3 +250,43 @@
   color: #d32f2f;
   font-size: 0.875rem;
 }
+
+/* Who else is editing, at the right end of the toolbar. */
+.rich-text-toolbar-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+
+.editing-collaborators {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Other editors' cursors. The color and name come from each user's awareness state. */
+.collaboration-carets__caret {
+  position: relative;
+  margin-left: -1px;
+  margin-right: -1px;
+  border-left: 1px solid;
+  border-right: 1px solid;
+  word-break: normal;
+  pointer-events: none;
+}
+
+.collaboration-carets__label {
+  position: absolute;
+  top: -1.4em;
+  left: -1px;
+  padding: 0.1rem 0.3rem;
+  border-radius: 3px 3px 3px 0;
+  color: #fff;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+}

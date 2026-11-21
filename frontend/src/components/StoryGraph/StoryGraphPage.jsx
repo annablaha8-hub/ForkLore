@@ -293,6 +293,7 @@ function StoryGraphPage() {
               editor={editor} 
               chapterTitles={chapterTitles} 
               readOnly={!canEdit} 
+              username={user?.username}
             />
           </Box>
           <PanelDivider
