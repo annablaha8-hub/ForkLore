@@ -101,11 +101,12 @@ export function setStoryTags(userId, storyId, tags) {
   })
 }
 
-// This function changes a story's title, description and status and returns the updated story
-export function updateStory(userId, storyId, { title, description, status }) {
+// This function changes a story's title, description and status, and optionally its visibility
+// (owner only), and returns the updated story. A visibility of undefined leaves it unchanged.
+export function updateStory(userId, storyId, { title, description, status, visibility }) {
   return request(`/api/users/${userId}/stories/${storyId}`, {
     method: 'PUT',
-    body: JSON.stringify({ title, description, status }),
+    body: JSON.stringify({ title, description, status, visibility }),
   }, {
     400: 'Please enter a title of at most 1000 characters.',
     403: 'You do not have permission to edit this story.',

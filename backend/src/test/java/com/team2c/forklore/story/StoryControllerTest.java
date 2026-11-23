@@ -356,5 +356,65 @@ class StoryControllerTest {
                 .andExpect(status().isNotFound());
     }
 
+    /** The owner can switch a story between private and public, and it is stored. */
+    @Test
+    void ownerChangesVisibility() throws Exception {
+        Long id = storyIdByTitle("Alice story");
+
+        updateStory(alice.getId(), id,
+                "{\"title\":\"Alice story\",\"status\":\"DRAFT\",\"visibility\":\"PUBLIC\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.visibility").value("PUBLIC"));
+        assertEquals(StoryVisibility.PUBLIC, stories.findById(id).orElseThrow().getVisibility());
+
+        updateStory(alice.getId(), id,
+                "{\"title\":\"Alice story\",\"status\":\"DRAFT\",\"visibility\":\"PRIVATE\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.visibility").value("PRIVATE"));
+        assertEquals(StoryVisibility.PRIVATE, stories.findById(id).orElseThrow().getVisibility());
+    }
+
+    /** Leaving visibility out of the request keeps the current value. */
+    @Test
+    void visibilityIsKeptWhenOmitted() throws Exception {
+        Story open = stories.saveAndFlush(
+                new Story(carol.getId(), "Open", null, StoryVisibility.PUBLIC));
+
+        updateStory(carol.getId(), open.getId(), "{\"title\":\"Open 2\",\"status\":\"DRAFT\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.visibility").value("PUBLIC"));
+    }
+
+    /** An editor who is not the owner cannot change visibility, and nothing is saved. */
+    @Test
+    void editorCannotChangeVisibility() throws Exception {
+        Long id = storyIdByTitle("Bob story");
+
+        updateStory(alice.getId(), id,
+                "{\"title\":\"Renamed\",\"status\":\"DRAFT\",\"visibility\":\"PUBLIC\"}")
+                .andExpect(status().isForbidden());
+
+        Story reloaded = stories.findById(id).orElseThrow();
+        assertEquals(StoryVisibility.PRIVATE, reloaded.getVisibility());
+        assertEquals("Bob story", reloaded.getTitle());
+    }
+
+    /** An editor may still edit when the visibility they send is the current one. */
+    @Test
+    void editorCanEditWhenVisibilityIsUnchanged() throws Exception {
+        updateStory(alice.getId(), storyIdByTitle("Bob story"),
+                "{\"title\":\"By alice\",\"status\":\"DRAFT\",\"visibility\":\"PRIVATE\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("editor"));
+    }
+
+    /** A visibility that does not exist is a 400. */
+    @Test
+    void rejectsUnknownVisibility() throws Exception {
+        updateStory(alice.getId(), storyIdByTitle("Alice story"),
+                "{\"title\":\"Ok\",\"status\":\"DRAFT\",\"visibility\":\"NOPE\"}")
+                .andExpect(status().isBadRequest());
+    }
+
 }
 

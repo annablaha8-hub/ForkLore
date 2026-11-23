@@ -4,12 +4,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../../auth/context'
 import StoryDialog from './StoryDialog'
 
-const story = { id: 3, title: 'Tale', description: 'About', status: 'DRAFT', role: 'owner' }
+const story = {
+  id: 3, title: 'Tale', description: 'About', status: 'DRAFT', visibility: 'PRIVATE', role: 'owner',
+}
 const availableTags = [
   { id: 1, name: 'fantasy' },
   { id: 2, name: 'horror' },
   { id: 3, name: 'mystery' },
 ]
+
+// Opens the visibility select and picks the named option
+async function pickVisibility(name) {
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: /visibility/i }))
+  fireEvent.click(await screen.findByRole('option', { name }))
+}
 
 // Stubs fetch so the tag list answers with availableTags and every other request is answered by
 // reply(url, options), which returns { ok, status, body }. Returns the mock to inspect the calls.
@@ -96,14 +104,14 @@ describe('StoryDialog', () => {
   })
 
   describe('editing a story', () => {
-    it('starts with the story current values and shows the status, not the visibility', () => {
-      renderDialog({ story })
+    it('starts with the story current values and shows the status and the visibility', () => {
+      renderDialog({ story: { ...story, visibility: 'PUBLIC' } })
 
       expect(screen.getByRole('heading', { name: 'Edit Story' })).toBeInTheDocument()
       expect(screen.getByLabelText(/title/i)).toHaveValue('Tale')
       expect(screen.getByLabelText(/description/i)).toHaveValue('About')
       expect(screen.getByRole('combobox', { name: /status/i })).toBeInTheDocument()
-      expect(screen.queryByRole('combobox', { name: /visibility/i })).not.toBeInTheDocument()
+      expect(screen.getByRole('combobox', { name: /visibility/i })).toHaveTextContent('Public')
     })
 
     it('saves the changes, reports the story and closes', async () => {
@@ -132,6 +140,93 @@ describe('StoryDialog', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(/permission/i)
       expect(onSaved).not.toHaveBeenCalled()
       expect(onClose).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('choosing visibility', () => {
+    it('creates a public story when Public is chosen', async () => {
+      const created = { id: 9, title: 'Tale', role: 'owner', visibility: 'PUBLIC' }
+      const fetchMock = stubFetch(() => ({ body: created }))
+      const { onSaved } = renderDialog()
+
+      fireEvent.change(screen.getByLabelText(/title/i), { target: { value: 'Tale' } })
+      await pickVisibility('Public')
+      fireEvent.click(screen.getByRole('button', { name: /^create$/i }))
+
+      await waitFor(() => expect(onSaved).toHaveBeenCalledWith(created))
+      expect(fetchMock).toHaveBeenCalledWith('/api/users/7/stories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Tale', description: '', visibility: 'PUBLIC' }),
+      })
+    })
+
+    it('lets the owner change an existing story from private to public', async () => {
+      const updated = { ...story, visibility: 'PUBLIC' }
+      const fetchMock = stubFetch(() => ({ body: updated }))
+      const { onClose, onSaved } = renderDialog({ story })
+
+      await pickVisibility('Public')
+      fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+
+      await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated))
+      expect(onClose).toHaveBeenCalled()
+      expect(fetchMock).toHaveBeenCalledWith('/api/users/7/stories/3', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: 'Tale', description: 'About', status: 'DRAFT', visibility: 'PUBLIC',
+        }),
+      })
+    })
+
+    it('lets the owner make a public story private again', async () => {
+      const fetchMock = stubFetch(() => ({ body: { ...story, visibility: 'PRIVATE' } }))
+      renderDialog({ story: { ...story, visibility: 'PUBLIC' } })
+
+      await pickVisibility('Private')
+      fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+
+      await waitFor(() => expect(writeCalls(fetchMock)).toHaveLength(1))
+      expect(JSON.parse(writeCalls(fetchMock)[0][1].body).visibility).toBe('PRIVATE')
+    })
+
+    it('does not send the visibility when it was not changed', async () => {
+      const fetchMock = stubFetch(() => ({ body: story }))
+      renderDialog({ story })
+
+      fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+
+      await waitFor(() => expect(writeCalls(fetchMock)).toHaveLength(1))
+      expect(JSON.parse(writeCalls(fetchMock)[0][1].body)).not.toHaveProperty('visibility')
+    })
+
+    it('explains what each visibility means for the discover page', async () => {
+      stubFetch(() => ({ body: {} }))
+      renderDialog({ story })
+
+      expect(screen.getByText(/private stories never appear/i)).toBeInTheDocument()
+      await pickVisibility('Public')
+      expect(screen.getByText(/only while their status is published/i)).toBeInTheDocument()
+    })
+
+    it('hides the visibility from an editor, who cannot change it', () => {
+      stubFetch(() => ({ body: {} }))
+      renderDialog({ story: { ...story, role: 'editor' } })
+
+      expect(screen.queryByRole('combobox', { name: /visibility/i })).not.toBeInTheDocument()
+      expect(screen.getByRole('combobox', { name: /status/i })).toBeInTheDocument()
+    })
+
+    it('shows the server error when the visibility change is refused', async () => {
+      stubFetch(() => ({ ok: false, status: 403 }))
+      const { onSaved } = renderDialog({ story })
+
+      await pickVisibility('Public')
+      fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/permission/i)
+      expect(onSaved).not.toHaveBeenCalled()
     })
   })
 
