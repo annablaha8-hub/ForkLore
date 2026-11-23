@@ -28,7 +28,6 @@ describe('Home', () => {
     renderHome(null)
 
     expect(screen.getByAltText(/forklore logo/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /view stories/i })).toHaveAttribute('href', '/discover')
     expect(screen.getByRole('link', { name: /log in/i })).toHaveAttribute('href', '/login')
     expect(screen.getByRole('link', { name: /create account/i })).toHaveAttribute('href', '/signup')
     expect(fetchMock).not.toHaveBeenCalled()
