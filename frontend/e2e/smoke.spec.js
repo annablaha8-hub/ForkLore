@@ -9,14 +9,20 @@ async function login(page, username = 'alice') {
   await page.getByLabel('Username').fill(username)
   await page.getByRole('textbox', { name: 'Password' }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Login', exact: true }).click()
-  await expect(page.getByRole('heading', { name: `Welcome ${username}` })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'My stories' })).toBeVisible()
+}
+
+async function openDiscovery(page) {
+  await page.getByRole('link', { name: 'Discover' }).click()
+  await expect(page.getByRole('heading', { name: 'Discover stories' })).toBeVisible()
 }
 
 const storyHeading = (page, title) => page.getByRole('heading', { name: title, level: 3 })
 
-test('logs in and lands on discovery', async ({ page }) => {
+test('logs in to My stories and can open discovery', async ({ page }) => {
   await login(page)
-  await expect(page.getByRole('heading', { name: 'Discover stories' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'My stories' })).toBeVisible()
+  await openDiscovery(page)
   await expect(storyHeading(page, 'The Lighthouse Keeper')).toBeVisible()
   // Only public, published stories are listed (seeded: public draft, archived and private stories)
   await expect(storyHeading(page, 'Hidden Draft Fantasy')).toHaveCount(0)
@@ -32,6 +38,7 @@ test('loads more stories', async ({ page }) => {
     return route.continue({ url: url.toString() })
   })
   await login(page)
+  await openDiscovery(page)
 
   const cards = page.getByRole('heading', { level: 3 })
   await expect(cards).toHaveCount(2)
@@ -41,6 +48,7 @@ test('loads more stories', async ({ page }) => {
 
 test('filters discovery by tag', async ({ page }) => {
   await login(page)
+  await openDiscovery(page)
   await expect(storyHeading(page, 'The Lighthouse Keeper')).toBeVisible()
 
   await page.getByRole('group', { name: 'Filter by tag' }).getByRole('button', { name: 'fantasy' }).click()
@@ -54,6 +62,7 @@ test('filters discovery by tag', async ({ page }) => {
 
 test('searches discovery by title', async ({ page }) => {
   await login(page)
+  await openDiscovery(page)
   await page.getByLabel('Search stories').fill('Kepler')
 
   await expect(page).toHaveURL(/q=Kepler/)
@@ -87,7 +96,6 @@ test('creates a story with tags', async ({ page }) => {
 
 test('opens My stories with the seeded stories', async ({ page }) => {
   await login(page)
-  await page.getByRole('link', { name: 'My stories' }).click()
 
   await expect(page.getByRole('heading', { name: 'My stories' })).toBeVisible()
   await expect(storyHeading(page, 'The Lighthouse Keeper')).toBeVisible()

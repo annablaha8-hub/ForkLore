@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext } from '../../auth/context'
@@ -80,6 +80,24 @@ describe('Discovery', () => {
     expect(within(screen.getByRole('button', { name: /the dragon keep/i })).getByText('fantasy'))
       .toBeInTheDocument()
     expect(screen.queryByLabelText(/loading stories/i)).not.toBeInTheDocument()
+  })
+
+  it('sends a logged-out visitor from discovery to the home page', () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <AuthContext.Provider value={{ user: null, setUser: vi.fn() }}>
+        <MemoryRouter initialEntries={['/discover']}>
+          <Routes>
+            <Route path="/discover" element={<Discovery />} />
+            <Route path="/" element={<p>home page</p>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+
+    expect(screen.getByText('home page')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('shows a story viewer coming soon popup when a card is clicked', async () => {

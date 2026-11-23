@@ -55,7 +55,7 @@ test('restores a persisted session when the app is mounted after a refresh', asy
   }))
   const fetchMock = vi.fn((url) => Promise.resolve({
     ok: true,
-    json: async () => url === '/api/tags'
+    json: async () => url === '/api/tags' || url === '/api/users/7/stories'
       ? []
       : { items: [], page: 0, size: 12, totalPages: 0 },
   }))
@@ -63,11 +63,11 @@ test('restores a persisted session when the app is mounted after a refresh', asy
 
   render(<App />)
 
-  expect(await screen.findByText('Welcome alice')).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'My stories' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /open account menu/i })).toBeInTheDocument()
   expect(getAccessToken()).toBe('test-token')
   expect(fetchMock).toHaveBeenCalledWith(
-    '/api/stories?page=0&size=12',
+    '/api/users/7/stories',
     expect.objectContaining({
       headers: expect.objectContaining({
         'Content-Type': 'application/json',
@@ -126,8 +126,10 @@ test('welcomes the user after login and returns to the logged-out home after log
   })
   fireEvent.click(screen.getByRole('button', { name: /^login$/i }))
 
-  // After login the landing page is discovery; the user's own stories are one click away
-  expect(await screen.findByText('Welcome alice')).toBeInTheDocument()
+  // After login the user lands on My stories; Discover remains available in the header
+  expect(await screen.findByRole('heading', { name: 'My stories' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('link', { name: 'Discover' }))
+  expect(await screen.findByRole('heading', { name: /discover stories/i })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('link', { name: 'My stories' }))
   expect(await screen.findByRole('heading', { name: 'My stories' })).toBeInTheDocument()
   expect(fetchMock).toHaveBeenCalledWith('/api/users/7/stories', {

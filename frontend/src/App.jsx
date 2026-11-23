@@ -2,6 +2,7 @@ import { CssBaseline, ThemeProvider } from '@mui/material'
 import {BrowserRouter, Route, Routes} from 'react-router'
 import './App.css'
 import { AuthProvider } from './auth/AuthContext'
+import Discovery from './components/Discovery/Discovery'
 import Home from './components/Home/Home'
 import Login from './components/Login/Login'
 import MyStories from './components/MyStories/MyStories'
@@ -20,6 +21,7 @@ function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/my-stories" element={<MyStories />} />
+            <Route path="/discover" element={<Discovery />} />
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<SignUp />} />
             <Route path="/stories/:storyId" element={<StoryGraphPage />} />

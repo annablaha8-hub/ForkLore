@@ -572,7 +572,7 @@ The Playwright smoke tests are small end-to-end tests that drive a real browser 
 
 - **Tests** live in `frontend/e2e/smoke.spec.js`; config is `frontend/playwright.config.js` (Chromium only, `baseURL` `http://localhost:5173`).
 - **The stack:** MySQL and the Spring Boot backend run in Docker (`compose.local.yaml`), seeded by `database/seed.sh`. Playwright starts the Vite dev server itself (`webServer` in the config), and Vite proxies `/api` to the backend on port 8080.
-- **What is covered:** log in and land on discovery (only public, published stories show), load more, tag filter, search, create a story with tags, and My stories.
+- **What is covered:** log in and land on My stories, open discovery (only public, published stories show), load more, tag filter, search, and create a story with tags.
 - **Independent tests:** every test logs in through the UI as the seeded user `alice` (password `demo1234`; `bob` and `carol` also exist). The access token only lives in memory, so there is no saved login state. Tests only read seed data or create stories with unique titles, so they can run in any order or in parallel.
 - **Selectors** use roles and labels (there are no `data-testid` attributes), e.g. `getByRole('button', { name: 'fantasy' })`.
 - **Vitest ignores `e2e/`**; unit tests still run with `npm test`.
