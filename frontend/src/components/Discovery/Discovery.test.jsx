@@ -26,9 +26,15 @@ const availableTags = [
   { id: 2, name: 'horror' },
 ]
 
-// Shows the current URL search so tests can check what the page put there
+// Shows the current URL so tests can check what the page put there and where a card leads
 function SearchProbe() {
-  return <p data-testid="search">{useLocation().search}</p>
+  const location = useLocation()
+  return (
+    <>
+      <p data-testid="search">{location.search}</p>
+      <p data-testid="path">{location.pathname}</p>
+    </>
+  )
 }
 
 // Renders the discovery page for alice, starting at the given URL
@@ -77,21 +83,21 @@ describe('Discovery', () => {
     expect(await screen.findByText('The Dragon Keep')).toBeInTheDocument()
     expect(screen.getByText('A castle under siege')).toBeInTheDocument()
     expect(screen.getByText('by bob')).toBeInTheDocument()
-    expect(within(screen.getByRole('button', { name: /the dragon keep/i })).getByText('fantasy'))
+    expect(within(screen.getByRole('link', { name: /the dragon keep/i })).getByText('fantasy'))
       .toBeInTheDocument()
     expect(screen.queryByLabelText(/loading stories/i)).not.toBeInTheDocument()
   })
 
-  it('shows a story viewer coming soon popup when a card is clicked', async () => {
+  it('opens the story viewer when the card itself is clicked', async () => {
     stubFetch(pageOf([dragonStory]))
     renderDiscovery()
 
-    fireEvent.click(await screen.findByRole('button', { name: /the dragon keep/i }))
+    const card = await screen.findByRole('link', { name: /the dragon keep/i })
+    expect(card).toHaveAttribute('href', '/stories/1/read')
+    expect(within(card).queryByRole('button')).not.toBeInTheDocument()
 
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Story viewer coming soon')
-    fireEvent.click(screen.getByRole('button', { name: /close/i }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.getByTestId('search')).toBeEmptyDOMElement()
+    fireEvent.click(card)
+    expect(screen.getByTestId('path')).toHaveTextContent('/stories/1/read')
   })
 
   it('asks for the first page of public stories', async () => {
