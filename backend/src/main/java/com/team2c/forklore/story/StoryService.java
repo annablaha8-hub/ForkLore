@@ -113,7 +113,7 @@ public class StoryService {
         return StorySummary.of(saved, "owner");
     }
 
-    /**
+        /**
      * Updates an existing story.
      *
      * @param userId the user's id
@@ -121,16 +121,19 @@ public class StoryService {
      * @param requestedTitle the requested title for the story
      * @param description the story's description
      * @param status the story's status
+     * @param requestedVisibility the new visibility, or null to leave it unchanged; only the
+     *     owner may change it
      * @return the updated story summary
      */
     @Transactional
     public StorySummary update(Long userId, Long storyId, String requestedTitle,
-            String description, StoryStatus status) {
+            String description, StoryStatus status, StoryVisibility requestedVisibility) {
         if (!users.existsById(userId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
         }
         Story story = authorization.requireEditAccess(storyId, userId);
-        String role = story.getOwnerId().equals(userId) ? "owner" : "editor";
+        boolean isOwner = story.getOwnerId().equals(userId);
+        String role = isOwner ? "owner" : "editor";
 
         String title = requestedTitle == null ? "" : requestedTitle.strip();
         if (title.isEmpty() || title.length() > MAX_TITLE_LENGTH || status == null) {
@@ -138,8 +141,17 @@ public class StoryService {
                     "Title and status are required, and the title must be at most "
                             + MAX_TITLE_LENGTH + " characters");
         }
+        boolean visibilityChanges = requestedVisibility != null
+                && requestedVisibility != story.getVisibility();
+        if (visibilityChanges && !isOwner) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only the owner can change a story's visibility");
+        }
 
         story.edit(title, description, status);
+        if (visibilityChanges) {
+            story.setVisibility(requestedVisibility);
+        }
         return StorySummary.of(stories.saveAndFlush(story), role);
     }
 

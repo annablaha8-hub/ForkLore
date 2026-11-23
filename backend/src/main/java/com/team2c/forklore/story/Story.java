@@ -194,6 +194,18 @@ public class Story {
         this.status = status;
     }
 
+    /**
+     * Changes who can find the story.
+     *
+     * @param visibility the new visibility, never null
+     */
+    public void setVisibility(StoryVisibility visibility) {
+        if (visibility == null) {
+            throw new IllegalArgumentException("A story must have a visibility.");
+        }
+        this.visibility = visibility;
+    }
+
     /** Hands the story to another user. The controller is responsible for demoting the old owner. */
     public void transferOwnership(Long newOwnerId) {
         if (newOwnerId == null) {
