@@ -62,6 +62,13 @@ CREATE TABLE tags (
     name VARCHAR(50) NOT NULL UNIQUE
 );
 
+INSERT IGNORE INTO tags (name) VALUES
+    ('fantasy'),
+    ('mystery'),
+    ('sci-fi'),
+    ('horror'),
+    ('romance');
+
 CREATE TABLE story_tags (
     story_id BIGINT NOT NULL,
     tag_id BIGINT NOT NULL,
