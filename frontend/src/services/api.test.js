@@ -6,14 +6,17 @@ import {
   createEdge,
   createStory,
   createUser,
+  deleteBookmark,
   deleteStory,
   deleteNode,
+  getBookmark,
   getGraph,
   getPublicStories,
   getTags,
   setStoryTags,
   getStories,
   login,
+  saveBookmark,
   updateNode,
   updateStory,
 } from './api'
@@ -421,6 +424,88 @@ describe('delete story API service', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }))
 
     await expect(deleteStory(7, 3)).rejects.toThrow('Story not found.')
+  })
+})
+
+// Tests for the bookmark api service
+describe('bookmark API service', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('loads the bookmark for a story', async () => {
+    const bookmark = { storyId: 3, nodeId: 2, blockIndex: 1, charOffset: 12 }
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => bookmark,
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getBookmark(3)).resolves.toEqual(bookmark)
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/3/bookmark', {
+      headers: { 'Content-Type': 'application/json' },
+    })
+  })
+
+  it('returns null when the story has no bookmark', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 204 }))
+
+    await expect(getBookmark(3)).resolves.toBeNull()
+  })
+
+  it('saves the bookmark on a line', async () => {
+    const bookmark = { storyId: 3, nodeId: 2, blockIndex: 1, charOffset: 12 }
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => bookmark,
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(saveBookmark(3, { nodeId: 2, blockIndex: 1, charOffset: 12 }))
+      .resolves.toEqual(bookmark)
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/3/bookmark', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nodeId: 2, blockIndex: 1, charOffset: 12 }),
+    })
+  })
+
+  it('removes the bookmark', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 204 })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(deleteBookmark(3)).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/3/bookmark', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+    })
+  })
+
+  it('explains a chapter that can no longer be bookmarked', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 400 }))
+
+    await expect(saveBookmark(3, { nodeId: 2, blockIndex: 0, charOffset: 0 }))
+      .rejects.toThrow('This chapter can no longer be bookmarked.')
+  })
+
+  it('explains a permission error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }))
+
+    await expect(getBookmark(3)).rejects.toThrow('You do not have permission to read this story.')
+    await expect(saveBookmark(3, { nodeId: 2, blockIndex: 0, charOffset: 0 }))
+      .rejects.toThrow('You do not have permission to read this story.')
+    await expect(deleteBookmark(3)).rejects.toThrow('You do not have permission to read this story.')
+  })
+
+  it('reports a missing story', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }))
+
+    await expect(getBookmark(3)).rejects.toThrow('Story not found.')
+    await expect(saveBookmark(3, { nodeId: 2, blockIndex: 0, charOffset: 0 }))
+      .rejects.toThrow('Story not found.')
+    await expect(deleteBookmark(3)).rejects.toThrow('Story not found.')
   })
 })
 
