@@ -1,0 +1,29 @@
+.settings-sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 20px;
+}
+
+.settings-sections .MuiCardContent-root {
+  text-align: left;
+}
+
+.settings-current-username {
+  margin-bottom: 20px;
+}
+
+.settings-account-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 24px;
+}
+
+.settings-action-button {
+  padding: 10px 24px;
+}
+
+h3 {
+  margin-bottom: 0px;
+}

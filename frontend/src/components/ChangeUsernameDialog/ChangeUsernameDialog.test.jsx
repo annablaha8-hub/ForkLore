@@ -7,13 +7,14 @@ import ChangeUsernameDialog from './ChangeUsernameDialog'
 // Renders the dialog for a logged-in user, with spies for the callbacks
 function renderDialog() {
   const onClose = vi.fn()
+  const onUpdated = vi.fn()
   const setUser = vi.fn()
   render(
     <AuthContext.Provider value={{ user: { id: 7, username: 'alice' }, setUser }}>
-      <ChangeUsernameDialog open onClose={onClose} />
+      <ChangeUsernameDialog open onClose={onClose} onUpdated={onUpdated} />
     </AuthContext.Provider>,
   )
-  return { onClose, setUser }
+  return { onClose, onUpdated, setUser }
 }
 
 // Types a new username and submits the form
@@ -38,11 +39,12 @@ describe('ChangeUsernameDialog', () => {
     const updated = { id: 7, username: 'alicia', email: 'a@x.com' }
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => updated })
     vi.stubGlobal('fetch', fetchMock)
-    const { onClose, setUser } = renderDialog()
+    const { onClose, onUpdated, setUser } = renderDialog()
 
     submitUsername('alicia')
 
     await waitFor(() => expect(setUser).toHaveBeenCalledWith(updated))
+    expect(onUpdated).toHaveBeenCalled()
     expect(onClose).toHaveBeenCalled()
     expect(fetchMock).toHaveBeenCalledWith('/api/users/7/username', {
       method: 'PUT',

@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material'
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material'
 import { useState } from 'react'
 
 import { useAuth } from '../../auth/useAuth'
@@ -12,7 +12,7 @@ const MAX_USERNAME_LENGTH = 50
  * Dialog with a form for the logged-in user to change their username. On success the new user
  * is put in the auth context, so the rest of the app shows the new name straight away.
  */
-function ChangeUsernameDialog({ open, onClose }) {
+function ChangeUsernameDialog({ open, onClose, onUpdated }) {
   const [username, setUsername] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -47,8 +47,9 @@ function ChangeUsernameDialog({ open, onClose }) {
     setIsSubmitting(true)
     try {
       const updated = await changeUsername(user.id, { username })
-      resetForm()
       setUser(updated)
+      resetForm()
+      onUpdated()
       onClose()
     } catch (requestError) {
       setError(
@@ -77,7 +78,7 @@ function ChangeUsernameDialog({ open, onClose }) {
             disabled={isSubmitting}
             slotProps={{ htmlInput: { maxLength: MAX_USERNAME_LENGTH } }}
           />
-          {error && <p role="alert">{error}</p>}
+          {error && <Alert severity="error" role="alert">{error}</Alert>}
         </DialogContent>
         <DialogActions>
           <Button onClick={handleClose} disabled={isSubmitting}>

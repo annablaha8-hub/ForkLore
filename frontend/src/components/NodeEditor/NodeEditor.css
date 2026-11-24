@@ -6,7 +6,7 @@
   gap: 14px;
   width: 100%;
   min-width: 0;
-  max-width: 820px;
+  max-width: var(--node-editor-max-width, 820px);
   margin: 0 auto;
 }
 
@@ -213,7 +213,7 @@
   padding: 20px 26px;
   outline: none;
   color: var(--text-h);
-  font-size: 1.05rem;
+  font-size: var(--node-editor-font-size, 1.05rem);
   line-height: 1.75;
 }
 
@@ -249,4 +249,20 @@
   margin: 0;
   color: #d32f2f;
   font-size: 0.875rem;
+}
+
+:root[data-editor-font-size='small'] {
+  --node-editor-font-size: 0.9rem;
+}
+
+:root[data-editor-font-size='large'] {
+  --node-editor-font-size: 1.25rem;
+}
+
+:root[data-editor-width='narrow'] {
+  --node-editor-max-width: 640px;
+}
+
+:root[data-editor-width='wide'] {
+  --node-editor-max-width: 1080px;
 }
