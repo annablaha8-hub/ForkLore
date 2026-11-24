@@ -15,6 +15,8 @@ export default defineConfig(({ command }) => ({
   test: {
     environment: 'jsdom',
     globals: true,
+    // Playwright specs live in e2e/ and run with `npm run e2e`
+    exclude: ['**/node_modules/**', 'e2e/**'],
     setupFiles: './src/setupTests.js',
     // MUI dialog and select tests take well under a second locally but can pass 5s on the shared CI runner
     testTimeout: 20000,

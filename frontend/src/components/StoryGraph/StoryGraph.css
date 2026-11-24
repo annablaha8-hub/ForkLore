@@ -276,12 +276,20 @@
 }
 
 .story-editor-column {
-  /* The editor keeps a comfortable line length; the graph gets all the width that is left. */
-  flex: 0 1 820px;
+  /* The selected writing width moves the divider as well as the editor's content width. */
+  flex: 0 1 var(--story-editor-column-width, 820px);
   min-width: 320px;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+:root[data-editor-width='narrow'] {
+  --story-editor-column-width: 640px;
+}
+
+:root[data-editor-width='wide'] {
+  --story-editor-column-width: 1080px;
 }
 
 .graph-panel {

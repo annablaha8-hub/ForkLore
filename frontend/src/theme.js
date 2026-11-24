@@ -1,10 +1,10 @@
 import { createTheme } from '@mui/material/styles'
 
-// MUI theme with both a light and a dark palette. MUI picks the one that matches the operating
-// system setting, the same way index.css switches the page background, so text and inputs stay
-// readable in either mode.
+// Both color schemes support the OS default and explicit user-selected modes.
 const theme = createTheme({
+  cssVariables: true,
   colorSchemes: { light: true, dark: true },
+  colorSchemeSelector: 'data',
 })
 
 export default theme
