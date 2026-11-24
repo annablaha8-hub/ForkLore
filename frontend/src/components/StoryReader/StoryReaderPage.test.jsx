@@ -223,6 +223,8 @@ describe('StoryReaderPage', () => {
 
     await screen.findByRole('heading', { name: 'The Arrival' })
     const menu = openBookmarkMenu()
+    // StoryReader.css keeps the banner folded while this menu is open by matching this id.
+    expect(screen.getByRole('menu').closest('.MuiModal-root')).toHaveAttribute('id', 'reader-bookmark-menu')
     expect(menu.getByRole('menuitem', { name: 'Go to bookmark' })).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(menu.getByRole('menuitem', { name: 'Bookmark this line' }))
 

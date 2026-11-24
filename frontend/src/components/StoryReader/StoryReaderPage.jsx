@@ -349,6 +349,7 @@ function BookmarkMenu({ exists, canSave, onSave, onGoTo, onRemove }) {
         <IconButton
           aria-label="Bookmark"
           aria-haspopup="menu"
+          aria-controls={anchor ? 'reader-bookmark-menu' : undefined}
           aria-expanded={anchor ? 'true' : undefined}
           onClick={(event) => setAnchor(event.currentTarget)}
         >
@@ -356,6 +357,7 @@ function BookmarkMenu({ exists, canSave, onSave, onGoTo, onRemove }) {
         </IconButton>
       </Tooltip>
       <Menu
+        id="reader-bookmark-menu"
         anchorEl={anchor}
         open={Boolean(anchor)}
         onClose={() => setAnchor(null)}

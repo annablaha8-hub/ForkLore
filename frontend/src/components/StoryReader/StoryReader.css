@@ -181,16 +181,19 @@
   transition: transform 0.25s ease;
 }
 
-/* An open account menu or dialog sits outside the banner, so it also keeps the banner open. */
+/*
+ * An open account menu or dialog sits outside the banner, so it also keeps the banner open.
+ * The bookmark menu belongs to the side rail, so it does not.
+ */
 .reader-top:hover .reader-bar-slot,
 .reader-top:focus-within .reader-bar-slot,
-body:has(.MuiModal-root:not(.MuiModal-hidden)) .reader-bar-slot {
+body:has(.MuiModal-root:not(.MuiModal-hidden, #reader-bookmark-menu)) .reader-bar-slot {
   grid-template-rows: 1fr;
 }
 
 .reader-top:hover .reader-bar,
 .reader-top:focus-within .reader-bar,
-body:has(.MuiModal-root:not(.MuiModal-hidden)) .reader-bar {
+body:has(.MuiModal-root:not(.MuiModal-hidden, #reader-bookmark-menu)) .reader-bar {
   transform: none;
 }
 
