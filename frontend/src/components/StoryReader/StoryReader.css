@@ -84,6 +84,20 @@
   text-align: center;
 }
 
+.reader-chapter {
+  position: relative;
+}
+
+/* Short bar at the bookmarked word. Orange stays visible on both light and dark pages. */
+.reader-bookmark-mark {
+  position: absolute;
+  width: 2px;
+  border-radius: 1px;
+  background: #e07020;
+  pointer-events: none;
+  z-index: 1;
+}
+
 /* index.css gives every h1 the app's own text color, which is light in dark mode. */
 .reader-title.reader-title {
   margin: 0 0 24px;

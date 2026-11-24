@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../../auth/context'
 import UserSettingsProviders from '../../preferences/UserSettingsProviders'
 import StoryReaderPage from './StoryReaderPage'
-import { readTopLine, scrollToLine } from './topLine'
+import { lineMarkerBox, readTopLine, scrollToLine } from './topLine'
 
 // jsdom does no layout, so the line measuring is replaced; topLine.test.js covers it.
 vi.mock('./topLine', () => ({
   readTopLine: vi.fn(() => ({ blockIndex: 2, charOffset: 40 })),
   scrollToLine: vi.fn(),
+  lineMarkerBox: vi.fn(() => ({ top: 120, left: 8, height: 24 })),
 }))
 
 const alice = { id: 7, username: 'alice' }
@@ -235,6 +236,30 @@ describe('StoryReaderPage', () => {
       fireEvent.click(larger)
     }
     expect(larger).toBeDisabled()
+  })
+
+  it('marks the bookmarked word when that chapter is open', async () => {
+    stubFetch({ bookmark: { storyId: 3, nodeId: 1, blockIndex: 0, charOffset: 9 } })
+    renderReader({ path: '/stories/3/read?node=1' })
+
+    await screen.findByRole('heading', { name: 'The Arrival' })
+    await waitFor(() => {
+      const mark = document.querySelector('.reader-bookmark-mark')
+      expect(mark).toBeInTheDocument()
+      expect(mark).toHaveStyle({ top: '120px', left: '8px', height: '24px' })
+    })
+    expect(lineMarkerBox).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ blockIndex: 0, charOffset: 9 }),
+    )
+  })
+
+  it('hides the mark when the bookmark is in another chapter', async () => {
+    stubFetch({ bookmark: { storyId: 3, nodeId: 2, blockIndex: 1, charOffset: 12 } })
+    renderReader({ path: '/stories/3/read?node=1' })
+
+    await screen.findByRole('heading', { name: 'The Arrival' })
+    expect(document.querySelector('.reader-bookmark-mark')).not.toBeInTheDocument()
   })
 
   it('bookmarks the line at the top of the text', async () => {

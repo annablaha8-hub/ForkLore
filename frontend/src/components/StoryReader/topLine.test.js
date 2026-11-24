@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { readTopLine, scrollToLine } from './topLine'
+import { lineMarkerBox, readTopLine, scrollToLine } from './topLine'
 
-// Builds a scroll area holding blocks of text. tops gives each block's top on screen; every
-// block is 100px tall and the scroll area's top is at 50px.
+// Builds a scroll area holding an article of text blocks. tops gives each block's top on screen;
+// every block is 100px tall and the scroll area's top is at 50px.
 function scrollAreaWith(texts, tops) {
   const scrollArea = document.createElement('div')
+  const article = document.createElement('article')
   const text = document.createElement('div')
   text.className = 'reader-text'
   texts.forEach((content, index) => {
@@ -14,7 +15,9 @@ function scrollAreaWith(texts, tops) {
     block.getBoundingClientRect = () => ({ top: tops[index], bottom: tops[index] + 100, left: 20 })
     text.append(block)
   })
-  scrollArea.append(text)
+  article.append(text)
+  article.getBoundingClientRect = () => ({ top: 40, left: 10, height: 400 })
+  scrollArea.append(article)
   scrollArea.getBoundingClientRect = () => ({ top: 50 })
   document.body.append(scrollArea)
   return scrollArea
@@ -81,5 +84,25 @@ describe('scrollToLine', () => {
     scrollToLine(scrollArea, { blockIndex: 4, charOffset: 3 })
 
     expect(scrollArea.scrollTop).toBe(70)
+  })
+})
+
+describe('lineMarkerBox', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+    delete Range.prototype.getClientRects
+  })
+
+  it('returns the bookmarked character relative to the chapter', () => {
+    const scrollArea = scrollAreaWith(['First.', 'Second paragraph.'], [100, 300])
+    Range.prototype.getClientRects = function getClientRects() {
+      return [{ top: 330, left: 28, height: 22 }]
+    }
+
+    expect(lineMarkerBox(scrollArea, { blockIndex: 1, charOffset: 9 })).toEqual({
+      top: 290,
+      left: 18,
+      height: 22,
+    })
   })
 })

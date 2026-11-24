@@ -28,7 +28,7 @@ import { useAuth } from '../../auth/useAuth'
 import UserMenu from '../UserMenu/UserMenu'
 import ChapterText from './ChapterText'
 import { createReaderTheme } from './readerTheme'
-import { readTopLine, scrollToLine } from './topLine'
+import { lineMarkerBox, readTopLine, scrollToLine } from './topLine'
 import { useBookmark, useChapter, useStoryReader } from './useStoryReader'
 import './StoryReader.css'
 
@@ -189,7 +189,16 @@ function StoryReader({ storyId, fallbackTitle, settings }) {
   } else if (nodeId == null) {
     content = <Typography className="reader-message">This story has no chapters yet.</Typography>
   } else if (chapter) {
-    content = <Chapter nodeId={nodeId} chapter={chapter} isEnd={choices.length === 0} />
+    content = (
+      <Chapter
+        nodeId={nodeId}
+        chapter={chapter}
+        isEnd={choices.length === 0}
+        bookmarkPlace={bookmark?.nodeId === nodeId ? bookmark : null}
+        textScale={settings.textScale}
+        scrollRef={scrollRef}
+      />
+    )
   }
 
   return (
@@ -274,13 +283,49 @@ function StoryReader({ storyId, fallbackTitle, settings }) {
 }
 
 /**
- * One chapter's title and text.
+ * One chapter's title and text. When this chapter holds the bookmark, a short mark sits at the
+ * bookmarked word.
  *
  * @param isEnd whether no choices lead out of this chapter, so the story ends here
+ * @param bookmarkPlace the bookmark when it is in this chapter, otherwise null
+ * @param textScale the current text size, so the mark is remeasured when it changes
+ * @param scrollRef the scrolling column that holds this chapter
  */
-function Chapter({ nodeId, chapter, isEnd }) {
+function Chapter({ nodeId, chapter, isEnd, bookmarkPlace, textScale, scrollRef }) {
+  const [marker, setMarker] = useState(null)
+
+  useEffect(() => {
+    if (!bookmarkPlace || !scrollRef.current) {
+      setMarker(null)
+      return undefined
+    }
+    const placeMark = () => {
+      setMarker(lineMarkerBox(scrollRef.current, bookmarkPlace))
+    }
+    // Wait a frame so the chapter text has been laid out before measuring it.
+    const frame = requestAnimationFrame(placeMark)
+    const text = scrollRef.current.querySelector('.reader-text')
+    const resizeObserver = text && typeof ResizeObserver === 'function'
+      ? new ResizeObserver(placeMark)
+      : null
+    resizeObserver?.observe(text)
+    window.addEventListener('resize', placeMark)
+    return () => {
+      cancelAnimationFrame(frame)
+      resizeObserver?.disconnect()
+      window.removeEventListener('resize', placeMark)
+    }
+  }, [bookmarkPlace, textScale, nodeId, chapter, scrollRef])
+
   return (
-    <article aria-labelledby="reader-chapter-title">
+    <article aria-labelledby="reader-chapter-title" className="reader-chapter">
+      {marker && (
+        <span
+          className="reader-bookmark-mark"
+          aria-hidden
+          style={{ top: marker.top, left: marker.left, height: marker.height }}
+        />
+      )}
       <Typography id="reader-chapter-title" variant="h5" component="h1" className="reader-title">
         {chapter.title}
       </Typography>
