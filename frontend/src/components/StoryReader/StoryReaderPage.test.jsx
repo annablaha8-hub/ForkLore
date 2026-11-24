@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext } from '../../auth/context'
+import UserSettingsProviders from '../../preferences/UserSettingsProviders'
 import StoryReaderPage from './StoryReaderPage'
 import { readTopLine, scrollToLine } from './topLine'
 
@@ -36,12 +37,14 @@ function LocationProbe() {
 function renderReader({ user = alice, path = '/stories/3/read' } = {}) {
   render(
     <AuthContext.Provider value={{ user, setUser: vi.fn() }}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/stories/:storyId/read" element={<><StoryReaderPage /><LocationProbe /></>} />
-          <Route path="/" element={<p>Story list</p>} />
-        </Routes>
-      </MemoryRouter>
+      <UserSettingsProviders>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/stories/:storyId/read" element={<><StoryReaderPage /><LocationProbe /></>} />
+            <Route path="/" element={<p>Story list</p>} />
+          </Routes>
+        </MemoryRouter>
+      </UserSettingsProviders>
     </AuthContext.Provider>,
   )
 }
@@ -85,6 +88,11 @@ function openBookmarkMenu() {
 }
 
 describe('StoryReaderPage', () => {
+  beforeEach(() => {
+    window.localStorage.removeItem('forklore.mode.7')
+    window.localStorage.removeItem('forklore.mode.anonymous')
+  })
+
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.clearAllMocks()
@@ -183,16 +191,28 @@ describe('StoryReaderPage', () => {
     expect(await screen.findByText('Story list')).toBeInTheDocument()
   })
 
-  it('switches between light and dark mode', async () => {
+  it('opens in the color mode chosen on the settings page', async () => {
+    window.localStorage.setItem('forklore.mode.7', 'dark')
+    stubFetch()
+    renderReader()
+
+    await screen.findByRole('heading', { name: 'The Arrival' })
+    expect(screen.getByRole('button', { name: 'Light mode' })).toBeInTheDocument()
+  })
+
+  it('switches mode only for this visit and leaves the settings choice alone', async () => {
+    window.localStorage.setItem('forklore.mode.7', 'light')
     stubFetch()
     renderReader()
 
     await screen.findByRole('heading', { name: 'The Arrival' })
     fireEvent.click(screen.getByRole('button', { name: 'Dark mode' }))
     expect(screen.getByRole('button', { name: 'Light mode' })).toBeInTheDocument()
+    expect(window.localStorage.getItem('forklore.mode.7')).toBe('light')
 
     fireEvent.click(screen.getByRole('button', { name: 'Light mode' }))
     expect(screen.getByRole('button', { name: 'Dark mode' })).toBeInTheDocument()
+    expect(window.localStorage.getItem('forklore.mode.7')).toBe('light')
   })
 
   it('changes the text size within its limits', async () => {

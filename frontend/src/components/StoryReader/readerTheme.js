@@ -18,8 +18,9 @@ const palettes = {
 }
 
 /**
- * Builds the reader's theme. The reader uses its own theme so its light or dark setting does not
- * follow the rest of the app or the operating system.
+ * Builds the reader's theme. The reader uses its own colors, so a temporary switch here does not
+ * restyle the rest of the app. The mode itself starts from the settings page and can be overridden
+ * for the current visit only.
  *
  * @param mode 'light' or 'dark'
  */

@@ -18,6 +18,7 @@ import {
   ThemeProvider,
   Tooltip,
   Typography,
+  useColorScheme,
 } from '@mui/material'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link as RouterLink, useLocation, useParams, useSearchParams } from 'react-router'
@@ -40,19 +41,24 @@ const DEFAULT_TEXT_SCALE_INDEX = 1
  * scrolls, with reading settings beside it and choice buttons after the chapter text. The open
  * chapter is kept in the URL as ?node= so the browser's back button returns to the previous
  * chapter.
+ *
+ * The reader opens in the color mode chosen on the settings page. Switching mode here only lasts
+ * until the reader is left, and does not change that setting.
  */
 function StoryReaderPage() {
   const { storyId } = useParams()
   const { user } = useAuth()
   const location = useLocation()
-  const [mode, setMode] = useState('light')
+  const { mode: savedMode, systemMode } = useColorScheme()
+  const [modeOverride, setModeOverride] = useState(null)
+  const mode = modeOverride ?? ((savedMode === 'system' ? systemMode : savedMode) || 'light')
   const [textScaleIndex, setTextScaleIndex] = useState(DEFAULT_TEXT_SCALE_INDEX)
   const theme = useMemo(() => createReaderTheme(mode), [mode])
 
   const settings = {
     mode,
     textScale: TEXT_SCALES[textScaleIndex],
-    onToggleMode: () => setMode((current) => (current === 'light' ? 'dark' : 'light')),
+    onToggleMode: () => setModeOverride(mode === 'light' ? 'dark' : 'light'),
     canGrowText: textScaleIndex < TEXT_SCALES.length - 1,
     canShrinkText: textScaleIndex > 0,
     onGrowText: () => setTextScaleIndex((index) => Math.min(index + 1, TEXT_SCALES.length - 1)),
