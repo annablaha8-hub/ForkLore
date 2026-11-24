@@ -1,9 +1,16 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext } from '../../auth/context'
 import StoryReaderPage from './StoryReaderPage'
+import { readTopLine, scrollToLine } from './topLine'
+
+// jsdom does no layout, so the line measuring is replaced; topLine.test.js covers it.
+vi.mock('./topLine', () => ({
+  readTopLine: vi.fn(() => ({ blockIndex: 2, charOffset: 40 })),
+  scrollToLine: vi.fn(),
+}))
 
 const alice = { id: 7, username: 'alice' }
 
@@ -39,9 +46,10 @@ function renderReader({ user = alice, path = '/stories/3/read' } = {}) {
   )
 }
 
-// Answers the story, graph and chapter requests. failPath makes requests containing it fail.
-function stubFetch({ graph = { nodes, edges }, failPath } = {}) {
-  const fetchMock = vi.fn((url) => {
+// Answers the story, graph, chapter and bookmark requests. bookmark is the saved bookmark, or null
+// for none. failPath makes requests containing it fail.
+function stubFetch({ graph = { nodes, edges }, bookmark = null, failPath } = {}) {
+  const fetchMock = vi.fn((url, options = {}) => {
     const path = String(url)
     const respond = (body, status = 200) => Promise.resolve({
       ok: status < 400,
@@ -50,6 +58,12 @@ function stubFetch({ graph = { nodes, edges }, failPath } = {}) {
     })
     if (failPath && path.includes(failPath)) {
       return respond(undefined, 404)
+    }
+    if (path.endsWith('/bookmark')) {
+      if (options.method === 'PUT') {
+        return respond({ storyId: 3, ...JSON.parse(options.body) })
+      }
+      return options.method !== 'DELETE' && bookmark ? respond(bookmark) : respond(undefined, 204)
     }
     if (path.endsWith('/graph')) {
       return respond(graph)
@@ -64,9 +78,16 @@ function stubFetch({ graph = { nodes, edges }, failPath } = {}) {
   return fetchMock
 }
 
+/** Opens the bookmark menu and returns its items. */
+function openBookmarkMenu() {
+  fireEvent.click(screen.getByRole('button', { name: 'Bookmark' }))
+  return within(screen.getByRole('menu'))
+}
+
 describe('StoryReaderPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.clearAllMocks()
   })
 
   it('opens the story at its opening chapter and shows the formatted text', async () => {
@@ -196,12 +217,82 @@ describe('StoryReaderPage', () => {
     expect(larger).toBeDisabled()
   })
 
-  it('shows bookmarks as not available yet', async () => {
-    stubFetch()
+  it('bookmarks the line at the top of the text', async () => {
+    const fetchMock = stubFetch()
     renderReader()
 
     await screen.findByRole('heading', { name: 'The Arrival' })
-    expect(screen.getByRole('button', { name: 'Bookmark' })).toBeDisabled()
+    const menu = openBookmarkMenu()
+    expect(menu.getByRole('menuitem', { name: 'Go to bookmark' })).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Bookmark this line' }))
+
+    expect(await screen.findByText('Bookmark saved')).toBeInTheDocument()
+    expect(readTopLine).toHaveBeenCalledWith(screen.getByText('old').closest('.reader-scroll'))
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/3/bookmark', expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({ nodeId: 1, blockIndex: 2, charOffset: 40 }),
+    }))
+    expect(openBookmarkMenu().getByRole('menuitem', { name: 'Move bookmark to this line' }))
+      .toBeInTheDocument()
+  })
+
+  it('offers to go back to the bookmark when the story is opened', async () => {
+    stubFetch({ bookmark: { storyId: 3, nodeId: 2, blockIndex: 1, charOffset: 12 } })
+    renderReader()
+
+    expect(await screen.findByText('You have a bookmark in “Tower”.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Go to bookmark' }))
+
+    expect(await screen.findByRole('heading', { name: 'Tower' })).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent('/stories/3/read?node=2')
+    await waitFor(() => expect(scrollToLine).toHaveBeenCalledWith(
+      screen.getByText('You climb the stairs.').closest('.reader-scroll'),
+      expect.objectContaining({ blockIndex: 1, charOffset: 12 }),
+    ))
+    await waitFor(() => expect(screen.queryByText(/you have a bookmark/i)).not.toBeInTheDocument())
+  })
+
+  it('goes to a bookmark in the open chapter without changing chapter', async () => {
+    stubFetch({ bookmark: { storyId: 3, nodeId: 1, blockIndex: 0, charOffset: 9 } })
+    renderReader()
+
+    await screen.findByText('You have a bookmark in “The Arrival”.')
+    fireEvent.click(openBookmarkMenu().getByRole('menuitem', { name: 'Go to bookmark' }))
+
+    await waitFor(() => expect(scrollToLine).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ nodeId: 1, charOffset: 9 }),
+    ))
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/stories\/3\/read$/)
+  })
+
+  it('does not offer the bookmark when a chapter is opened from the URL', async () => {
+    stubFetch({ bookmark: { storyId: 3, nodeId: 2, blockIndex: 1, charOffset: 12 } })
+    renderReader({ path: '/stories/3/read?node=3' })
+
+    await screen.findByRole('heading', { name: 'Cellar' })
+    expect(screen.queryByText(/you have a bookmark/i)).not.toBeInTheDocument()
+  })
+
+  it('removes the bookmark', async () => {
+    const fetchMock = stubFetch({ bookmark: { storyId: 3, nodeId: 2, blockIndex: 1, charOffset: 12 } })
+    renderReader()
+
+    await screen.findByText('You have a bookmark in “Tower”.')
+    fireEvent.click(openBookmarkMenu().getByRole('menuitem', { name: 'Remove bookmark' }))
+
+    expect(await screen.findByText('Bookmark removed')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/3/bookmark', expect.objectContaining({ method: 'DELETE' }))
+    expect(openBookmarkMenu().getByRole('menuitem', { name: 'Go to bookmark' }))
+      .toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('still shows the story when the bookmark cannot be loaded', async () => {
+    stubFetch({ failPath: '/bookmark' })
+    renderReader()
+
+    expect(await screen.findByRole('heading', { name: 'The Arrival' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('asks a logged-out visitor to log in instead of loading the story', () => {

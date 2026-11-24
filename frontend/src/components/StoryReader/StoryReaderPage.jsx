@@ -1,4 +1,6 @@
 import BookmarkIcon from '@mui/icons-material/Bookmark'
+import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder'
+import CloseIcon from '@mui/icons-material/Close'
 import DarkModeIcon from '@mui/icons-material/DarkMode'
 import HomeIcon from '@mui/icons-material/Home'
 import LightModeIcon from '@mui/icons-material/LightMode'
@@ -10,6 +12,9 @@ import {
   Button,
   CircularProgress,
   IconButton,
+  Menu,
+  MenuItem,
+  Snackbar,
   ThemeProvider,
   Tooltip,
   Typography,
@@ -22,7 +27,8 @@ import { useAuth } from '../../auth/useAuth'
 import UserMenu from '../UserMenu/UserMenu'
 import ChapterText from './ChapterText'
 import { createReaderTheme } from './readerTheme'
-import { useChapter, useStoryReader } from './useStoryReader'
+import { readTopLine, scrollToLine } from './topLine'
+import { useBookmark, useChapter, useStoryReader } from './useStoryReader'
 import './StoryReader.css'
 
 // Text sizes the reader can step through, as multiples of the normal size.
@@ -82,7 +88,9 @@ function StoryReaderPage() {
 }
 
 /**
- * The reader for a logged-in user.
+ * The reader for a logged-in user. The user's one bookmark in the story marks the line that was
+ * at the top of the text when they saved it. Opening the story at its beginning offers to go
+ * back to the bookmark.
  *
  * @param storyId the story to read
  * @param fallbackTitle title passed from the story list, shown until the story loads
@@ -96,6 +104,15 @@ function StoryReader({ storyId, fallbackTitle, settings }) {
   const chapterState = useChapter(storyId, nodeId)
   const { chapter } = chapterState
   const scrollRef = useRef(null)
+  const bookmarkState = useBookmark(storyId)
+  const { bookmark } = bookmarkState
+  // The line to scroll to once its chapter is on screen.
+  const [pendingLine, setPendingLine] = useState(null)
+  const [openedAtChapter] = useState(() => searchParams.has('node'))
+  const [resumeDismissed, setResumeDismissed] = useState(false)
+  const [notice, setNotice] = useState(null)
+  const bookmarkedNode = nodes.find((node) => node.id === bookmark?.nodeId)
+  const offerResume = Boolean(bookmarkedNode) && !openedAtChapter && !resumeDismissed
 
   // Each chapter starts at the top of the text.
   useEffect(() => {
@@ -104,7 +121,56 @@ function StoryReader({ storyId, fallbackTitle, settings }) {
     }
   }, [nodeId])
 
-  const openChapter = (id) => setSearchParams({ node: String(id) })
+  useEffect(() => {
+    if (!pendingLine || pendingLine.nodeId !== nodeId || !chapter) {
+      return undefined
+    }
+    // Wait a frame so the chapter text has been laid out before measuring it.
+    const frame = requestAnimationFrame(() => {
+      if (scrollRef.current) {
+        scrollToLine(scrollRef.current, pendingLine)
+      }
+      setPendingLine(null)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [pendingLine, nodeId, chapter])
+
+  const openChapter = (id) => {
+    setResumeDismissed(true)
+    setSearchParams({ node: String(id) })
+  }
+
+  const goToBookmark = () => {
+    setResumeDismissed(true)
+    if (!bookmarkedNode) {
+      setNotice({ severity: 'error', message: 'The bookmarked chapter no longer exists.' })
+      return
+    }
+    setPendingLine(bookmark)
+    if (bookmark.nodeId !== nodeId) {
+      setSearchParams({ node: String(bookmark.nodeId) })
+    }
+  }
+
+  const bookmarkTopLine = async () => {
+    setResumeDismissed(true)
+    try {
+      await bookmarkState.save({ nodeId, ...readTopLine(scrollRef.current) })
+      setNotice({ severity: 'success', message: 'Bookmark saved' })
+    } catch (saveError) {
+      setNotice({ severity: 'error', message: saveError.message })
+    }
+  }
+
+  const removeBookmark = async () => {
+    setResumeDismissed(true)
+    try {
+      await bookmarkState.remove()
+      setNotice({ severity: 'success', message: 'Bookmark removed' })
+    } catch (removeError) {
+      setNotice({ severity: 'error', message: removeError.message })
+    }
+  }
   const choices = edges
     .filter((edge) => edge.fromNodeId === nodeId)
     .sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id)
@@ -156,8 +222,47 @@ function StoryReader({ storyId, fallbackTitle, settings }) {
             )
           )}
         </Box>
-        <ReaderSettings {...settings} />
+        <ReaderSettings
+          {...settings}
+          bookmark={{
+            exists: Boolean(bookmark),
+            canSave: Boolean(chapter),
+            onSave: bookmarkTopLine,
+            onGoTo: goToBookmark,
+            onRemove: removeBookmark,
+          }}
+        />
       </Box>
+      <Snackbar open={offerResume} anchorOrigin={{ vertical: 'top', horizontal: 'center' }}>
+        <Alert
+          severity="info"
+          action={(
+            <>
+              <Button color="inherit" size="small" onClick={goToBookmark}>
+                Go to bookmark
+              </Button>
+              <IconButton
+                color="inherit"
+                size="small"
+                aria-label="Dismiss"
+                onClick={() => setResumeDismissed(true)}
+              >
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </>
+          )}
+        >
+          {`You have a bookmark in “${bookmarkedNode?.title}”.`}
+        </Alert>
+      </Snackbar>
+      <Snackbar
+        open={Boolean(notice)}
+        autoHideDuration={3000}
+        onClose={() => setNotice(null)}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+      >
+        {notice ? <Alert severity={notice.severity}>{notice.message}</Alert> : undefined}
+      </Snackbar>
     </>
   )
 }
@@ -189,7 +294,12 @@ function Chapter({ nodeId, chapter, isEnd }) {
   )
 }
 
-/** Column of reading settings beside the text. Bookmarks are shown but not available yet. */
+/**
+ * Column of reading settings beside the text.
+ *
+ * @param bookmark whether a bookmark exists, whether the current line can be bookmarked, and
+ *     the handlers for saving, going to and removing it
+ */
 function ReaderSettings({
   mode,
   onToggleMode,
@@ -197,6 +307,7 @@ function ReaderSettings({
   canShrinkText,
   onGrowText,
   onShrinkText,
+  bookmark,
 }) {
   const modeLabel = mode === 'light' ? 'Dark mode' : 'Light mode'
   return (
@@ -220,14 +331,48 @@ function ReaderSettings({
           </IconButton>
         </span>
       </Tooltip>
-      <Tooltip title="Bookmarks are coming soon" placement="left">
-        <span>
-          <IconButton aria-label="Bookmark" disabled>
-            <BookmarkIcon />
-          </IconButton>
-        </span>
-      </Tooltip>
+      <BookmarkMenu {...bookmark} />
     </Box>
+  )
+}
+
+/** Bookmark button and its menu. The icon is filled while the story has a bookmark. */
+function BookmarkMenu({ exists, canSave, onSave, onGoTo, onRemove }) {
+  const [anchor, setAnchor] = useState(null)
+  const choose = (action) => () => {
+    setAnchor(null)
+    action()
+  }
+  return (
+    <>
+      <Tooltip title="Bookmark" placement="left">
+        <IconButton
+          aria-label="Bookmark"
+          aria-haspopup="menu"
+          aria-expanded={anchor ? 'true' : undefined}
+          onClick={(event) => setAnchor(event.currentTarget)}
+        >
+          {exists ? <BookmarkIcon /> : <BookmarkBorderIcon />}
+        </IconButton>
+      </Tooltip>
+      <Menu
+        anchorEl={anchor}
+        open={Boolean(anchor)}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: 'center', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'center', horizontal: 'right' }}
+      >
+        <MenuItem onClick={choose(onSave)} disabled={!canSave}>
+          {exists ? 'Move bookmark to this line' : 'Bookmark this line'}
+        </MenuItem>
+        <MenuItem onClick={choose(onGoTo)} disabled={!exists}>
+          Go to bookmark
+        </MenuItem>
+        <MenuItem onClick={choose(onRemove)} disabled={!exists}>
+          Remove bookmark
+        </MenuItem>
+      </Menu>
+    </>
   )
 }
 

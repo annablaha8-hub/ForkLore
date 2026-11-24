@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { getGraph, getNode, getStory } from '../../services/api'
+import { deleteBookmark, getBookmark, getGraph, getNode, getStory, saveBookmark } from '../../services/api'
 
 /**
  * Loads what the reader needs for a whole story: its details and every chapter title and choice.
@@ -86,5 +86,49 @@ export function useChapter(storyId, nodeId) {
     chapter: isCurrent ? loaded.chapter : null,
     error: isCurrent ? loaded.error : '',
     isLoading: nodeId != null && !isCurrent,
+  }
+}
+
+/**
+ * Loads the user's one bookmark in a story and lets the reader move or remove it.
+ * A bookmark that fails to load is treated as missing, so reading still works.
+ *
+ * @param storyId the story the bookmark belongs to
+ * @returns bookmark ({ nodeId, blockIndex, charOffset } or null), isLoading, and save and remove,
+ *     which return promises that reject with a message to show the user
+ */
+export function useBookmark(storyId) {
+  const [loaded, setLoaded] = useState(null)
+  const isCurrent = loaded?.storyId === storyId
+
+  useEffect(() => {
+    let ignore = false
+    getBookmark(storyId)
+      .catch(() => null)
+      .then((bookmark) => {
+        if (!ignore) {
+          setLoaded({ storyId, bookmark })
+        }
+      })
+    return () => {
+      ignore = true
+    }
+  }, [storyId])
+
+  const save = async (place) => {
+    const bookmark = await saveBookmark(storyId, place)
+    setLoaded({ storyId, bookmark })
+  }
+
+  const remove = async () => {
+    await deleteBookmark(storyId)
+    setLoaded({ storyId, bookmark: null })
+  }
+
+  return {
+    bookmark: isCurrent ? loaded.bookmark : null,
+    isLoading: !isCurrent,
+    save,
+    remove,
   }
 }
