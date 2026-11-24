@@ -9,7 +9,6 @@ import SignUp from './components/SignUp/SignUp'
 import Settings from './components/Settings/Settings'
 import StoryGraphPage from './components/StoryGraph/StoryGraphPage'
 import StoryReaderPage from './components/StoryReader/StoryReaderPage'
-import theme from './theme'
 
 // This is the main app function that sets up the routing and authentication context.
 function App() {
