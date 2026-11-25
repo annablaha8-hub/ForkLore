@@ -7,8 +7,6 @@ import StarterKit from '@tiptap/starter-kit'
 import { marked } from 'marked'
 import { parseDocumentName } from './documentNames.js'
 
-const handlers = createInternalHandlers(server.hocuspocus)
-
 const extensions = [StarterKit.configure({ underline: false, link: false, undoRedo: false })]
 const BACKEND_URL = process.env.BACKEND_URL ?? 'http://localhost:8080'
 const SECRET = process.env.COLLAB_SECRET
@@ -70,6 +68,8 @@ const server = new Server({
     return TiptapTransformer.toYdoc(json, 'default', extensions)
   },
 })
+
+const handlers = createInternalHandlers(server.hocuspocus)
 
 async function loadMarkdown({ storyId, nodeId }) {
   const response = await fetch(
