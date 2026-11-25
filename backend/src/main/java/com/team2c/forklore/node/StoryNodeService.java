@@ -1,5 +1,6 @@
 package com.team2c.forklore.node;
 
+import com.team2c.forklore.collab.StoryChanged;
 import com.team2c.forklore.edge.StoryEdge;
 import com.team2c.forklore.edge.StoryEdgeRepository;
 import com.team2c.forklore.story.Story;
@@ -9,6 +10,7 @@ import com.team2c.forklore.user.UserRepository;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +29,9 @@ public class StoryNodeService {
         INVALID,
         NOT_FOUND
     }
+
+    /** Publishes application events when a story's chapter graph changes. */
+    private final ApplicationEventPublisher events;
 
     /**
      * The result of a node operation.
@@ -61,12 +66,14 @@ public class StoryNodeService {
      * @param authorization the service for checking story permissions
      */
     public StoryNodeService(StoryNodeRepository storyNodes, StoryEdgeRepository edges,
-            StoryRepository stories, UserRepository users, StoryAuthorizationService authorization) {
+            StoryRepository stories, UserRepository users, StoryAuthorizationService authorization,
+            ApplicationEventPublisher events) {
         this.storyNodes = storyNodes;
         this.edges = edges;
         this.stories = stories;
         this.users = users;
         this.authorization = authorization;
+        this.events = events;
     }
 
     /**
@@ -129,6 +136,9 @@ public class StoryNodeService {
             StoryNode saved = storyNodes.save(new StoryNode(storyId, authorId, title, content));
             story.setStartNodeId(saved.getId());
             stories.saveAndFlush(story);
+
+            events.publishEvent(new StoryChanged(storyId, "node-created"));
+
             return new CreateResult(Status.SUCCESS, saved, null);
         }
 
@@ -140,6 +150,9 @@ public class StoryNodeService {
         int displayOrder = edges.findMaxDisplayOrder(storyId, fromNodeId) + 1;
         StoryEdge edge = edges.save(
                 new StoryEdge(storyId, fromNodeId, saved.getId(), label, displayOrder));
+
+        events.publishEvent(new StoryChanged(storyId, "node-created"));
+
         return new CreateResult(Status.SUCCESS, saved, edge);
     }
 
@@ -166,7 +179,11 @@ public class StoryNodeService {
         return storyNodes.findByIdAndStoryId(nodeId, storyId)
                 .map(node -> {
                     node.edit(title, content);
-                    return new UpdateResult(Status.SUCCESS, storyNodes.saveAndFlush(node));
+                    StoryNode saved = storyNodes.saveAndFlush(node);
+
+                    events.publishEvent(new StoryChanged(storyId, "node-updated"));
+
+                    return new UpdateResult(Status.SUCCESS, saved);
                 })
                 .orElseGet(() -> new UpdateResult(Status.NOT_FOUND, null));
     }
@@ -198,6 +215,9 @@ public class StoryNodeService {
 
         edges.deleteAll(edges.findByStoryIdAndToNodeId(storyId, nodeId));
         storyNodes.delete(node);
+        
+        events.publishEvent(new StoryChanged(storyId, "node-deleted"));
+
         return Status.SUCCESS;
     }
 
