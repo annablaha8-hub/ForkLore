@@ -1,5 +1,5 @@
 import { HocuspocusProvider } from '@hocuspocus/provider'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Doc } from 'yjs'
 
 import { getAccessToken } from '../../auth/accessToken'
@@ -15,11 +15,12 @@ import { collaboratorColor } from '../NodeEditor/collaboratorColor'
  *   person with several tabs listed once) and viewersByNode (a Map from chapter id to the people
  *   looking at it)
  */
-export function useStoryLive(storyId, user, activeNodeId) {
+export function useStoryLive(storyId, user, activeNodeId, onStoryEvent) {
   const [provider, setProvider] = useState(null)
   const [states, setStates] = useState([])
   const userId = user?.id
   const username = user?.username
+  const handlerRef = useRef(onStoryEvent)
 
   useEffect(() => {
     if (userId == null || storyId == null) {
@@ -31,6 +32,13 @@ export function useStoryLive(storyId, user, activeNodeId) {
       name: `story-${storyId}-live`,
       document,
       token: () => getAccessToken(),
+      onStateless: ({ payload }) => {
+        try {
+            handlerRef.current?.(JSON.parse(payload))
+        } catch {
+            // Ignore messages that are not ours.
+        }
+      },
     })
     const refresh = () => {
       const { awareness } = created
@@ -56,6 +64,10 @@ export function useStoryLive(storyId, user, activeNodeId) {
       nodeId: activeNodeId ?? null,
     })
   }, [provider, userId, username, activeNodeId])
+
+  useEffect(() => { 
+    handlerRef.current = onStoryEvent 
+  }, [onStoryEvent])
 
   const collaborators = useMemo(() => {
     const byUser = new Map()
