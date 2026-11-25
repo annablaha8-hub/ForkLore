@@ -217,6 +217,28 @@
   transform: translate(-50%, 50%) scale(1.12);
 }
 
+.story-graph-viewers { 
+  position: absolute; 
+  left: 12px; 
+  bottom: 8px; 
+  display: flex; 
+  gap: 2px; 
+  pointer-events: none; }
+
+.story-graph-viewer { 
+  width: 20px; 
+  height: 20px; 
+  border-radius: 50%; 
+  color: #fff; 
+  font-size: 11px; 
+  font-weight: 700; 
+  display: grid; 
+  place-items: center; 
+  border: 2px solid var(--bg); }
+  
+.story-presence { 
+  margin-right: 8px; }
+
 /*
  * The story page is exactly one screen tall and never scrolls. The editor and the graph each
  * scroll inside their own panel, and neither shows a scroll bar.
