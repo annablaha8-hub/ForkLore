@@ -310,6 +310,8 @@ function StoryGraphPage() {
             nodes={nodes}
             edges={edges}
             selectedNodeId={activeNodeId}
+            storyCollaborators={presentCollaborators}
+            chapterTitles={chapterTitles}
             viewersByNode={viewersByNode}
             onSelectNode={selectNode}
             onAddBranch={setBranchFromNodeId}

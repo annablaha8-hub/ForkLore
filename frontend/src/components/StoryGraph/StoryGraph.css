@@ -319,6 +319,14 @@
   min-height: 0;
   box-sizing: border-box;
   display: flex;
+  position: relative;
+}
+
+.graph-panel-presence {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  z-index: 3;
 }
 
 /* With the graph collapsed, the editor has the whole page and its text stays centered. */
