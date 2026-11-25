@@ -236,9 +236,6 @@
   display: grid; 
   place-items: center; 
   border: 2px solid var(--bg); }
-  
-.story-presence { 
-  margin-right: 8px; }
 
 /*
  * The story page is exactly one screen tall and never scrolls. The editor and the graph each

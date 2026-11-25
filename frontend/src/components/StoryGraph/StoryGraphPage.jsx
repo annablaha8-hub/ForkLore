@@ -24,7 +24,6 @@ import { findIncomingEdges } from './layoutStoryGraph'
 import { useStory } from './useStory'
 import { useStoryGraph } from './useStoryGraph'
 import './StoryGraph.css'
-import StoryPresence from './StoryPresence'
 import { useStoryLive } from './useStoryLive'
 
 const PAGE_HELP = 'Write a chapter on the left, or pick another one from the graph. The start chapter '
@@ -265,9 +264,6 @@ function StoryGraphPage() {
             Your stories
           </Button>
           {user && (
-            <StoryPresence collaborators={presentCollaborators} chapterTitles={chapterTitles} />
-          )}
-          {user && (
             <Button className="home-create" onClick={() => setIsCollaboratorsOpen(true)}>
               Collaborators
             </Button>
@@ -300,6 +296,7 @@ function StoryGraphPage() {
               chapterTitles={chapterTitles} 
               readOnly={!canEdit} 
               username={user?.username}
+              storyCollaborators={presentCollaborators}
             />
           </Box>
           <PanelDivider

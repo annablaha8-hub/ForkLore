@@ -18,6 +18,19 @@
   gap: 12px;
 }
 
+.node-editor-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Smaller avatars so they sit level with the Save button. */
+.node-editor-bar-actions .story-presence .MuiAvatar-root {
+  width: 26px;
+  height: 26px;
+  font-size: 0.8rem;
+}
+
 .node-editor-status {
   display: inline-flex;
   align-items: center;
