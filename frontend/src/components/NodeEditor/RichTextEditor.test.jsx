@@ -1,36 +1,43 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { providers } = vi.hoisted(() => ({
   providers: [],
 }))
 
-vi.mock('@hocuspocus/provider', () => ({
-  HocuspocusProvider: class {
-    constructor() {
-      this.synced = false
-      this.listeners = new Map()
-      providers.push(this)
-    }
-
-    on(event, callback) {
-      this.listeners.set(event, callback)
-    }
-
-    off(event, callback) {
-      if (this.listeners.get(event) === callback) {
-        this.listeners.delete(event)
+vi.mock('@hocuspocus/provider', async () => {
+  const { Awareness } = await import('y-protocols/awareness')
+  return {
+    HocuspocusProvider: class {
+      constructor({ document }) {
+        this.synced = false
+        this.listeners = new Map()
+        this.awareness = new Awareness(document)
+        providers.push(this)
       }
-    }
 
-    emit(event) {
-      this.listeners.get(event)?.()
-    }
+      on(event, callback) {
+        this.listeners.set(event, callback)
+      }
 
-    destroy() {}
-  },
-}))
+      off(event, callback) {
+        if (this.listeners.get(event) === callback) {
+          this.listeners.delete(event)
+        }
+      }
 
+      emit(event) {
+        this.listeners.get(event)?.()
+      }
+
+      destroy() {
+        this.awareness.destroy()
+      }
+    },
+  }
+})
+
+import { collaboratorColor } from './collaboratorColor'
 import RichTextEditor from './RichTextEditor'
 
 beforeEach(() => {
@@ -107,5 +114,46 @@ describe('RichTextEditor', () => {
     await renderSyncedEditor('Plain text.', onChange)
 
     expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('shows the user name and color to the other editors', async () => {
+    render(<RichTextEditor value="Hello" username="alice" />)
+    await screen.findByRole('textbox', { name: 'Chapter text' })
+    const { awareness } = providers.at(-1)
+
+    await waitFor(() => expect(awareness.getLocalState()?.user?.name).toBe('alice'))
+    expect(awareness.getLocalState().user.color).toBe(collaboratorColor('alice'))
+  })
+
+  it('lists the other people editing the chapter and updates when they leave', async () => {
+    await renderSyncedEditor('Hello')
+    const { awareness } = providers.at(-1)
+
+    act(() => {
+      awareness.states.set(42, { user: { name: 'bob', color: '#1565c0' } })
+      awareness.emit('change', [{ added: [42], updated: [], removed: [] }, 'remote'])
+    })
+    const group = await screen.findByRole('group', { name: /also editing/i })
+    expect(within(group).getByText('bob')).toBeInTheDocument()
+
+    act(() => {
+      awareness.states.delete(42)
+      awareness.emit('change', [{ added: [], updated: [], removed: [42] }, 'remote'])
+    })
+    await waitFor(() => {
+      expect(screen.queryByRole('group', { name: /also editing/i })).not.toBeInTheDocument()
+    })
+  })
+
+  it('does not list the current user as another editor', async () => {
+    await renderSyncedEditor('Hello')
+    const { awareness } = providers.at(-1)
+
+    await waitFor(() => expect(awareness.getLocalState()?.user).toBeDefined())
+    act(() => {
+      awareness.emit('change', [{ added: [], updated: [awareness.clientID], removed: [] }, 'local'])
+    })
+
+    expect(screen.queryByRole('group', { name: /also editing/i })).not.toBeInTheDocument()
   })
 })

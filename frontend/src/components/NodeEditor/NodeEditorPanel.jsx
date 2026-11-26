@@ -17,8 +17,9 @@ import './NodeEditor.css'
  * @param chapterTitles the title of each chapter in the story, keyed by id, to name where each
  *   choice comes from
  * @param readOnly whether the editor should be read-only
+ * @param username the name shown on this user's cursor for the other editors
  */
-function NodeEditorPanel({ storyId, nodeId, editor, chapterTitles = {}, readOnly = false }) {
+function NodeEditorPanel({ storyId, nodeId, editor, chapterTitles = {}, readOnly = false, username }) {
   const {
     isLoading, loadError, title, content, branches, setTitle, setLabel,
     isDirty, isValid, bytes, isSaving, saveError, save, setContent
@@ -126,6 +127,7 @@ function NodeEditorPanel({ storyId, nodeId, editor, chapterTitles = {}, readOnly
         value={content}
         onChange={setContent}
         readOnly={readOnly}
+        username={username}
       />
       {isOverLimit && (
         <p role="alert" className="node-editor-error">
