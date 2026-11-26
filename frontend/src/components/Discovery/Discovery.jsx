@@ -7,7 +7,6 @@ import AppHeader from '../AppHeader/AppHeader'
 import StoryCard from '../StoryCard/StoryCard'
 import TagFilter from '../TagFilter/TagFilter'
 import { useDebouncedValue } from './useDebouncedValue'
-import StoryViewerPlaceholder from './StoryViewerPlaceholder'
 import { useDiscovery } from './useDiscovery'
 import '../Home/Home.css'
 
@@ -16,8 +15,8 @@ const SEARCH_DELAY_MS = 300
 
 /**
  * Discovery page, the landing page after login. Lists public, published stories newest first as
- * cards that, for now, open a "story viewer coming soon" popup, loading more with a "Load more" button, and shows loading, empty and
- * error states. The search bar searches titles and descriptions as the user types, after a short
+ * cards that open the story viewer, loading more with a "Load more" button, and shows loading,
+ * empty and error states. The search bar searches titles and descriptions as the user types, after a short
  * pause, and works together with the tag filter. Both are kept in the URL (?q=dragon&tags=a), so
  * a filtered view can be shared or refreshed.
  */
@@ -29,8 +28,6 @@ function Discovery() {
   // What is in the search box right now, which runs ahead of the URL while the user is typing
   const [searchText, setSearchText] = useState(query)
   const debouncedSearchText = useDebouncedValue(searchText, SEARCH_DELAY_MS)
-  // The story whose card was clicked; the real story viewer is not built yet
-  const [openedStory, setOpenedStory] = useState(null)
   const { stories, hasMore, isLoading, error, loadMore } = useDiscovery({
     query,
     tags: selectedTags,
@@ -114,7 +111,7 @@ function Discovery() {
 
       <Box className="story-grid">
         {stories.map((story) => (
-          <StoryCard key={story.id} story={story} onOpen={setOpenedStory} />
+          <StoryCard key={story.id} story={story} />
         ))}
       </Box>
 
@@ -131,8 +128,6 @@ function Discovery() {
           </Button>
         </Box>
       )}
-
-      <StoryViewerPlaceholder story={openedStory} onClose={() => setOpenedStory(null)} />
     </Container>
   )
 }
