@@ -30,9 +30,6 @@ public class StoryNodeService {
         NOT_FOUND
     }
 
-    /** Publishes application events when a story's chapter graph changes. */
-    private final ApplicationEventPublisher events;
-
     /**
      * The result of a node operation.
      * @param status the outcome of the operation
@@ -51,24 +48,29 @@ public class StoryNodeService {
     }
 
     private final StoryNodeRepository storyNodes;
+    private final StoryNodeDocRepository docs;
     private final StoryEdgeRepository edges;
     private final StoryRepository stories;
     private final UserRepository users;
     private final StoryAuthorizationService authorization;
+    private final ApplicationEventPublisher events;
 
     /**
      * Creates a new story node service.
      *
      * @param storyNodes the repository for managing story nodes
+     * @param docs the repository for the stored collaborative state of chapters
      * @param edges the repository for managing story edges
      * @param stories the repository for managing stories
      * @param users the repository for managing users
      * @param authorization the service for checking story permissions
+     * @param events publishes graph changes so collaborators can be told
      */
-    public StoryNodeService(StoryNodeRepository storyNodes, StoryEdgeRepository edges,
-            StoryRepository stories, UserRepository users, StoryAuthorizationService authorization,
-            ApplicationEventPublisher events) {
+    public StoryNodeService(StoryNodeRepository storyNodes, StoryNodeDocRepository docs,
+            StoryEdgeRepository edges, StoryRepository stories, UserRepository users,
+            StoryAuthorizationService authorization, ApplicationEventPublisher events) {
         this.storyNodes = storyNodes;
+        this.docs = docs;
         this.edges = edges;
         this.stories = stories;
         this.users = users;
@@ -136,9 +138,7 @@ public class StoryNodeService {
             StoryNode saved = storyNodes.save(new StoryNode(storyId, authorId, title, content));
             story.setStartNodeId(saved.getId());
             stories.saveAndFlush(story);
-
             events.publishEvent(new StoryChanged(storyId, "node-created"));
-
             return new CreateResult(Status.SUCCESS, saved, null);
         }
 
@@ -150,9 +150,7 @@ public class StoryNodeService {
         int displayOrder = edges.findMaxDisplayOrder(storyId, fromNodeId) + 1;
         StoryEdge edge = edges.save(
                 new StoryEdge(storyId, fromNodeId, saved.getId(), label, displayOrder));
-
         events.publishEvent(new StoryChanged(storyId, "node-created"));
-
         return new CreateResult(Status.SUCCESS, saved, edge);
     }
 
@@ -164,7 +162,7 @@ public class StoryNodeService {
      * @param userId the authenticated user's id
      * @param title the new title for the node
      * @param content the new content for the node
-     * 
+     *
      * @return the result of the operation
      */
     @Transactional
@@ -179,17 +177,16 @@ public class StoryNodeService {
         return storyNodes.findByIdAndStoryId(nodeId, storyId)
                 .map(node -> {
                     node.edit(title, content);
-                    StoryNode saved = storyNodes.saveAndFlush(node);
-
+                    UpdateResult result = new UpdateResult(Status.SUCCESS,
+                            storyNodes.saveAndFlush(node));
                     events.publishEvent(new StoryChanged(storyId, "node-updated"));
-
-                    return new UpdateResult(Status.SUCCESS, saved);
+                    return result;
                 })
                 .orElseGet(() -> new UpdateResult(Status.NOT_FOUND, null));
     }
 
     /**
-     * Deletes a story node.
+     * Deletes a story node, its incoming edges and its stored collaborative state.
      *
      * @param storyId the story's id
      * @param nodeId the node's id
@@ -214,10 +211,11 @@ public class StoryNodeService {
         }
 
         edges.deleteAll(edges.findByStoryIdAndToNodeId(storyId, nodeId));
+        if (docs.existsById(nodeId)) {
+            docs.deleteById(nodeId);
+        }
         storyNodes.delete(node);
-        
         events.publishEvent(new StoryChanged(storyId, "node-deleted"));
-
         return Status.SUCCESS;
     }
 
