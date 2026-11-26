@@ -38,7 +38,7 @@ CREATE TABLE story_node_docs (
     node_id BIGINT NOT NULL PRIMARY KEY,
     story_id BIGINT NOT NULL,
     state LONGBLOB NOT NULL,
-    updated_at DATETIME(6) NOT NULL
+    updated_at DATETIME(6) NOT NULL,
 
     FOREIGN KEY (node_id) REFERENCES story_nodes(id)
 );
