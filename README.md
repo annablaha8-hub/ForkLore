@@ -299,6 +299,15 @@ erDiagram
         datetime updated_at
     }
 
+    STORY_NODE_DOCS {
+        int node_id PK
+        int story_id
+        blob state
+        datetime updated_at
+    }
+
+    STORY_NODES ||--o| STORY_NODE_DOCS : "has editor state"
+
     STORY_EDGES {
         int id PK
         int from_node_id FK

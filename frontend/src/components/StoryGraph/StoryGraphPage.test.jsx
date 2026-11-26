@@ -175,9 +175,54 @@ describe('StoryGraphPage', () => {
     expect(within(graph).getByText('Tower')).toBeInTheDocument()
     expect(within(graph).getByText('Climb')).toBeInTheDocument()
     expect(within(graph).queryByText(/opening text/i)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
     expect(screen.getByText('All changes saved')).toBeInTheDocument()
   })
+
+  it('automatically saves an edited title and updates the graph', async () => {
+    const fetchMock = stubFetch({ nodes: [arrival, tower], edges: [climb] })
+    renderPage()
+
+    fireEvent.change(await screen.findByLabelText(/^chapter title/i), {
+      target: { value: 'Arrival (revised)' },
+    })
+
+    expect(screen.getByText('Saving...')).toBeInTheDocument()
+
+    await waitFor(() => expect(putCalls(fetchMock)).toHaveLength(1))
+
+    const graph = await screen.findByRole('complementary', { name: /story graph/i })
+    expect(await within(graph).findByText('Arrival (revised)')).toBeInTheDocument()
+
+    expect(putCalls(fetchMock)[0][0]).toBe('/api/stories/3/nodes/1')
+    expect(JSON.parse(putCalls(fetchMock)[0][1].body)).toEqual({
+      actorId: 7,
+      title: 'Arrival (revised)',
+      content: 'Opening text.',
+    })
+  })
+
+it('automatically saves edited branch text and updates the arrow label in the graph', async () => {
+  const fetchMock = stubFetch({ nodes: [arrival, tower], edges: [climb] })
+  renderPage({ path: '/stories/3?node=2' })
+
+  fireEvent.change(await screen.findByLabelText('Branch text from Arrival'), {
+    target: { value: 'Climb the stairs' },
+  })
+
+  expect(screen.getByText('Saving...')).toBeInTheDocument()
+
+  await waitFor(() => expect(putCalls(fetchMock)).toHaveLength(1))
+
+  const graph = await screen.findByRole('complementary', { name: /story graph/i })
+  expect(await within(graph).findByText('Climb the stairs')).toBeInTheDocument()
+
+  expect(putCalls(fetchMock)[0][0]).toBe('/api/stories/3/edges/10')
+  expect(JSON.parse(putCalls(fetchMock)[0][1].body)).toEqual({
+    actorId: 7,
+    label: 'Climb the stairs',
+  })
+})
 
   it('opens the chapter named in the URL', async () => {
     stubFetch({ nodes: [arrival, tower], edges: [climb] })
@@ -213,25 +258,6 @@ describe('StoryGraphPage', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/stories/3?node=2')
   })
 
-  it('saves an edited title and updates the graph', async () => {
-    const fetchMock = stubFetch({ nodes: [arrival, tower], edges: [climb] })
-    renderPage()
-    fireEvent.change(await screen.findByLabelText(/^chapter title/i), { target: { value: 'Arrival (revised)' } })
-
-    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-
-    const graph = await screen.findByRole('complementary', { name: /story graph/i })
-    expect(await within(graph).findByText('Arrival (revised)')).toBeInTheDocument()
-    expect(screen.getByText('All changes saved')).toBeInTheDocument()
-    expect(putCalls(fetchMock)).toHaveLength(1)
-    expect(putCalls(fetchMock)[0][0]).toBe('/api/stories/3/nodes/1')
-    expect(JSON.parse(putCalls(fetchMock)[0][1].body)).toEqual({
-      actorId: 7,
-      title: 'Arrival (revised)',
-      content: 'Opening text.',
-    })
-  })
 
   it('has no branch text field for the opening chapter', async () => {
     stubFetch({ nodes: [arrival, tower], edges: [climb] })
@@ -281,22 +307,6 @@ describe('StoryGraphPage', () => {
     await screen.findByLabelText(/^chapter title/i)
 
     expect(screen.queryByText(/bytes/i)).not.toBeInTheDocument()
-  })
-
-  it('saves edited branch text and updates the arrow label in the graph', async () => {
-    const fetchMock = stubFetch({ nodes: [arrival, tower], edges: [climb] })
-    renderPage({ path: '/stories/3?node=2' })
-    fireEvent.change(await screen.findByLabelText('Branch text from Arrival'), { target: { value: 'Climb the stairs' } })
-
-    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-
-    const graph = await screen.findByRole('complementary', { name: /story graph/i })
-    expect(await within(graph).findByText('Climb the stairs')).toBeInTheDocument()
-    expect(screen.getByText('All changes saved')).toBeInTheDocument()
-    expect(putCalls(fetchMock)).toHaveLength(1)
-    expect(putCalls(fetchMock)[0][0]).toBe('/api/stories/3/edges/10')
-    expect(JSON.parse(putCalls(fetchMock)[0][1].body)).toEqual({ actorId: 7, label: 'Climb the stairs' })
   })
 
   it('shows a chapter another collaborator created, without a refresh', async () => {
@@ -452,29 +462,40 @@ describe('StoryGraphPage', () => {
       expect(screen.getAllByLabelText(/^branch text from/i)).toHaveLength(2)
     })
 
-    it('saves only the choice that was edited', async () => {
+    it('automatically saves only the choice that was edited', async () => {
       const fetchMock = renderVault()
-      fireEvent.change(await screen.findByLabelText('Branch text from Tower'), { target: { value: 'Drop down' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      fireEvent.change(await screen.findByLabelText('Branch text from Tower'), {
+        target: { value: 'Drop down' },
+      })
+
+      await waitFor(() => expect(putCalls(fetchMock)).toHaveLength(1))
 
       const graph = await screen.findByRole('complementary', { name: /story graph/i })
       expect(await within(graph).findByText('Drop down')).toBeInTheDocument()
-      expect(putCalls(fetchMock).map(([url]) => url)).toEqual(['/api/stories/3/edges/12'])
+      expect(putCalls(fetchMock).map(([url]) => url)).toEqual([
+        '/api/stories/3/edges/12',
+      ])
       expect(screen.getByLabelText('Branch text from Arrival')).toHaveValue('Sneak in')
-      expect(screen.getByText('All changes saved')).toBeInTheDocument()
     })
 
-    it('saves several edited choices together', async () => {
+    it('automatically saves several edited choices together', async () => {
       const fetchMock = renderVault()
-      fireEvent.change(await screen.findByLabelText('Branch text from Arrival'), { target: { value: 'Slip in' } })
-      fireEvent.change(screen.getByLabelText('Branch text from Tower'), { target: { value: 'Drop down' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-      await waitFor(() => expect(screen.getByText('All changes saved')).toBeInTheDocument())
+      fireEvent.change(await screen.findByLabelText('Branch text from Arrival'), {
+        target: { value: 'Slip in' },
+      })
+      fireEvent.change(screen.getByLabelText('Branch text from Tower'), {
+        target: { value: 'Drop down' },
+      })
+
+      await waitFor(() => expect(putCalls(fetchMock)).toHaveLength(2))
+
       expect(putCalls(fetchMock).map(([url]) => url)).toEqual([
         '/api/stories/3/edges/11',
         '/api/stories/3/edges/12',
       ])
+
       const graph = await screen.findByRole('complementary', { name: /story graph/i })
       expect(within(graph).getByText('Slip in')).toBeInTheDocument()
       expect(within(graph).getByText('Drop down')).toBeInTheDocument()
@@ -482,12 +503,50 @@ describe('StoryGraphPage', () => {
 
     it('counts a change to any of them as unsaved', async () => {
       renderVault()
-      fireEvent.change(await screen.findByLabelText('Branch text from Tower'), { target: { value: 'Drop down' } })
+      fireEvent.change(await screen.findByLabelText('Branch text from Tower'), {
+        target: { value: 'Drop down' },
+      })
 
       await clickGraphNode('Arrival')
 
       expect(await screen.findByRole('dialog')).toHaveTextContent(/unsaved changes/i)
     })
+  })
+
+  it('shows an error when the branch text cannot be saved', async () => {
+    stubFetch({ nodes: [arrival, tower], edges: [climb], edgeSaveStatus: 400 })
+    renderPage({ path: '/stories/3?node=2' })
+
+    fireEvent.change(await screen.findByLabelText('Branch text from Arrival'), {
+      target: { value: 'Changed' },
+    })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('at most 250 characters')
+    expect(screen.getByLabelText('Branch text from Arrival')).toHaveValue('Changed')
+  })
+
+  it('does not allow saving a blank title', async () => {
+    const fetchMock = stubFetch({ nodes: [arrival] })
+    renderPage()
+
+    fireEvent.change(await screen.findByLabelText(/^chapter title/i), {
+      target: { value: '  ' },
+    })
+
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(putCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('shows an error when saving fails and keeps the edits', async () => {
+    stubFetch({ nodes: [arrival], saveStatus: 400 })
+    renderPage()
+
+    const titleInput = await screen.findByLabelText(/^chapter title/i)
+    fireEvent.change(titleInput, { target: { value: 'Changed' } })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a chapter title.')
+    expect(titleInput).toHaveValue('Changed')
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
   })
 
   it('asks before leaving a chapter whose branch text was changed', async () => {
@@ -498,35 +557,6 @@ describe('StoryGraphPage', () => {
     await clickGraphNode('Arrival')
 
     expect(await screen.findByRole('dialog')).toHaveTextContent(/unsaved changes/i)
-  })
-
-  it('shows an error when the branch text cannot be saved', async () => {
-    stubFetch({ nodes: [arrival, tower], edges: [climb], edgeSaveStatus: 400 })
-    renderPage({ path: '/stories/3?node=2' })
-    fireEvent.change(await screen.findByLabelText('Branch text from Arrival'), { target: { value: 'Changed' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('at most 250 characters')
-    expect(screen.getByLabelText('Branch text from Arrival')).toHaveValue('Changed')
-  })
-
-  it('does not allow saving a blank title', async () => {
-    stubFetch({ nodes: [arrival] })
-    renderPage()
-    fireEvent.change(await screen.findByLabelText(/^chapter title/i), { target: { value: '  ' } })
-
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-  })
-
-  it('shows an error when saving fails and keeps the edits', async () => {
-    stubFetch({ nodes: [arrival], saveStatus: 400 })
-    renderPage()
-    fireEvent.change(await screen.findByLabelText(/^chapter title/i), { target: { value: 'Changed' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a chapter title.')
-    expect(screen.getByLabelText(/^chapter title/i)).toHaveValue('Changed')
-    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
   })
 
   describe('with unsaved changes', () => {
@@ -705,7 +735,7 @@ describe('StoryGraphPage', () => {
       fireEvent.click(button('Expand editor'))
 
       expect(screen.getByLabelText(/^chapter title/i)).toHaveValue('Edited')
-      expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+      expect(screen.getByText('Saving...')).toBeInTheDocument()
     })
 
     it('brings the editor back when a chapter is opened from the graph', async () => {

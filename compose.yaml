@@ -16,7 +16,7 @@ services:
       COLLAB_SECRET: ${COLLAB_SECRET:?Set COLLAB_SECRET in .env}
     extra_hosts:
       - "host.docker.internal:host-gateway"
-  
+
   collab:
     build:
       context: ./collab
