@@ -12,7 +12,9 @@ function inline(nodes = []) {
     const isCode = marks.includes('code')
     const raw = node.text ?? ''
     // Markdown markers must hug the text, so spaces stay outside them.
-    const [, lead, core, trail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(raw)
+    const lead = raw.match(/^\s*/)[0]
+    const trail = raw.match(/\s*$/)[0]
+    const core = raw.slice(lead.length, raw.length - trail.length)
     if (core === '') return raw
     let out = isCode ? core : escapeText(core)
     for (const name of marks) out = `${MARK_SYMBOLS[name]}${out}${MARK_SYMBOLS[name]}`
@@ -67,5 +69,5 @@ function block(node) {
  * @param json the Tiptap document, { type: 'doc', content: [...] }
  */
 export function toMarkdown(json) {
-  return (json?.content ?? []).map(block).join('\n\n').trimEnd()
+  return (json?.content ?? []).map(block).join('\n\n')
 }
