@@ -1,4 +1,3 @@
-
 import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRight'
 import { Box, InputBase, Tooltip } from '@mui/material'
 import { useEffect, useState } from 'react'
@@ -43,29 +42,23 @@ function NodeEditorPanel({
   // The chapter for which the server said the Markdown copy is too long to store.
   const [tooLongNodeId, setTooLongNodeId] = useState(null)
 
-  // Start by showing that the initially loaded chapter is saved.
-  const [showSavedStatus, setShowSavedStatus] = useState(true)
+  // Tracks which chapter has completed its save/sync transition.
+  const [savedStatusKey, setSavedStatusKey] = useState(null)
 
   const hasPendingChanges = isDirty || isSaving || isContentSyncing
+  const chapterKey = `${storyId}-${nodeId}`
 
-  // Reset the status when switching to a different chapter.
-  useEffect(() => {
-    setShowSavedStatus(true)
-  }, [storyId, nodeId])
-
-  // Keep "Saving..." visible until 1.5 seconds after all saving and syncing finish.
   useEffect(() => {
     if (readOnly || hasPendingChanges) {
-      setShowSavedStatus(false)
       return undefined
     }
 
     const timeout = setTimeout(() => {
-      setShowSavedStatus(true)
+      setSavedStatusKey(chapterKey)
     }, 500)
 
     return () => clearTimeout(timeout)
-  }, [readOnly, hasPendingChanges])
+  }, [chapterKey, readOnly, hasPendingChanges])
 
   if (isLoading) {
     return (
@@ -104,7 +97,7 @@ function NodeEditorPanel({
   } else if (saveError || (isDirty && !isValid)) {
     status = 'Unsaved changes'
     dotClass = 'node-editor-dot node-editor-dot-dirty'
-  } else if (hasPendingChanges || !showSavedStatus) {
+  } else if (hasPendingChanges || savedStatusKey !== chapterKey) {
     status = 'Saving...'
     dotClass = 'node-editor-dot node-editor-dot-saving'
   }
