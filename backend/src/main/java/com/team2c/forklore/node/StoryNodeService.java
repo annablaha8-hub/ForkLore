@@ -1,5 +1,6 @@
 package com.team2c.forklore.node;
 
+import com.team2c.forklore.bookmark.BookmarkRepository;
 import com.team2c.forklore.collab.StoryChanged;
 import com.team2c.forklore.edge.StoryEdge;
 import com.team2c.forklore.edge.StoryEdgeRepository;
@@ -54,6 +55,7 @@ public class StoryNodeService {
     private final UserRepository users;
     private final StoryAuthorizationService authorization;
     private final ApplicationEventPublisher events;
+    private final BookmarkRepository bookmarks;
 
     /**
      * Creates a new story node service.
@@ -65,10 +67,12 @@ public class StoryNodeService {
      * @param users the repository for managing users
      * @param authorization the service for checking story permissions
      * @param events publishes graph changes so collaborators can be told
-     */
+     * @param bookmarks the repository used to delete readers' bookmarks in a deleted node
+    */
     public StoryNodeService(StoryNodeRepository storyNodes, StoryNodeDocRepository docs,
             StoryEdgeRepository edges, StoryRepository stories, UserRepository users,
-            StoryAuthorizationService authorization, ApplicationEventPublisher events) {
+            StoryAuthorizationService authorization, ApplicationEventPublisher events,
+            BookmarkRepository bookmarks) {
         this.storyNodes = storyNodes;
         this.docs = docs;
         this.edges = edges;
@@ -76,6 +80,7 @@ public class StoryNodeService {
         this.users = users;
         this.authorization = authorization;
         this.events = events;
+        this.bookmarks = bookmarks;
     }
 
     /**
@@ -186,7 +191,8 @@ public class StoryNodeService {
     }
 
     /**
-     * Deletes a story node, its incoming edges and its stored collaborative state.
+     * Deletes a story node, its incoming edges, its stored collaborative state, 
+     * and readers' bookmarks in it.
      *
      * @param storyId the story's id
      * @param nodeId the node's id
@@ -214,6 +220,7 @@ public class StoryNodeService {
         if (docs.existsById(nodeId)) {
             docs.deleteById(nodeId);
         }
+        bookmarks.deleteAll(bookmarks.findByNodeId(nodeId));
         storyNodes.delete(node);
         events.publishEvent(new StoryChanged(storyId, "node-deleted"));
         return Status.SUCCESS;

@@ -1,5 +1,6 @@
 package com.team2c.forklore.story;
 
+import com.team2c.forklore.bookmark.BookmarkRepository;
 import com.team2c.forklore.collaborator.CollaboratorRepository;
 import com.team2c.forklore.collaborator.CollaboratorRole;
 import com.team2c.forklore.edge.StoryEdgeRepository;
@@ -35,6 +36,7 @@ public class StoryService {
     private final StoryEdgeRepository edges;
     private final CollaboratorRepository collaborators;
     private final TagRepository tags;
+    private final BookmarkRepository bookmarks;
 
     /**
      * Creates a new story service.
@@ -47,11 +49,13 @@ public class StoryService {
      * @param edges the repository used to delete a story's choices
      * @param collaborators the repository used to delete a story's collaborators
      * @param tags the repository for looking up tags
+     * @param bookmarks the repository used to delete readers' bookmarks in a story
      */
     public StoryService(StoryRepository stories, UserRepository users,
             StoryAuthorizationService authorization, StoryNodeRepository storyNodes,
             StoryNodeDocRepository nodeDocs, StoryEdgeRepository edges,
-            CollaboratorRepository collaborators, TagRepository tags) {
+            CollaboratorRepository collaborators, TagRepository tags,
+            BookmarkRepository bookmarks) {
         this.stories = stories;
         this.users = users;
         this.authorization = authorization;
@@ -60,7 +64,8 @@ public class StoryService {
         this.edges = edges;
         this.collaborators = collaborators;
         this.tags = tags;
-    }
+        this.bookmarks = bookmarks;
+    }                                       
 
     /**
      * Lists all stories a user owns or collaborates on.
@@ -160,18 +165,18 @@ public class StoryService {
     }
 
     /**
-     * Deletes a story together with its chapters, their stored editor state, choices and
-     * collaborators. Only the owner may delete it.
+     * Deletes a story together with its chapters, their stored editor state, choices,
+     * collaborators, and readers' bookmarks. Only the owner may delete it.
      *
      * <p>The rows are removed child-first because the database has foreign keys to the story:
      * the start chapter is cleared from the story, then choices, collaborators, stored editor
-     * state, chapters, and finally the story itself.
+     * state, bookmarks, chapters, and finally the story itself.
      *
      * @param userId the authenticated user's id; must be the owner
      * @param storyId the story's id
      * @throws ResponseStatusException with 404 if the user or story does not exist, or 403 if the
      *     user is not the owner
-     */
+    */
     @Transactional
     public void delete(Long userId, Long storyId) {
         if (!users.existsById(userId)) {
@@ -189,6 +194,7 @@ public class StoryService {
         edges.deleteAll(edges.findByStoryId(storyId));
         collaborators.deleteAll(collaborators.findByIdStoryId(storyId));
         nodeDocs.deleteByStoryId(storyId);
+        bookmarks.deleteAll(bookmarks.findByStoryId(storyId));
         storyNodes.deleteAll(storyNodes.findByStoryId(storyId));
         stories.delete(story);
     }

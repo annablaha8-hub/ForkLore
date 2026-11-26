@@ -300,7 +300,7 @@ erDiagram
     }
 
     STORY_NODE_DOCS {
-        int node_id PK
+        int node_id PK, FK
         int story_id
         blob state
         datetime updated_at

@@ -140,15 +140,23 @@ function MyStories() {
                 )}
               </CardContent>
             </CardActionArea>
-            {['owner', 'editor'].includes(story.role) && (
-              <CardActions className="story-card-actions">
+            <CardActions className="story-card-actions">
+              <Button
+                component={RouterLink}
+                to={`/stories/${story.id}/read`}
+                state={{ title: story.title }}
+                variant="contained"
+              >
+                View story
+              </Button>
+              {['owner', 'editor'].includes(story.role) && (
                 <OptionsPopUp
                   story={story}
                   onEdit={() => setDialog({ story })}
                   onDelete={() => setStoryToDelete(story)}
                 />
-              </CardActions>
-            )}
+              )}
+            </CardActions>
           </Card>
         ))}
       </Box>

@@ -39,6 +39,8 @@ CREATE TABLE story_node_docs (
     story_id BIGINT NOT NULL,
     state LONGBLOB NOT NULL,
     updated_at DATETIME(6) NOT NULL
+
+    FOREIGN KEY (node_id) REFERENCES story_nodes(id)
 );
 
 CREATE TABLE story_edges (
@@ -78,9 +80,25 @@ CREATE TABLE story_tags (
     FOREIGN KEY (tag_id) REFERENCES tags(id)
 );
 
+CREATE TABLE bookmarks (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    story_id BIGINT NOT NULL,
+    node_id BIGINT NOT NULL,
+    block_index INT NOT NULL,
+    char_offset INT NOT NULL,
+    CONSTRAINT uk_bookmarks_user_story UNIQUE (user_id, story_id),
+
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (story_id) REFERENCES stories(id),
+    FOREIGN KEY (node_id) REFERENCES story_nodes(id)
+);
+
 CREATE INDEX idx_story_tags_tag ON story_tags(tag_id);
 
 CREATE INDEX idx_collaborators_user ON collaborators(user_id);
+
+CREATE INDEX idx_story_node_docs_story ON story_node_docs(story_id);
 
 ALTER TABLE stories
     ADD CONSTRAINT fk_story_start_node
