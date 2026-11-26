@@ -34,6 +34,13 @@ CREATE TABLE story_nodes (
     FOREIGN KEY (author_id) REFERENCES users(id)
 );
 
+CREATE TABLE story_node_docs (
+    node_id BIGINT NOT NULL PRIMARY KEY,
+    story_id BIGINT NOT NULL,
+    state LONGBLOB NOT NULL,
+    updated_at DATETIME(6) NOT NULL
+);
+
 CREATE TABLE story_edges (
     id BIGINT AUTO_INCREMENT PRIMARY KEY, 
     story_id BIGINT NOT NULL, 
