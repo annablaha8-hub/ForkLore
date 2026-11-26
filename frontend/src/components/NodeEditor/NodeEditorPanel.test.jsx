@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import NodeEditorPanel from './NodeEditorPanel'
@@ -42,10 +42,22 @@ describe('NodeEditorPanel', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Saving...')
   })
 
-  it('shows All changes saved once the server has the text', () => {
+  it('shows All changes saved once the server has the text', async () => {
     renderPanel({ isContentSyncing: false })
 
-    expect(screen.getByRole('status')).toHaveTextContent('All changes saved')
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('All changes saved'),
+    )
+  })
+
+  it('keeps showing Saving... while the text is still syncing, even after the delay', async () => {
+    vi.useFakeTimers()
+    renderPanel({ isContentSyncing: true })
+
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(screen.getByRole('status')).toHaveTextContent('Saving...')
+    vi.useRealTimers()
   })
 
   it('says the text is still saved when it is over the size limit', () => {
