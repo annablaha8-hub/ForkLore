@@ -119,7 +119,7 @@ function StoryGraphPage() {
     onEdgeSaved: updateChoice,
     actorId: user?.id,
   })
-  const { isDirty, isValid, discard, save, isSaving, saveError } = editor
+  const { isDirty, isValid, discard, save, isSaving, saveError, isContentSyncing } = editor
 
   const title = story?.title || state?.title || 'Story'
   const pageError = storyError || graphError
@@ -134,9 +134,11 @@ function StoryGraphPage() {
       ))
     : []
 
-  // The browser's own prompt is the only protection when the tab is closed or reloaded.
+  // The browser's own prompt is the only protection when the tab is closed or reloaded. It also
+  // covers typed text the collaboration server has not received yet.
+  const hasUnsavedWork = isDirty || isContentSyncing
   useEffect(() => {
-    if (!isDirty) {
+    if (!hasUnsavedWork) {
       return undefined
     }
     const warn = (event) => {
@@ -145,7 +147,7 @@ function StoryGraphPage() {
     }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [isDirty])
+  }, [hasUnsavedWork])
 
   const setCollapsed = useCallback((panel) => {
     setCollapsedState(panel)
