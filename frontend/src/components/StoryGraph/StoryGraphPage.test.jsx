@@ -176,7 +176,8 @@ describe('StoryGraphPage', () => {
     expect(within(graph).getByText('Climb')).toBeInTheDocument()
     expect(within(graph).queryByText(/opening text/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
-    expect(screen.getByText('All changes saved')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(await screen.findByText('All changes saved')).toBeInTheDocument()
   })
 
   it('automatically saves an edited title and updates the graph', async () => {
