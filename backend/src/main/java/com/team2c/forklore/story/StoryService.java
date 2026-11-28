@@ -1,5 +1,6 @@
 package com.team2c.forklore.story;
 
+import com.team2c.forklore.comment.CommentRepository;
 import com.team2c.forklore.collaborator.CollaboratorRepository;
 import com.team2c.forklore.collaborator.CollaboratorRole;
 import com.team2c.forklore.edge.StoryEdgeRepository;
@@ -33,6 +34,7 @@ public class StoryService {
     private final StoryEdgeRepository edges;
     private final CollaboratorRepository collaborators;
     private final TagRepository tags;
+    private final CommentRepository comments;
 
     /**
      * Creates a new story service.
@@ -44,11 +46,12 @@ public class StoryService {
      * @param edges the repository used to delete a story's choices
      * @param collaborators the repository used to delete a story's collaborators
      * @param tags the repository for looking up tags
+     * @param comments the repository used to delete a story's comments
      */
     public StoryService(StoryRepository stories, UserRepository users,
             StoryAuthorizationService authorization, StoryNodeRepository storyNodes,
             StoryEdgeRepository edges, CollaboratorRepository collaborators,
-            TagRepository tags) {
+            TagRepository tags, CommentRepository comments) {
         this.stories = stories;
         this.users = users;
         this.authorization = authorization;
@@ -56,6 +59,7 @@ public class StoryService {
         this.edges = edges;
         this.collaborators = collaborators;
         this.tags = tags;
+        this.comments = comments;
     }
 
     /**
@@ -156,12 +160,12 @@ public class StoryService {
     }
 
     /**
-     * Deletes a story together with its chapters, choices and collaborators. Only the owner may
-     * delete it.
+     * Deletes a story together with its chapters, choices, collaborators and comments. Only the
+     * owner may delete it.
      *
      * <p>The rows are removed child-first because the database has foreign keys to the story:
-     * the start chapter is cleared from the story, then choices, collaborators, chapters, and
-     * finally the story itself.
+     * the start chapter is cleared from the story, then choices, collaborators, comments,
+     * chapters, and finally the story itself.
      *
      * @param userId the authenticated user's id; must be the owner
      * @param storyId the story's id
@@ -184,6 +188,7 @@ public class StoryService {
         stories.saveAndFlush(story);
         edges.deleteAll(edges.findByStoryId(storyId));
         collaborators.deleteAll(collaborators.findByIdStoryId(storyId));
+        comments.deleteAll(comments.findByStoryId(storyId));
         storyNodes.deleteAll(storyNodes.findByStoryId(storyId));
         stories.delete(story);
     }

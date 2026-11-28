@@ -1,5 +1,6 @@
 package com.team2c.forklore.node;
 
+import com.team2c.forklore.comment.CommentRepository;
 import com.team2c.forklore.edge.StoryEdge;
 import com.team2c.forklore.edge.StoryEdgeRepository;
 import com.team2c.forklore.story.Story;
@@ -50,6 +51,7 @@ public class StoryNodeService {
     private final StoryRepository stories;
     private final UserRepository users;
     private final StoryAuthorizationService authorization;
+    private final CommentRepository comments;
 
     /**
      * Creates a new story node service.
@@ -59,14 +61,17 @@ public class StoryNodeService {
      * @param stories the repository for managing stories
      * @param users the repository for managing users
      * @param authorization the service for checking story permissions
+     * @param comments the repository used to delete a chapter's comments
      */
     public StoryNodeService(StoryNodeRepository storyNodes, StoryEdgeRepository edges,
-            StoryRepository stories, UserRepository users, StoryAuthorizationService authorization) {
+            StoryRepository stories, UserRepository users, StoryAuthorizationService authorization,
+            CommentRepository comments) {
         this.storyNodes = storyNodes;
         this.edges = edges;
         this.stories = stories;
         this.users = users;
         this.authorization = authorization;
+        this.comments = comments;
     }
 
     /**
@@ -172,7 +177,7 @@ public class StoryNodeService {
     }
 
     /**
-     * Deletes a story node.
+     * Deletes a story node, the edges into it, and its comments.
      *
      * @param storyId the story's id
      * @param nodeId the node's id
@@ -197,6 +202,7 @@ public class StoryNodeService {
         }
 
         edges.deleteAll(edges.findByStoryIdAndToNodeId(storyId, nodeId));
+        comments.deleteAll(comments.findByNodeId(nodeId));
         storyNodes.delete(node);
         return Status.SUCCESS;
     }
