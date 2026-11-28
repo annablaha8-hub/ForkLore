@@ -12,6 +12,8 @@ import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useEffect, useRef, useState } from 'react'
 
+import CommentTools from './CommentTools'
+import { CommentDecorations, setCommentDecorations } from './commentDecorations'
 import './NodeEditor.css'
 
 /**
@@ -25,6 +27,13 @@ import './NodeEditor.css'
  * @param readOnly whether the editor should be read-only
  * @param storyId the story the chapter belongs to
  * @param nodeId the chapter being edited
+ * @param comments unresolved comments on this chapter
+ * @param canComment whether the user may leave comments
+ * @param canResolve whether the user may resolve comments
+ * @param showCommentTip whether to show the one-time tip for commenters
+ * @param userId the signed-in user's id
+ * @param onAddComment saves a new comment
+ * @param onResolveComment resolves a comment by id
  */
 function RichTextEditor({
   value = '',
@@ -33,12 +42,20 @@ function RichTextEditor({
   readOnly = false,
   storyId,
   nodeId,
+  comments = [],
+  canComment = false,
+  canResolve = false,
+  showCommentTip = false,
+  userId,
+  onAddComment,
+  onResolveComment,
 }) {
   // The shared document. It is never destroyed on cleanup: React StrictMode mounts, cleans up and
   // mounts again in development, so a document destroyed by cleanup would be reused dead.
   const [ydoc] = useState(() => new Doc())
   const isInitialized = useRef(false)
   const latestValue = useRef(value)
+  const editorRootRef = useRef(null)
 
   const editor = useEditor({
     extensions: [
@@ -52,6 +69,7 @@ function RichTextEditor({
       Collaboration.configure({
         document: ydoc,
       }),
+      CommentDecorations(),
     ],
     editable: !readOnly,
     editorProps: {
@@ -62,10 +80,10 @@ function RichTextEditor({
         class: 'rich-text-content',
       },
     },
-    onUpdate: ({ editor }) => {
+    onUpdate: ({ editor: current }) => {
       if (!isInitialized.current) return
 
-      onChange?.(editor.getMarkdown().trimEnd())
+      onChange?.(current.getMarkdown().trimEnd())
     },
   })
 
@@ -120,9 +138,26 @@ function RichTextEditor({
     editor?.setEditable(!readOnly)
   }, [editor, readOnly])
 
+  useEffect(() => {
+    setCommentDecorations(editor, comments)
+  }, [editor, comments])
+
   return (
-    <Box className="rich-text">
-      <Toolbar editor={editor} />
+    <Box className="rich-text" ref={editorRootRef}>
+      <Box className="rich-text-toolbar-row">
+        <Toolbar editor={editor} />
+        <CommentTools
+          editor={editor}
+          editorRootRef={editorRootRef}
+          comments={comments}
+          canComment={canComment}
+          canResolve={canResolve}
+          showTip={showCommentTip}
+          userId={userId}
+          onAdd={onAddComment}
+          onResolve={onResolveComment}
+        />
+      </Box>
       <EditorContent editor={editor} className="rich-text-scroll" />
     </Box>
   )

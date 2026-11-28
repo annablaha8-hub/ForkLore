@@ -5,15 +5,18 @@ import {
   createNode,
   createEdge,
   createStory,
+  createComment,
   createUser,
   deleteStory,
   deleteNode,
+  getComments,
   getGraph,
   getPublicStories,
   getTags,
   setStoryTags,
   getStories,
   login,
+  resolveComment,
   updateNode,
   updateStory,
 } from './api'
@@ -389,6 +392,79 @@ describe('update story API service', () => {
         title: 'New', description: 'd', status: 'PUBLISHED', visibility: 'PUBLIC',
       }),
     })
+  })
+})
+
+// Tests for the chapter comments api service
+describe('comments API service', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('loads the unresolved comments for a chapter', async () => {
+    const comments = [{ id: 1, body: 'Tighten this.', resolved: false }]
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => comments,
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getComments(3, 9)).resolves.toEqual(comments)
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/3/nodes/9/comments', {
+      headers: { 'Content-Type': 'application/json' },
+    })
+  })
+
+  it('posts a comment with an optional range', async () => {
+    const saved = { id: 2, body: 'Nice line.', fromOffset: 1, toOffset: 5 }
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => saved,
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(createComment(3, 9, {
+      body: 'Nice line.',
+      fromOffset: 1,
+      toOffset: 5,
+      quotedText: 'Nice',
+    })).resolves.toEqual(saved)
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/3/nodes/9/comments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        body: 'Nice line.',
+        fromOffset: 1,
+        toOffset: 5,
+        quotedText: 'Nice',
+      }),
+    })
+  })
+
+  it('resolves a comment', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ id: 2, resolved: true }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(resolveComment(3, 9, 2)).resolves.toEqual({ id: 2, resolved: true })
+    expect(fetchMock).toHaveBeenCalledWith('/api/stories/3/nodes/9/comments/2/resolve', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+    })
+  })
+
+  it('explains create and resolve errors', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }))
+
+    await expect(createComment(3, 9, { body: 'Hi' }))
+      .rejects.toThrow('You do not have permission to comment on this story.')
+    await expect(resolveComment(3, 9, 2))
+      .rejects.toThrow('You do not have permission to resolve comments on this story.')
   })
 })
 

@@ -157,14 +157,60 @@
   box-shadow: 0 0 0 3px var(--accent-bg);
 }
 
-.rich-text-toolbar {
+.rich-text-toolbar-row {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 2px;
+  justify-content: space-between;
+  gap: 8px;
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg) 96%, var(--text-h));
+}
+
+.rich-text-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.comment-chapter-button {
+  color: var(--text);
+}
+
+.comment-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(320px, 80vw);
+  padding: 12px;
+}
+
+.comment-quote {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-style: italic;
+}
+
+.comment-popover-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+
+.comment-chapter-item {
+  max-width: 280px;
+}
+
+.comment-highlight {
+  background: color-mix(in srgb, #e07020 28%, transparent);
+  border-bottom: 2px solid #e07020;
+  cursor: pointer;
+  border-radius: 2px;
 }
 
 .rich-text-group {

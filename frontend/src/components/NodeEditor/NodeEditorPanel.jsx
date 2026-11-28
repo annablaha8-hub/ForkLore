@@ -1,7 +1,9 @@
 import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRight'
 import { Box, Button, InputBase, Tooltip } from '@mui/material'
 
+import { useAuth } from '../../auth/useAuth'
 import RichTextEditor from './RichTextEditor'
+import { useComments } from './useComments'
 import { MAX_CONTENT_BYTES, MAX_LABEL_LENGTH } from './useNodeEditor'
 import './NodeEditor.css'
 
@@ -17,8 +19,22 @@ import './NodeEditor.css'
  * @param chapterTitles the title of each chapter in the story, keyed by id, to name where each
  *   choice comes from
  * @param readOnly whether the editor should be read-only
+ * @param canComment whether the user may leave comments on the chapter
+ * @param canResolve whether the user may resolve comments
+ * @param showCommentTip whether to show the one-time tip for commenters
  */
-function NodeEditorPanel({ storyId, nodeId, editor, chapterTitles = {}, readOnly = false }) {
+function NodeEditorPanel({
+  storyId,
+  nodeId,
+  editor,
+  chapterTitles = {},
+  readOnly = false,
+  canComment = false,
+  canResolve = false,
+  showCommentTip = false,
+}) {
+  const { user } = useAuth()
+  const comments = useComments(storyId, nodeId)
   const {
     isLoading, loadError, title, content, branches, setTitle, setLabel,
     isDirty, isValid, bytes, isSaving, saveError, save, setContent
@@ -126,6 +142,13 @@ function NodeEditorPanel({ storyId, nodeId, editor, chapterTitles = {}, readOnly
         value={content}
         onChange={setContent}
         readOnly={readOnly}
+        comments={comments.comments}
+        canComment={canComment}
+        canResolve={canResolve}
+        showCommentTip={showCommentTip}
+        userId={user?.id}
+        onAddComment={comments.add}
+        onResolveComment={comments.resolve}
       />
       {isOverLimit && (
         <p role="alert" className="node-editor-error">
