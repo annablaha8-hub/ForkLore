@@ -133,6 +133,7 @@ public class CollaboratorService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Collaborator not found"));
         String username = users.findById(userId).orElseThrow().getUsername();
+        CollaboratorRole previousRole = target.getRole();
 
         if (requestedRole == CollaboratorRole.OWNER) {
             Long previousOwner = story.getOwnerId();
@@ -143,12 +144,18 @@ public class CollaboratorService {
                     .orElse(new Collaborator(storyId, previousOwner, CollaboratorRole.EDITOR));
             demoted.setRole(CollaboratorRole.EDITOR);
             collaborators.save(demoted);
+            // Both people's access changed, so both are told.
+            events.publishEvent(new CollabNotifier.AccessChanged(
+                    storyId, userId, previousRole, CollaboratorRole.OWNER));
+            events.publishEvent(new CollabNotifier.AccessChanged(
+                    storyId, previousOwner, CollaboratorRole.OWNER, CollaboratorRole.EDITOR));
             return new CollaboratorInfo(userId, username, CollaboratorRole.OWNER);
         }
 
         target.setRole(requestedRole);
         collaborators.save(target);
-        events.publishEvent(new CollabNotifier.AccessChanged(storyId, userId, requestedRole));
+        events.publishEvent(
+                new CollabNotifier.AccessChanged(storyId, userId, previousRole, requestedRole));
 
         return new CollaboratorInfo(userId, username, requestedRole);
     }
@@ -175,8 +182,9 @@ public class CollaboratorService {
         Collaborator target = collaborators.findById(new CollaboratorId(storyId, userId))
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Collaborator not found"));
+        CollaboratorRole previousRole = target.getRole();
         collaborators.delete(target);
-        events.publishEvent(new CollabNotifier.AccessChanged(storyId, userId, null));
+        events.publishEvent(new CollabNotifier.AccessChanged(storyId, userId, previousRole, null));
     }
 
     private Story requireStory(Long storyId) {

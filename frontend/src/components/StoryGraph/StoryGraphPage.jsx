@@ -16,11 +16,13 @@ import UnsavedChangesDialog from '../NodeEditor/UnsavedChangesDialog'
 import { useNodeEditor } from '../NodeEditor/useNodeEditor'
 import UserMenu from '../UserMenu/UserMenu'
 import '../Home/Home.css'
+import AccessChangedDialog from './AccessChangedDialog'
 import AddNodeDialog from './AddNodeDialog'
 import ConnectNodeDialog from './ConnectNodeDialog'
 import GraphPanel from './GraphPanel'
 import PanelDivider from './PanelDivider'
 import { findIncomingEdges } from './layoutStoryGraph'
+import { reloadPage } from './reloadPage'
 import { useStory } from './useStory'
 import { useStoryGraph } from './useStoryGraph'
 import './StoryGraph.css'
@@ -71,8 +73,19 @@ function StoryGraphPage() {
   } = useStoryGraph(storyId)
 
   const reloadTimer = useRef(null)
+  // { previousRole, role } once someone has changed this user's permissions, until it is closed.
+  const [accessChange, setAccessChange] = useState(null)
 
   const handleStoryEvent = useCallback((event) => {
+    if (event?.type === 'access-changed') {
+      // Several changes before the user reacts are shown as one, from the role they started with.
+      // A change that ends where it began needs no prompt.
+      setAccessChange((current) => {
+        const previousRole = current?.previousRole ?? event.previousRole
+        return previousRole === event.role ? null : { previousRole, role: event.role }
+      })
+      return
+    }
     if (!/^(node|edge)-/.test(event?.type ?? '')) {
       return
     }
@@ -406,6 +419,13 @@ function StoryGraphPage() {
           </Button>
         </DialogActions>
       </Dialog>
+      <AccessChangedDialog
+        open={accessChange != null}
+        previousRole={accessChange?.previousRole}
+        role={accessChange?.role}
+        onRefresh={reloadPage}
+        onClose={() => setAccessChange(null)}
+      />
       <CollaboratorsDialog
         open={isCollaboratorsOpen}
         access={access}
