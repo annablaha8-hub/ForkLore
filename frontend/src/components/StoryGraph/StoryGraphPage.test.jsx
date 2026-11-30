@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext } from '../../auth/context'
-import { seeds } from '../../test/fakeHocuspocus'
+import { openedDocuments, seeds } from '../../test/fakeHocuspocus'
 import StoryGraphPage from './StoryGraphPage'
 
 vi.mock('@hocuspocus/provider', () => import('../../test/fakeHocuspocus'))
@@ -112,6 +112,8 @@ describe('StoryGraphPage', () => {
 
   beforeEach(() => {
     localStorage.clear()
+    openedDocuments.length = 0
+
     Object.assign(seeds, {
       'story-3-node-1': 'Opening text.',
       'story-3-node-2': 'Climbing text.',
@@ -120,6 +122,18 @@ describe('StoryGraphPage', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('opens the story-level live connection using the story document name', async () => {
+    stubFetch({ nodes: [arrival, tower], edges: [climb] })
+
+    renderPage()
+
+    // Wait for the page and its initial data to finish loading.
+    expect(await screen.findByRole('heading', { name: 'Nice Story' }))
+      .toBeInTheDocument()
+
+    expect(openedDocuments).toContain('story-3-live')
   })
 
   it('shows the story title and a way back to the story list', async () => {

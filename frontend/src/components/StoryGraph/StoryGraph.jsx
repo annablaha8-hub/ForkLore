@@ -1,3 +1,4 @@
+
 import AddLinkIcon from '@mui/icons-material/AddLink'
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import IconButton from '@mui/material/IconButton'
@@ -16,6 +17,7 @@ import './StoryGraph.css'
  * @param edges choices between chapters. A blank label is omitted.
  * @param layout "full" on the story page, "compact" beside the editor
  * @param selectedNodeId chapter whose card is highlighted, or null
+ * @param viewersByNode map of chapter IDs to people currently viewing each chapter
  * @param onSelectNode called with the id of the clicked chapter
  * @param onAddBranch called with the id of the chapter the new one should branch from.
  *   That id is never null: the opening chapter is created by the page, not by this button.
@@ -28,6 +30,7 @@ function StoryGraph({
   layout = 'full',
   readOnly = false,
   selectedNodeId,
+  viewersByNode = new Map(),
   onSelectNode,
   onAddBranch,
   onDeleteNode,
@@ -35,11 +38,13 @@ function StoryGraph({
 }) {
   // useId can contain ":", which is not valid inside an SVG url(#id) reference.
   const markerId = useId().replace(/:/g, '')
+
   // Placing the pills is the slow part, so only redo it when the graph itself changes.
   const { positions, width, height, nodeWidth, nodeHeight, drawnEdges } = useMemo(() => {
     const graph = layoutStoryGraph(nodes, edges, layout)
     return { ...graph, drawnEdges: layoutStoryEdges(edges, graph.positions, graph) }
   }, [nodes, edges, layout])
+
   // Chapters named as a destination already have an incoming choice, so they are not the start.
   const childIds = new Set(edges.map((edge) => edge.toNodeId))
   const parentIds = new Set(edges.map((edge) => edge.fromNodeId))
@@ -64,14 +69,17 @@ function StoryGraph({
           <path key={edge.id} d={path} className="story-graph-arrow" markerEnd={`url(#${markerId})`} />
         ))}
       </svg>
+
       {nodes.map((node) => {
         const position = positions.get(node.id)
         if (!position) {
           return null
         }
+
         const isStart = !childIds.has(node.id)
         const isLeaf = !parentIds.has(node.id)
         const isSelected = node.id === selectedNodeId
+
         return (
           <article
             key={node.id}
@@ -82,6 +90,25 @@ function StoryGraph({
               {isStart && <span className="story-graph-start">Start</span>}
               <span>{node.title}</span>
             </button>
+
+            {(viewersByNode.get(node.id) ?? []).length > 0 && (
+              <span
+                className="story-graph-viewers"
+                aria-label={`Viewing ${node.title}: ${viewersByNode.get(node.id).map((p) => p.name).join(', ')}`}
+              >
+                {viewersByNode.get(node.id).map((person) => (
+                  <span
+                    key={person.userId}
+                    title={person.name}
+                    className="story-graph-viewer"
+                    style={{ background: person.color }}
+                  >
+                    {person.name.charAt(0).toUpperCase()}
+                  </span>
+                ))}
+              </span>
+            )}
+
             {!readOnly && (
               <>
                 <div className="story-graph-node-tools">
@@ -96,6 +123,7 @@ function StoryGraph({
                       <AddLinkIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>
+
                   {!isStart && isLeaf && (
                     <Tooltip title="Delete leaf chapter" enterTouchDelay={0}>
                       <IconButton
@@ -110,6 +138,7 @@ function StoryGraph({
                     </Tooltip>
                   )}
                 </div>
+
                 <button
                   type="button"
                   className="story-graph-add"
@@ -124,6 +153,7 @@ function StoryGraph({
           </article>
         )
       })}
+
       {/* Above the cards, so a pill that has to touch one is still readable. */}
       <svg className="story-graph-labels" width={width} height={height}>
         {drawnEdges.map(({ edge, label }) => label && (

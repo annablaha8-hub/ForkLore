@@ -7,7 +7,6 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router'
-
 import CollaboratorsDialog from '../Collaborators/CollaboratorsDialog'
 import { useCollaborators } from '../Collaborators/useCollaborators'
 import logo from '../../assets/logo.png'
@@ -25,6 +24,7 @@ import { findIncomingEdges } from './layoutStoryGraph'
 import { useStory } from './useStory'
 import { useStoryGraph } from './useStoryGraph'
 import './StoryGraph.css'
+import { useStoryLive } from './useStoryLive'
 
 const PAGE_HELP = 'Write a chapter on the left, or pick another one from the graph. The start chapter '
   + 'cannot be deleted; only leaf chapters can be deleted. Existing connections can only '
@@ -85,6 +85,8 @@ function StoryGraphPage() {
 
   const isLoading = isGraphLoading || isStoryLoading
   const activeNodeId = findActiveNodeId(searchParams.get('node'), story, nodes, edges)
+  const { collaborators: presentCollaborators, viewersByNode } = useStoryLive(
+    storyId, user, isLoading ? null : activeNodeId)
   const incomingEdges = useMemo(
     () => (isLoading ? undefined : findIncomingEdges(activeNodeId, edges)),
     [activeNodeId, edges, isLoading],
@@ -294,6 +296,7 @@ function StoryGraphPage() {
               chapterTitles={chapterTitles} 
               readOnly={!canEdit} 
               username={user?.username}
+              storyCollaborators={presentCollaborators}
             />
           </Box>
           <PanelDivider
@@ -307,6 +310,9 @@ function StoryGraphPage() {
             nodes={nodes}
             edges={edges}
             selectedNodeId={activeNodeId}
+            storyCollaborators={presentCollaborators}
+            chapterTitles={chapterTitles}
+            viewersByNode={viewersByNode}
             onSelectNode={selectNode}
             onAddBranch={setBranchFromNodeId}
             onDeleteNode={requestDelete}

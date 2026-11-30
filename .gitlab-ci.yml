@@ -94,6 +94,15 @@ unit_test_frontend:
     reports:
       junit: frontend/junit.xml
 
+unit_test_collab:
+  stage: test
+  needs: []
+  image: node:22-alpine
+  script:
+    - cd collab
+    - npm ci
+    - npm test
+
 database_schema_test:
   stage: test
   needs: []
