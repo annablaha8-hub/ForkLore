@@ -61,6 +61,24 @@ public class StoryAuthorizationService {
     }
 
     /**
+     * Loads a story only when the user may leave comments on it.
+     *
+     * @param storyId the story's ID
+     * @param userId the authenticated user's ID
+     * @return the story
+     */
+    @Transactional(readOnly = true)
+    public Story requireCommentAccess(Long storyId, Long userId) {
+        Story story = requireStory(storyId);
+        CollaboratorRole role = memberRoleOrNull(story, userId);
+        if (role != null && role.canComment()) {
+            return story;
+        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "You do not have permission to comment on this story");
+    }
+
+    /**
      * Loads a story only when the user may edit it.
      *
      * @param storyId the story's ID
@@ -103,7 +121,22 @@ public class StoryAuthorizationService {
      * @return true if the user is a member of the story
      */
     private boolean isMember(Story story, Long userId) {
-        return story.getOwnerId().equals(userId)
-                || collaborators.existsById(new CollaboratorId(story.getId(), userId));
+        return memberRoleOrNull(story, userId) != null;
+    }
+
+    /**
+     * Returns the user's role in the story, or null if they are not a member.
+     *
+     * @param story the story
+     * @param userId the user's ID
+     * @return the role, or null
+     */
+    private CollaboratorRole memberRoleOrNull(Story story, Long userId) {
+        if (story.getOwnerId().equals(userId)) {
+            return CollaboratorRole.OWNER;
+        }
+        return collaborators.findById(new CollaboratorId(story.getId(), userId))
+                .map(Collaborator::getRole)
+                .orElse(null);
     }
 }

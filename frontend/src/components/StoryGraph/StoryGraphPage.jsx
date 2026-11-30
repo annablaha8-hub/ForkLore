@@ -109,7 +109,7 @@ function StoryGraphPage() {
 
   const [isCollaboratorsOpen, setIsCollaboratorsOpen] = useState(false)
   const access = useCollaborators(storyId, Boolean(user))
-  const { canEdit } = access
+  const { canEdit, canComment, showCommentTip } = access
 
   const isLoading = isGraphLoading || isStoryLoading
   const activeNodeId = findActiveNodeId(searchParams.get('node'), story, nodes, edges)
@@ -323,12 +323,15 @@ function StoryGraphPage() {
       {!isLoading && !pageError && nodes.length > 0 && (
         <Box className={collapsed ? `story-workspace story-workspace-${collapsed}-collapsed` : 'story-workspace'}>
           <Box className="story-editor-column" hidden={collapsed === 'editor'}>
-            <NodeEditorPanel 
+            <NodeEditorPanel
               storyId={storyId}
-              nodeId={activeNodeId} 
-              editor={editor} 
-              chapterTitles={chapterTitles} 
-              readOnly={!canEdit} 
+              nodeId={activeNodeId}
+              editor={editor}
+              chapterTitles={chapterTitles}
+              readOnly={!canEdit}
+              canComment={canComment}
+              canResolve={canEdit}
+              showCommentTip={showCommentTip}
               username={user?.username}
               storyCollaborators={presentCollaborators}
             />

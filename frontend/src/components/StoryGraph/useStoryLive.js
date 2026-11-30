@@ -46,7 +46,6 @@ export function useStoryLive(storyId, user, activeNodeId, onStoryEvent) {
         .map(([, state]) => state))
     }
     created.awareness.on('change', refresh)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setProvider(created)
     return () => {
       created.awareness.off('change', refresh)

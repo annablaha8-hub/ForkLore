@@ -165,6 +165,43 @@ export function getNode(storyId, nodeId) {
 }
 
 /**
+ * Loads the unresolved comments on a chapter.
+ */
+export function getComments(storyId, nodeId) {
+  return request(`/api/stories/${storyId}/nodes/${nodeId}/comments`, {}, {
+    403: 'You do not have permission to read this story.',
+    404: 'Chapter not found.',
+  })
+}
+
+/**
+ * Leaves a comment on a chapter. fromOffset and toOffset are the selected range in the editor, or
+ * omitted for a chapter-level comment. quotedText is the selected text when there was a selection.
+ */
+export function createComment(storyId, nodeId, { body, fromOffset, toOffset, quotedText }) {
+  return request(`/api/stories/${storyId}/nodes/${nodeId}/comments`, {
+    method: 'POST',
+    body: JSON.stringify({ body, fromOffset, toOffset, quotedText }),
+  }, {
+    400: 'Enter a comment of at most 2,000 characters.',
+    403: 'You do not have permission to comment on this story.',
+    404: 'Chapter not found.',
+  })
+}
+
+/**
+ * Resolves a comment so it no longer appears in the editor.
+ */
+export function resolveComment(storyId, nodeId, commentId) {
+  return request(`/api/stories/${storyId}/nodes/${nodeId}/comments/${commentId}/resolve`, {
+    method: 'PUT',
+  }, {
+    403: 'You do not have permission to resolve comments on this story.',
+    404: 'Comment not found.',
+  })
+}
+
+/*
  * Loads the user's bookmark in a story: { storyId, nodeId, blockIndex, charOffset }, or null when
  * the user has not bookmarked it.
  */

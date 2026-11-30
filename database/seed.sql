@@ -11,6 +11,9 @@
 -- ---------------------------------------------------------------- clean up old demo data
 UPDATE stories SET start_node_id = NULL
     WHERE owner_id IN (SELECT id FROM users WHERE username IN ('alice', 'bob', 'carol'));
+DELETE FROM comments WHERE story_id IN
+    (SELECT id FROM stories WHERE owner_id IN (SELECT id FROM users WHERE username IN ('alice', 'bob', 'carol')))
+    OR author_id IN (SELECT id FROM users WHERE username IN ('alice', 'bob', 'carol'));
 DELETE FROM bookmarks WHERE story_id IN
     (SELECT id FROM stories WHERE owner_id IN (SELECT id FROM users WHERE username IN ('alice', 'bob', 'carol')))
     OR user_id IN (SELECT id FROM users WHERE username IN ('alice', 'bob', 'carol'));

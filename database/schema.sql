@@ -59,11 +59,28 @@ CREATE TABLE story_edges (
 CREATE TABLE collaborators (
     story_id BIGINT NOT NULL, 
     user_id BIGINT NOT NULL, 
-    role ENUM('editor', 'viewer') NOT NULL, 
+    role ENUM('editor', 'commenter', 'viewer') NOT NULL, 
     PRIMARY KEY(story_id, user_id),
 
     FOREIGN KEY (story_id) REFERENCES stories(id), 
     FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+CREATE TABLE comments (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    story_id BIGINT NOT NULL,
+    node_id BIGINT NOT NULL,
+    author_id BIGINT NOT NULL,
+    body VARCHAR(2000) NOT NULL,
+    from_offset INT NULL,
+    to_offset INT NULL,
+    quoted_text VARCHAR(2000) NULL,
+    resolved BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (story_id) REFERENCES stories(id),
+    FOREIGN KEY (node_id) REFERENCES story_nodes(id),
+    FOREIGN KEY (author_id) REFERENCES users(id)
 );
 
 CREATE TABLE tags (

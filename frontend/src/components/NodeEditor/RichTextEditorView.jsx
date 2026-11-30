@@ -7,6 +7,8 @@ import StarterKit from '@tiptap/starter-kit'
 import { useEffect, useMemo, useRef } from 'react'
 
 import { collaboratorColor } from './collaboratorColor'
+import CommentTools from './CommentTools'
+import { CommentDecorations, setCommentDecorations } from './commentDecorations'
 import EditingCollaborators from './EditingCollaborators'
 import { useEditingCollaborators } from './useEditingCollaborators'
 import RichTextToolbar from './RichTextToolbar'
@@ -24,13 +26,35 @@ import './NodeEditor.css'
  * @param label accessible name of the text area
  * @param readOnly whether the editor should be read-only
  * @param username the name shown on this user's cursor
+ * @param comments unresolved comments on this chapter
+ * @param canComment whether the user may leave comments
+ * @param canResolve whether the user may resolve comments
+ * @param showCommentTip whether to show the one-time tip for commenters
+ * @param userId the signed-in user's id
+ * @param onAddComment saves a new comment
+ * @param onResolveComment resolves a comment by id
  * @param onSyncChange called with true while edits have not reached the server yet
  */
 function RichTextEditorView({
-  ydoc, provider, value, onChange, label, readOnly, username, onSyncChange,
+  ydoc,
+  provider,
+  value,
+  onChange,
+  label,
+  readOnly,
+  username,
+  comments = [],
+  canComment = false,
+  canResolve = false,
+  showCommentTip = false,
+  userId,
+  onAddComment,
+  onResolveComment,
+  onSyncChange,
 }) {
   const isInitialized = useRef(false)
   const latestValue = useRef(value)
+  const editorRootRef = useRef(null)
   const user = useMemo(
     () => ({ name: username, color: collaboratorColor(username) }),
     [username],
@@ -52,6 +76,7 @@ function RichTextEditorView({
         provider,
         user,
       }),
+      CommentDecorations(),
     ],
     editable: !readOnly,
     editorProps: {
@@ -108,6 +133,9 @@ function RichTextEditorView({
     editor?.setEditable(!readOnly)
   }, [editor, readOnly])
 
+  useEffect(() => {
+    setCommentDecorations(editor, comments)
+  }, [editor, comments])
   // Report whether the server has everything that was typed.
   useEffect(() => {
     if (!onSyncChange) return undefined
@@ -120,10 +148,23 @@ function RichTextEditorView({
   }, [provider, onSyncChange])
 
   return (
-    <Box className="rich-text">
-      <RichTextToolbar editor={editor}>
-        <EditingCollaborators collaborators={collaborators} />
-      </RichTextToolbar>
+    <Box className="rich-text" ref={editorRootRef}>
+      <Box className="rich-text-toolbar-row">
+        <RichTextToolbar editor={editor}>
+          <EditingCollaborators collaborators={collaborators} />
+        </RichTextToolbar>
+        <CommentTools
+          editor={editor}
+          editorRootRef={editorRootRef}
+          comments={comments}
+          canComment={canComment}
+          canResolve={canResolve}
+          showTip={showCommentTip}
+          userId={userId}
+          onAdd={onAddComment}
+          onResolve={onResolveComment}
+        />
+      </Box>
       <EditorContent editor={editor} className="rich-text-scroll" />
     </Box>
   )

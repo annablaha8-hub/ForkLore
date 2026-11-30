@@ -57,7 +57,7 @@ The backend and database run on our team's CS VM (`cs506x2c.cs.wisc.edu`) in Doc
 
 MySQL 8.4 runs in Docker on the CS team VM. The Spring Boot backend connects to it with Hibernate
 (JPA), which creates or updates tables from entities (`spring.jpa.hibernate.ddl-auto=update`).
-[`database/schema.sql`](database/schema.sql) defines the same eight tables for local MySQL setup
+[`database/schema.sql`](database/schema.sql) defines the same ten tables for local MySQL setup
 and CI, and inserts the five built-in tags. [`database/seed.sql`](database/seed.sql) adds demo
 users, stories, chapters, choices, and story tags.
 

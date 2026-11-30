@@ -48,8 +48,8 @@ beforeEach(() => {
 })
 
 // Render the editor and simulate the server synchronizing its document.
-async function renderSyncedEditor(value, onChange = vi.fn()) {
-  render(<RichTextEditor value={value} onChange={onChange} />)
+async function renderSyncedEditor(value, onChange = vi.fn(), props = {}) {
+  render(<RichTextEditor value={value} onChange={onChange} {...props} />)
 
   const text = await screen.findByRole('textbox', { name: 'Chapter text' })
   const provider = providers.at(-1)
@@ -117,6 +117,31 @@ describe('RichTextEditor', () => {
     await renderSyncedEditor('Plain text.', onChange)
 
     expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('shows chapter comments and highlights inline comments', async () => {
+    const inlineComment = {
+      id: 7,
+      fromOffset: 1,
+      toOffset: 6,
+      authorUsername: 'alice',
+      body: 'A note',
+    }
+    const chapterComment = {
+      id: 8,
+      fromOffset: null,
+      toOffset: null,
+      authorUsername: 'bob',
+      body: 'Chapter note',
+    }
+    const { text } = await renderSyncedEditor('Hello', vi.fn(), {
+      comments: [inlineComment, chapterComment],
+    })
+
+    expect(await screen.findByRole('button', { name: 'Chapter comments' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(text.querySelector('[data-comment-id="7"]')).toHaveTextContent('Hello')
+    })
   })
 
   it('shows the user name and color to the other editors', async () => {

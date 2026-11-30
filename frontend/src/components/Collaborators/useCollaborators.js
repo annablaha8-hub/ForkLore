@@ -78,6 +78,11 @@ export function useCollaborators(storyId, enabled) {
     // An unknown role (still loading, or the request failed) leaves the controls on.
     // The server is what actually refuses the change.
     canEdit: currentRole == null || currentRole === 'OWNER' || currentRole === 'EDITOR',
+    canComment: currentRole == null
+      || currentRole === 'OWNER'
+      || currentRole === 'EDITOR'
+      || currentRole === 'COMMENTER',
+    showCommentTip: currentRole === 'COMMENTER',
     add,
     changeRole,
     remove,

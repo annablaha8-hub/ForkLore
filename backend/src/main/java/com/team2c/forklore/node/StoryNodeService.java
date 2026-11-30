@@ -1,5 +1,6 @@
 package com.team2c.forklore.node;
 
+import com.team2c.forklore.comment.CommentRepository;
 import com.team2c.forklore.bookmark.BookmarkRepository;
 import com.team2c.forklore.collab.StoryChanged;
 import com.team2c.forklore.edge.StoryEdge;
@@ -54,6 +55,7 @@ public class StoryNodeService {
     private final StoryRepository stories;
     private final UserRepository users;
     private final StoryAuthorizationService authorization;
+    private final CommentRepository comments;
     private final ApplicationEventPublisher events;
     private final BookmarkRepository bookmarks;
 
@@ -68,11 +70,12 @@ public class StoryNodeService {
      * @param authorization the service for checking story permissions
      * @param events publishes graph changes so collaborators can be told
      * @param bookmarks the repository used to delete readers' bookmarks in a deleted node
+    * @param comments the repository used to delete a chapter's comments
     */
     public StoryNodeService(StoryNodeRepository storyNodes, StoryNodeDocRepository docs,
             StoryEdgeRepository edges, StoryRepository stories, UserRepository users,
             StoryAuthorizationService authorization, ApplicationEventPublisher events,
-            BookmarkRepository bookmarks) {
+            BookmarkRepository bookmarks, CommentRepository comments) {
         this.storyNodes = storyNodes;
         this.docs = docs;
         this.edges = edges;
@@ -81,6 +84,7 @@ public class StoryNodeService {
         this.authorization = authorization;
         this.events = events;
         this.bookmarks = bookmarks;
+        this.comments = comments;
     }
 
     /**
@@ -192,7 +196,7 @@ public class StoryNodeService {
 
     /**
      * Deletes a story node, its incoming edges, its stored collaborative state, 
-     * and readers' bookmarks in it.
+     * comments, and readers' bookmarks in it.
      *
      * @param storyId the story's id
      * @param nodeId the node's id
@@ -217,6 +221,7 @@ public class StoryNodeService {
         }
 
         edges.deleteAll(edges.findByStoryIdAndToNodeId(storyId, nodeId));
+        comments.deleteAll(comments.findByNodeId(nodeId));
         if (docs.existsById(nodeId)) {
             docs.deleteById(nodeId);
         }

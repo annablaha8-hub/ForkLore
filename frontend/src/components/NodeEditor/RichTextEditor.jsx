@@ -23,6 +23,13 @@ import './NodeEditor.css'
  * @param readOnly whether the editor should be read-only
  * @param storyId the story the chapter belongs to
  * @param nodeId the chapter being edited
+ * @param comments unresolved comments on this chapter
+ * @param canComment whether the user may leave comments
+ * @param canResolve whether the user may resolve comments
+ * @param showCommentTip whether to show the one-time tip for commenters
+ * @param userId the signed-in user's id
+ * @param onAddComment saves a new comment
+ * @param onResolveComment resolves a comment by id
  * @param username the name shown on this user's cursor
  * @param onSyncChange called with true while edits have not reached the server yet, false after
  * @param onSaveNotice called with the type of each save message the server sends
@@ -35,6 +42,13 @@ function RichTextEditor({
   readOnly = false,
   storyId,
   nodeId,
+  comments = [],
+  canComment = false,
+  canResolve = false,
+  showCommentTip = false,
+  userId,
+  onAddComment,
+  onResolveComment,
   username = 'Anonymous',
   onSyncChange,
   onSaveNotice,
@@ -106,6 +120,13 @@ function RichTextEditor({
       label={label}
       readOnly={readOnly}
       username={username}
+      comments={comments}
+      canComment={canComment}
+      canResolve={canResolve}
+      showCommentTip={showCommentTip}
+      userId={userId}
+      onAddComment={onAddComment}
+      onResolveComment={onResolveComment}
       onSyncChange={onSyncChange}
     />
   )

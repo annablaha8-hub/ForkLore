@@ -2,14 +2,29 @@ import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRig
 import { Box, InputBase, Tooltip } from '@mui/material'
 import { useEffect, useState } from 'react'
 import StoryPresence from '../StoryGraph/StoryPresence'
+import { useAuth } from '../../auth/useAuth'
 import RichTextEditor from './RichTextEditor'
+import { useComments } from './useComments'
 import { MAX_CONTENT_BYTES, MAX_LABEL_LENGTH } from './useNodeEditor'
 import './NodeEditor.css'
 
 /**
- * Left-hand panel for writing one chapter.
- * The title and branch text are automatically saved by useNodeEditor.
- * Chapter text is synchronized through the collaboration server.
+ * Left-hand panel for writing one chapter: a title, formatted text, and a Save button.
+ * The state comes from useNodeEditor so the page can also ask whether there are unsaved edits.
+ * Every choice that leads into the chapter is listed above the title, each with its own editable
+ * branch text. The opening chapter has none.
+ *
+ * @param storyId the story being edited
+ * @param nodeId the chapter being edited
+ * @param editor the object returned by useNodeEditor for this chapter
+ * @param chapterTitles the title of each chapter in the story, keyed by id, to name where each
+ *   choice comes from
+ * @param readOnly whether the editor should be read-only
+ * @param username the name shown on this user's cursor for the other editors
+ * @param storyCollaborators people currently present in this story
+ * @param canComment whether the user may leave comments on the chapter
+ * @param canResolve whether the user may resolve comments
+ * @param showCommentTip whether to show the one-time tip for commenters
  */
 function NodeEditorPanel({
   storyId,
@@ -19,7 +34,12 @@ function NodeEditorPanel({
   readOnly = false,
   username,
   storyCollaborators = [],
+  canComment = false,
+  canResolve = false,
+  showCommentTip = false,
 }) {
+  const { user } = useAuth()
+  const comments = useComments(storyId, nodeId)
   const {
     isLoading,
     loadError,
@@ -192,6 +212,13 @@ function NodeEditorPanel({
         value={content}
         onChange={setContent}
         readOnly={readOnly}
+        comments={comments.comments}
+        canComment={canComment}
+        canResolve={canResolve}
+        showCommentTip={showCommentTip}
+        userId={user?.id}
+        onAddComment={comments.add}
+        onResolveComment={comments.resolve}
         username={username}
         onSyncChange={setContentSyncing}
         onSaveNotice={handleSaveNotice}
