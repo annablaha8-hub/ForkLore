@@ -73,6 +73,9 @@ class StoryNodeControllerTest {
     @Autowired
     private CollaboratorRepository collaborators;
 
+    @Autowired 
+    private StoryNodeDocRepository docs;
+
     private User author;
     private User editor;
     private User viewer;
@@ -558,6 +561,22 @@ class StoryNodeControllerTest {
                 .andExpect(status().isForbidden());
     }
 
+    /** Deleting a chapter deletes its stored editor state and leaves other chapters' state. */
+    @Test
+    void deletingAChapterDeletesItsStoredState() throws Exception {
+        StoryNode leaf = storyNodes.saveAndFlush(
+                new StoryNode(story.getId(), author.getId(), "Ending", "The end."));
+        edges.saveAndFlush(new StoryEdge(story.getId(), existing.getId(), leaf.getId(), "Finish", 0));
+        docs.saveAndFlush(new StoryNodeDoc(leaf.getId(), story.getId(), new byte[] {1}));
+        docs.saveAndFlush(new StoryNodeDoc(existing.getId(), story.getId(), new byte[] {2}));
+
+        mockMvc.perform(deleteNode(story.getId(), leaf.getId()))
+                .andExpect(status().isNoContent());
+
+        assertTrue(docs.findById(leaf.getId()).isEmpty());
+        assertTrue(docs.findById(existing.getId()).isPresent());
+    }
+
 
     // HELPER METHODS //
 
@@ -624,9 +643,9 @@ class StoryNodeControllerTest {
     /** Sends an authenticated PUT request to update a node's title and content as the specified user. */
     private ResultActions updateNodeAs(User actor, long storyId, long nodeId,
         String title, String content) throws Exception {
-    return mockMvc.perform(put(nodeUrl(storyId, nodeId))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(updateJsonAs(actor, title, content))
-            .with(TestJwt.asUser(actor.getId())));
-}
+        return mockMvc.perform(put(nodeUrl(storyId, nodeId))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateJsonAs(actor, title, content))
+                .with(TestJwt.asUser(actor.getId())));
+    }
 }

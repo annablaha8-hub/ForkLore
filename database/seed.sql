@@ -16,6 +16,9 @@ DELETE FROM bookmarks WHERE story_id IN
     OR user_id IN (SELECT id FROM users WHERE username IN ('alice', 'bob', 'carol'));
 DELETE FROM story_edges WHERE story_id IN
     (SELECT id FROM stories WHERE owner_id IN (SELECT id FROM users WHERE username IN ('alice', 'bob', 'carol')));
+DELETE FROM story_node_docs WHERE node_id IN
+    (SELECT id FROM story_nodes WHERE story_id IN
+        (SELECT id FROM stories WHERE owner_id IN (SELECT id FROM users WHERE username IN ('alice', 'bob', 'carol'))));
 DELETE FROM story_nodes WHERE story_id IN
     (SELECT id FROM stories WHERE owner_id IN (SELECT id FROM users WHERE username IN ('alice', 'bob', 'carol')));
 DELETE FROM story_tags WHERE story_id IN
