@@ -1,5 +1,5 @@
 import { Box, Button, Container, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Link as RouterLink,
   useLocation,
@@ -67,7 +67,22 @@ function StoryGraphPage() {
     connectChapters,
     updateChapter,
     updateChoice,
+    reload,
   } = useStoryGraph(storyId)
+
+  const reloadTimer = useRef(null)
+
+  const handleStoryEvent = useCallback((event) => {
+    if (!/^(node|edge)-/.test(event?.type ?? '')) {
+      return
+    }
+
+    clearTimeout(reloadTimer.current)
+    reloadTimer.current = setTimeout(reload, 150)
+  }, [reload])
+
+  useEffect(() => () => clearTimeout(reloadTimer.current), [])
+
 
   const [branchFromNodeId, setBranchFromNodeId] = useState(null)
   const [isOpeningFormOpen, setIsOpeningFormOpen] = useState(false)
@@ -86,7 +101,11 @@ function StoryGraphPage() {
   const isLoading = isGraphLoading || isStoryLoading
   const activeNodeId = findActiveNodeId(searchParams.get('node'), story, nodes, edges)
   const { collaborators: presentCollaborators, viewersByNode } = useStoryLive(
-    storyId, user, isLoading ? null : activeNodeId)
+    storyId,
+    user,
+    isLoading ? null : activeNodeId,
+    handleStoryEvent,
+  )
   const incomingEdges = useMemo(
     () => (isLoading ? undefined : findIncomingEdges(activeNodeId, edges)),
     [activeNodeId, edges, isLoading],

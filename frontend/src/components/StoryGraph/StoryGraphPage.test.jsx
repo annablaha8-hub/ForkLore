@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext } from '../../auth/context'
-import { openedDocuments, seeds } from '../../test/fakeHocuspocus'
+import { openedDocuments, providers, seeds } from '../../test/fakeHocuspocus'
 import StoryGraphPage from './StoryGraphPage'
 
 vi.mock('@hocuspocus/provider', () => import('../../test/fakeHocuspocus'))
@@ -102,8 +102,8 @@ function stubFetch({
 const putCalls = (fetchMock) => fetchMock.mock.calls.filter(([, options]) => options?.method === 'PUT')
 
 /** Clicks a chapter's title in the graph. */
-const clickGraphNode = (title) => {
-  const graph = screen.getByRole('complementary', { name: /story graph/i })
+const clickGraphNode = async (title) => {
+  const graph = await screen.findByRole('complementary', { name: /story graph/i })
   const escapedTitle = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   fireEvent.click(within(graph).getByRole('button', { name: new RegExp(`^(?:Start)?${escapedTitle}$`) }))
 }
@@ -113,6 +113,7 @@ describe('StoryGraphPage', () => {
   beforeEach(() => {
     localStorage.clear()
     openedDocuments.length = 0
+    providers.length = 0
 
     Object.assign(seeds, {
       'story-3-node-1': 'Opening text.',
@@ -169,7 +170,7 @@ describe('StoryGraphPage', () => {
 
     expect(await screen.findByLabelText(/^chapter title/i)).toHaveValue('Arrival')
     expect(await screen.findByText('Opening text.')).toBeInTheDocument()
-    const graph = screen.getByRole('complementary', { name: /story graph/i })
+    const graph = await screen.findByRole('complementary', { name: /story graph/i })
     expect(within(graph).getByText('Arrival')).toBeInTheDocument()
     expect(within(graph).getByText('Tower')).toBeInTheDocument()
     expect(within(graph).getByText('Climb')).toBeInTheDocument()
@@ -205,7 +206,7 @@ describe('StoryGraphPage', () => {
     renderPage()
     await screen.findByLabelText(/^chapter title/i)
 
-    clickGraphNode('Tower')
+    await clickGraphNode('Tower')
 
     await waitFor(() => expect(screen.getByLabelText(/^chapter title/i)).toHaveValue('Tower'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -220,7 +221,7 @@ describe('StoryGraphPage', () => {
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    const graph = screen.getByRole('complementary', { name: /story graph/i })
+    const graph = await screen.findByRole('complementary', { name: /story graph/i })
     expect(await within(graph).findByText('Arrival (revised)')).toBeInTheDocument()
     expect(screen.getByText('All changes saved')).toBeInTheDocument()
     expect(putCalls(fetchMock)).toHaveLength(1)
@@ -290,12 +291,147 @@ describe('StoryGraphPage', () => {
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    const graph = screen.getByRole('complementary', { name: /story graph/i })
+    const graph = await screen.findByRole('complementary', { name: /story graph/i })
     expect(await within(graph).findByText('Climb the stairs')).toBeInTheDocument()
     expect(screen.getByText('All changes saved')).toBeInTheDocument()
     expect(putCalls(fetchMock)).toHaveLength(1)
     expect(putCalls(fetchMock)[0][0]).toBe('/api/stories/3/edges/10')
     expect(JSON.parse(putCalls(fetchMock)[0][1].body)).toEqual({ actorId: 7, label: 'Climb the stairs' })
+  })
+
+  it('shows a chapter another collaborator created, without a refresh', async () => {
+    const fetchMock = stubFetch({ nodes: [arrival], edges: [] })
+    renderPage()
+
+    await screen.findByLabelText(/^chapter title/i)
+
+    // The server now has a second chapter and its connecting choice.
+    fetchMock.mockImplementation((url) => Promise.resolve({
+      ok: true,
+      status: 200,
+      json: async () => (
+        String(url).endsWith('/graph')
+          ? { nodes: [arrival, tower], edges: [climb] }
+          : arrival
+      ),
+    }))
+
+    act(() => {
+      providers.find((p) => p.name === 'story-3-live')
+        .emitStateless({ type: 'node-created' })
+    })
+
+    const graph = await screen.findByRole('complementary', { name: /story graph/i })
+    expect(await within(graph).findByText('Tower')).toBeInTheDocument()
+    expect(within(graph).getByText('Climb')).toBeInTheDocument()
+  })
+
+  it('removes a chapter when another collaborator deletes it', async () => {
+    const fetchMock = stubFetch({ nodes: [arrival, tower], edges: [climb] })
+    renderPage()
+
+    const graph = await screen.findByRole('complementary', { name: /story graph/i })
+    expect(await within(graph).findByText('Tower')).toBeInTheDocument()
+
+    // The server no longer has Tower or its connecting edge.
+    fetchMock.mockImplementation((url) => Promise.resolve({
+      ok: true,
+      status: 200,
+      json: async () => (
+        String(url).endsWith('/graph')
+          ? { nodes: [arrival], edges: [] }
+          : arrival
+      ),
+    }))
+
+    act(() => {
+      providers.find((p) => p.name === 'story-3-live')
+        .emitStateless({ type: 'node-deleted' })
+    })
+
+    await waitFor(() => {
+      expect(within(graph).queryByText('Tower')).not.toBeInTheDocument()
+    })
+  })
+
+  it('shows an updated choice label after an edge-updated event', async () => {
+    const fetchMock = stubFetch({ nodes: [arrival, tower], edges: [climb] })
+    renderPage()
+
+    const graph = await screen.findByRole('complementary', { name: /story graph/i })
+    expect(await within(graph).findByText('Climb')).toBeInTheDocument()
+
+    const updatedEdge = { ...climb, label: 'Take the stairs' }
+
+    fetchMock.mockImplementation((url) => Promise.resolve({
+      ok: true,
+      status: 200,
+      json: async () => (
+        String(url).endsWith('/graph')
+          ? { nodes: [arrival, tower], edges: [updatedEdge] }
+          : arrival
+      ),
+    }))
+
+    act(() => {
+      providers.find((p) => p.name === 'story-3-live')
+        .emitStateless({ type: 'edge-updated' })
+    })
+
+    expect(await within(graph).findByText('Take the stairs')).toBeInTheDocument()
+    expect(within(graph).queryByText('Climb')).not.toBeInTheDocument()
+  })
+
+  it('does not refetch the graph for an unrelated event', async () => {
+    const fetchMock = stubFetch({ nodes: [arrival], edges: [] })
+    renderPage()
+
+    await screen.findByLabelText(/^chapter title/i)
+
+    const graphRequestsBefore = fetchMock.mock.calls.filter(
+      ([url]) => String(url).endsWith('/graph'),
+    ).length
+
+    act(() => {
+      providers.find((p) => p.name === 'story-3-live')
+        .emitStateless({ type: 'ping' })
+    })
+
+    // Wait longer than the 150ms debounce interval.
+    await new Promise((resolve) => setTimeout(resolve, 200))
+
+    const graphRequestsAfter = fetchMock.mock.calls.filter(
+      ([url]) => String(url).endsWith('/graph'),
+    ).length
+
+    expect(graphRequestsAfter).toBe(graphRequestsBefore)
+  })
+
+  it('combines three quick story events into one graph request', async () => {
+    const fetchMock = stubFetch({ nodes: [arrival], edges: [] })
+    renderPage()
+
+    await screen.findByLabelText(/^chapter title/i)
+
+    const graphRequestsBefore = fetchMock.mock.calls.filter(
+      ([url]) => String(url).endsWith('/graph'),
+    ).length
+
+    const provider = providers.find((p) => p.name === 'story-3-live')
+
+    act(() => {
+      provider.emitStateless({ type: 'node-created' })
+      provider.emitStateless({ type: 'edge-created' })
+      provider.emitStateless({ type: 'node-updated' })
+    })
+
+    await waitFor(() => {
+      const graphRequestsAfter = fetchMock.mock.calls.filter(
+        ([url]) => String(url).endsWith('/graph'),
+      ).length
+
+      expect(graphRequestsAfter).toBe(graphRequestsBefore + 1)
+    })
   })
 
   describe('a chapter with several choices leading in', () => {
@@ -321,7 +457,7 @@ describe('StoryGraphPage', () => {
       fireEvent.change(await screen.findByLabelText('Branch text from Tower'), { target: { value: 'Drop down' } })
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-      const graph = screen.getByRole('complementary', { name: /story graph/i })
+      const graph = await screen.findByRole('complementary', { name: /story graph/i })
       expect(await within(graph).findByText('Drop down')).toBeInTheDocument()
       expect(putCalls(fetchMock).map(([url]) => url)).toEqual(['/api/stories/3/edges/12'])
       expect(screen.getByLabelText('Branch text from Arrival')).toHaveValue('Sneak in')
@@ -339,7 +475,7 @@ describe('StoryGraphPage', () => {
         '/api/stories/3/edges/11',
         '/api/stories/3/edges/12',
       ])
-      const graph = screen.getByRole('complementary', { name: /story graph/i })
+      const graph = await screen.findByRole('complementary', { name: /story graph/i })
       expect(within(graph).getByText('Slip in')).toBeInTheDocument()
       expect(within(graph).getByText('Drop down')).toBeInTheDocument()
     })
@@ -348,7 +484,7 @@ describe('StoryGraphPage', () => {
       renderVault()
       fireEvent.change(await screen.findByLabelText('Branch text from Tower'), { target: { value: 'Drop down' } })
 
-      clickGraphNode('Arrival')
+      await clickGraphNode('Arrival')
 
       expect(await screen.findByRole('dialog')).toHaveTextContent(/unsaved changes/i)
     })
@@ -359,7 +495,7 @@ describe('StoryGraphPage', () => {
     renderPage({ path: '/stories/3?node=2' })
     fireEvent.change(await screen.findByLabelText('Branch text from Arrival'), { target: { value: 'Changed' } })
 
-    clickGraphNode('Arrival')
+    await clickGraphNode('Arrival')
 
     expect(await screen.findByRole('dialog')).toHaveTextContent(/unsaved changes/i)
   })
@@ -398,7 +534,7 @@ describe('StoryGraphPage', () => {
       const fetchMock = stubFetch({ nodes: [arrival, tower], edges: [climb] })
       renderPage()
       fireEvent.change(await screen.findByLabelText(/^chapter title/i), { target: { value: 'Edited' } })
-      clickGraphNode('Tower')
+      await clickGraphNode('Tower')
       expect(await screen.findByRole('dialog')).toHaveTextContent(/unsaved changes/i)
       return fetchMock
     }
@@ -432,7 +568,7 @@ describe('StoryGraphPage', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
       expect(screen.getByLabelText(/^chapter title/i)).toHaveValue('Tower')
       expect(putCalls(fetchMock)).toHaveLength(1)
-      const graph = screen.getByRole('complementary', { name: /story graph/i })
+      const graph = await screen.findByRole('complementary', { name: /story graph/i })
       expect(within(graph).getByText('Edited')).toBeInTheDocument()
     })
 
@@ -440,7 +576,7 @@ describe('StoryGraphPage', () => {
       stubFetch({ nodes: [arrival, tower], edges: [climb], saveStatus: 400 })
       renderPage()
       fireEvent.change(await screen.findByLabelText(/^chapter title/i), { target: { value: 'Edited' } })
-      clickGraphNode('Tower')
+      await clickGraphNode('Tower')
       fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save' }))
 
       expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Enter a chapter title.')
@@ -466,7 +602,7 @@ describe('StoryGraphPage', () => {
       fireEvent.change(await screen.findByLabelText(/^chapter title/i), { target: { value: 'Edited' } })
 
       // The graph still shows the saved title until the edit is saved.
-      clickGraphNode('Arrival')
+      await clickGraphNode('Arrival')
 
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
@@ -524,7 +660,7 @@ describe('StoryGraphPage', () => {
 
     it('collapses the graph to the right and expands it again', async () => {
       await renderTwoPanels()
-      const graph = screen.getByRole('complementary', { name: /story graph/i })
+      const graph = await screen.findByRole('complementary', { name: /story graph/i })
 
       fireEvent.click(button('Collapse graph'))
       expect(graph).not.toBeVisible()
@@ -537,7 +673,7 @@ describe('StoryGraphPage', () => {
 
     it('collapses the editor to the left and expands it again', async () => {
       await renderTwoPanels()
-      const graph = screen.getByRole('complementary', { name: /story graph/i })
+      const graph = await screen.findByRole('complementary', { name: /story graph/i })
 
       fireEvent.click(button('Collapse editor'))
       expect(screen.getByLabelText(/^chapter title/i)).not.toBeVisible()
@@ -576,7 +712,7 @@ describe('StoryGraphPage', () => {
       await renderTwoPanels()
       fireEvent.click(button('Collapse editor'))
 
-      clickGraphNode('Tower')
+      await clickGraphNode('Tower')
 
       await waitFor(() => expect(screen.getByLabelText(/^chapter title/i)).toHaveValue('Tower'))
       expect(screen.getByLabelText(/^chapter title/i)).toBeVisible()
@@ -654,7 +790,7 @@ describe('StoryGraphPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /add chapter/i }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    const graph = screen.getByRole('complementary', { name: /story graph/i })
+    const graph = await screen.findByRole('complementary', { name: /story graph/i })
     expect(within(graph).getByText('Tower')).toBeInTheDocument()
     expect(within(graph).getByText('Climb')).toBeInTheDocument()
     // The new chapter is opened so it can be written straight away.
@@ -688,7 +824,7 @@ describe('StoryGraphPage', () => {
     renderPage({ path: '/stories/3?node=2' })
     fireEvent.change(await screen.findByLabelText(/^chapter title/i), { target: { value: 'Tower revised' } })
 
-    const graph = screen.getByRole('complementary', { name: /story graph/i })
+    const graph = await screen.findByRole('complementary', { name: /story graph/i })
     fireEvent.click(within(graph).getByRole('button', { name: /delete chapter tower/i }))
     fireEvent.click(screen.getByRole('button', { name: /delete chapter/i }))
     const unsavedDialog = await screen.findByRole('dialog', { name: /unsaved changes/i })
@@ -709,7 +845,7 @@ describe('StoryGraphPage', () => {
     renderPage({ path: '/stories/3?node=2' })
     fireEvent.change(await screen.findByLabelText(/^chapter title/i), { target: { value: 'Tower revised' } })
 
-    const graph = screen.getByRole('complementary', { name: /story graph/i })
+    const graph = await screen.findByRole('complementary', { name: /story graph/i })
     fireEvent.click(within(graph).getByRole('button', { name: /delete chapter tower/i }))
     fireEvent.click(screen.getByRole('button', { name: /delete chapter/i }))
     const unsavedDialog = await screen.findByRole('dialog', { name: /unsaved changes/i })
@@ -730,7 +866,7 @@ describe('StoryGraphPage', () => {
     renderPage({ path: '/stories/3?node=2' })
     fireEvent.change(await screen.findByLabelText(/^chapter title/i), { target: { value: 'Unsaved title' } })
 
-    const graph = screen.getByRole('complementary', { name: /story graph/i })
+    const graph = await screen.findByRole('complementary', { name: /story graph/i })
     fireEvent.click(within(graph).getByRole('button', { name: /delete chapter tower/i }))
     fireEvent.click(screen.getByRole('button', { name: /delete chapter/i }))
     const unsavedDialog = await screen.findByRole('dialog', { name: /unsaved changes/i })

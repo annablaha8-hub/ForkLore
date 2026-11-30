@@ -1,4 +1,5 @@
 import http from 'node:http'
+import { createInternalHandlers } from './internalHandlers.js'
 import { Server } from '@hocuspocus/server'
 import { TiptapTransformer } from '@hocuspocus/transformer'
 import { generateJSON } from '@tiptap/html/server'
@@ -9,7 +10,6 @@ import { parseDocumentName } from './documentNames.js'
 const extensions = [StarterKit.configure({ underline: false, link: false, undoRedo: false })]
 const BACKEND_URL = process.env.BACKEND_URL ?? 'http://localhost:8080'
 const SECRET = process.env.COLLAB_SECRET
-const EDIT_ROLES = new Set(['OWNER', 'EDITOR'])
 
 const server = new Server({
   port: Number(process.env.PORT ?? 1234),
@@ -69,6 +69,8 @@ const server = new Server({
   },
 })
 
+const handlers = createInternalHandlers(server.hocuspocus)
+
 async function loadMarkdown({ storyId, nodeId }) {
   const response = await fetch(
     `${BACKEND_URL}/internal/collab/stories/${storyId}/nodes/${nodeId}/content`,
@@ -82,44 +84,18 @@ async function loadMarkdown({ storyId, nodeId }) {
   return (await response.json()).content
 }
 
-// Re-evaluates live connections when Spring says someone's access changed.
-function applyAccessChange({ storyId, userId, role }) {
-  for (const [name, document] of server.hocuspocus.documents) {
-    if (parseDocumentName(name)?.storyId !== String(storyId)) {
-      continue
-    }
-
-    for (const entry of document.getConnections()) {
-      const connection = entry.connection ?? entry
-
-      if (connection.context?.userId !== userId) {
-        continue
-      }
-
-      if (role === 'NONE') {
-        connection.close() // removed from the story
-      } else {
-        connection.readOnly = !EDIT_ROLES.has(role)
-        connection.context.role = role
-      }
-    }
-  }
-}
-
 // Internal-only HTTP port. Do not publish it outside the compose network.
 http.createServer((req, res) => {
-  if (req.method !== 'POST' || req.url !== '/internal/access-changed'
-      || !SECRET || req.headers['x-internal-secret'] !== SECRET) {
+  const handler = req.method === 'POST' ? handlers[req.url] : undefined
+  if (!handler || !SECRET || req.headers['x-internal-secret'] !== SECRET) {
     res.writeHead(403).end()
     return
   }
-
   let body = ''
   req.on('data', (chunk) => { body += chunk })
-
   req.on('end', () => {
     try {
-      applyAccessChange(JSON.parse(body))
+      handler(JSON.parse(body))
       res.writeHead(204).end()
     } catch {
       res.writeHead(400).end()

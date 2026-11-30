@@ -1,11 +1,13 @@
 package com.team2c.forklore.edge;
 
+import com.team2c.forklore.collab.StoryChanged;
 import com.team2c.forklore.node.StoryNodeRepository;
 import com.team2c.forklore.story.Story;
 import com.team2c.forklore.story.StoryAuthorizationService;
 import com.team2c.forklore.story.StoryRepository;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,7 +27,10 @@ public class StoryEdgeService {
         NOT_FOUND
     }
 
-    /**s
+    /** Publishes application events when a story's chapter graph changes. */
+    private final ApplicationEventPublisher events;
+
+    /**
      * The result of an edge operation.
      * @param status the outcome of the operation
      * @param edge the edge that was created or updated, or null if the operation failed
@@ -47,11 +52,13 @@ public class StoryEdgeService {
      * @param authorization the service for checking story permissions
      */
     public StoryEdgeService(StoryEdgeRepository edges, StoryRepository stories,
-            StoryNodeRepository storyNodes, StoryAuthorizationService authorization) {
+            StoryNodeRepository storyNodes, StoryAuthorizationService authorization,
+            ApplicationEventPublisher events) {
         this.edges = edges;
         this.stories = stories;
         this.storyNodes = storyNodes;
         this.authorization = authorization;
+        this.events = events;
     }
 
     /**
@@ -95,6 +102,9 @@ public class StoryEdgeService {
         int displayOrder = edges.findMaxDisplayOrder(storyId, fromNodeId) + 1;
         StoryEdge saved = edges.save(
                 new StoryEdge(storyId, fromNodeId, toNodeId, label, displayOrder));
+
+        events.publishEvent(new StoryChanged(storyId, "edge-created"));
+
         return new EdgeResult(Status.SUCCESS, saved);
     }
 
@@ -121,7 +131,11 @@ public class StoryEdgeService {
         return edges.findByIdAndStoryId(edgeId, storyId)
                 .map(edge -> {
                     edge.relabel(label);
-                    return new EdgeResult(Status.SUCCESS, edges.saveAndFlush(edge));
+                    StoryEdge saved = edges.saveAndFlush(edge);
+
+                    events.publishEvent(new StoryChanged(storyId, "edge-updated"));
+
+                    return new EdgeResult(Status.SUCCESS, saved);
                 })
                 .orElseGet(() -> new EdgeResult(Status.NOT_FOUND, null));
     }
@@ -152,6 +166,9 @@ public class StoryEdgeService {
             return Status.INVALID;
         }
         edges.delete(edge);
+        
+        events.publishEvent(new StoryChanged(storyId, "edge-deleted"));
+
         return Status.SUCCESS;
     }
 }
