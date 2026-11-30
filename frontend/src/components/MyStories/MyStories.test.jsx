@@ -57,14 +57,14 @@ describe('MyStories', () => {
     expect(screen.getByRole('button', { name: '+ Create Story' })).toBeInTheDocument()
   })
 
-  it('has a header with the user menu and links to discovery and my stories', async () => {
+  it('has a header with the user menu and links to discovery and the home page', async () => {
     stubFetch()
     renderMyStories(alice)
 
     expect(screen.getByRole('button', { name: /open account menu/i })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Discover' })).toHaveAttribute('href', '/')
-    expect(screen.getByRole('link', { name: 'My stories' })).toHaveAttribute('href', '/my-stories')
-    expect(screen.getByRole('link', { name: /forklore discovery/i })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Discover' })).toHaveAttribute('href', '/discover')
+    expect(screen.getByRole('link', { name: 'My stories' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: /forklore home/i })).toHaveAttribute('href', '/')
     expect(await screen.findByText(/no stories yet/i)).toBeInTheDocument()
   })
 

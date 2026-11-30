@@ -1,4 +1,4 @@
--- Demo data: 3 users, 5 tags and 13 stories, from a 17-chapter branching story with merges and a loop down to
+-- Demo data: 3 users and 13 stories, from a 17-chapter branching story with merges and a loop down to
 -- an empty one, so the story page, the graph and the editor can be tried on every shape.
 -- Every demo user logs in with the password "demo1234".
 -- Chapter text is Markdown (the editor shows it as bold, italic, headings and lists).
