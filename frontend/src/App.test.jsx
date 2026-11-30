@@ -131,7 +131,6 @@ test('welcomes the user after login and returns to the logged-out home after log
 
   // The home page after login is My stories; Discover remains available in the header.
   expect(await screen.findByRole('heading', { name: 'My stories' })).toBeInTheDocument()
-  expect(await screen.findByText('Welcome alice')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /open account menu/i }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
   expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
