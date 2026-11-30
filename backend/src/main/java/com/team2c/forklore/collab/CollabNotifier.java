@@ -19,8 +19,14 @@ public class CollabNotifier {
 
     private static final Logger LOG = LoggerFactory.getLogger(CollabNotifier.class);
 
-    /** @param role the new role, or null if the user was removed from the story */
-    public record AccessChanged(Long storyId, Long userId, CollaboratorRole role) {
+    /**
+     * A change to one user's access to a story.
+     *
+     * @param previousRole the role before the change
+     * @param role the new role, or null if the user was removed from the story
+     */
+    public record AccessChanged(Long storyId, Long userId, CollaboratorRole previousRole,
+            CollaboratorRole role) {
     }
 
     private final RestClient client;
@@ -46,13 +52,21 @@ public class CollabNotifier {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onAccessChanged(AccessChanged event) {
-        post("/internal/access-changed", Map.of("storyId", event.storyId(), "userId", event.userId(),
-                "role", event.role() == null ? "NONE" : event.role().name()));
+        post("/internal/access-changed", Map.of(
+                "storyId", event.storyId(),
+                "userId", event.userId(),
+                "previousRole", roleName(event.previousRole()),
+                "role", roleName(event.role())));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onStoryChanged(StoryChanged event) {
         post("/internal/story-changed", Map.of("storyId", event.storyId(), "type", event.type()));
+    }
+
+    /** The name sent to the collaboration server; "NONE" stands for no access at all. */
+    private static String roleName(CollaboratorRole role) {
+        return role == null ? "NONE" : role.name();
     }
 
     private void post(String path, Map<String, Object> body) {

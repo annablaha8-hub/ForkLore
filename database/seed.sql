@@ -1,4 +1,4 @@
--- Demo data: 3 users, 5 tags and 13 stories, from a 17-chapter branching story with merges and a loop down to
+-- Demo data: 3 users and 13 stories, from a 17-chapter branching story with merges and a loop down to
 -- an empty one, so the story page, the graph and the editor can be tried on every shape.
 -- Every demo user logs in with the password "demo1234".
 -- Chapter text is Markdown (the editor shows it as bold, italic, headings and lists).
@@ -19,6 +19,9 @@ DELETE FROM bookmarks WHERE story_id IN
     OR user_id IN (SELECT id FROM users WHERE username IN ('alice', 'bob', 'carol'));
 DELETE FROM story_edges WHERE story_id IN
     (SELECT id FROM stories WHERE owner_id IN (SELECT id FROM users WHERE username IN ('alice', 'bob', 'carol')));
+DELETE FROM story_node_docs WHERE node_id IN
+    (SELECT id FROM story_nodes WHERE story_id IN
+        (SELECT id FROM stories WHERE owner_id IN (SELECT id FROM users WHERE username IN ('alice', 'bob', 'carol'))));
 DELETE FROM story_nodes WHERE story_id IN
     (SELECT id FROM stories WHERE owner_id IN (SELECT id FROM users WHERE username IN ('alice', 'bob', 'carol')));
 DELETE FROM story_tags WHERE story_id IN

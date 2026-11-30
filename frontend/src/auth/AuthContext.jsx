@@ -56,7 +56,12 @@ export function AuthProvider({ children }) {
   })
 
   useEffect(() => {
-    const handleSessionExpired = () => setUserState(null)
+    const handleSessionExpired = () => {
+      setAccessToken(null)
+      localStorage.removeItem(SESSION_STORAGE_KEY)
+      setUserState(null)
+    }
+
     window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired)
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired)
   }, [])

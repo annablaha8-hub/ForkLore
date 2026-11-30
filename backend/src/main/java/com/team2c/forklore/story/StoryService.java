@@ -5,6 +5,7 @@ import com.team2c.forklore.bookmark.BookmarkRepository;
 import com.team2c.forklore.collaborator.CollaboratorRepository;
 import com.team2c.forklore.collaborator.CollaboratorRole;
 import com.team2c.forklore.edge.StoryEdgeRepository;
+import com.team2c.forklore.node.StoryNodeDocRepository;
 import com.team2c.forklore.node.StoryNodeRepository;
 import com.team2c.forklore.tag.Tag;
 import com.team2c.forklore.tag.TagRepository;
@@ -32,6 +33,7 @@ public class StoryService {
     private final UserRepository users;
     private final StoryAuthorizationService authorization;
     private final StoryNodeRepository storyNodes;
+    private final StoryNodeDocRepository nodeDocs;
     private final StoryEdgeRepository edges;
     private final CollaboratorRepository collaborators;
     private final TagRepository tags;
@@ -45,6 +47,7 @@ public class StoryService {
      * @param users the repository for managing users
      * @param authorization the service for checking story permissions
      * @param storyNodes the repository used to delete a story's chapters
+     * @param nodeDocs the repository used to delete the stored state of a story's chapters
      * @param edges the repository used to delete a story's choices
      * @param collaborators the repository used to delete a story's collaborators
      * @param tags the repository for looking up tags
@@ -53,18 +56,20 @@ public class StoryService {
      */
     public StoryService(StoryRepository stories, UserRepository users,
             StoryAuthorizationService authorization, StoryNodeRepository storyNodes,
-            StoryEdgeRepository edges, CollaboratorRepository collaborators,
-            TagRepository tags, CommentRepository comments, BookmarkRepository bookmarks) {
+            StoryNodeDocRepository nodeDocs, StoryEdgeRepository edges,
+            CollaboratorRepository collaborators, TagRepository tags,
+            BookmarkRepository bookmarks) {
         this.stories = stories;
         this.users = users;
         this.authorization = authorization;
         this.storyNodes = storyNodes;
+        this.nodeDocs = nodeDocs;
         this.edges = edges;
         this.collaborators = collaborators;
         this.tags = tags;
         this.comments = comments;
         this.bookmarks = bookmarks;
-    }
+    }                                       
 
     /**
      * Lists all stories a user owns or collaborates on.
@@ -121,7 +126,7 @@ public class StoryService {
         return StorySummary.of(saved, "owner");
     }
 
-        /**
+    /**
      * Updates an existing story.
      *
      * @param userId the user's id
@@ -164,18 +169,18 @@ public class StoryService {
     }
 
     /**
-     * Deletes a story together with its chapters, choices, collaborators, readers' bookmarks, and comments.
-     * Only the owner may delete it.
+     * Deletes a story together with its chapters, their stored editor state, choices,
+     * collaborators, comments, and readers' bookmarks. Only the owner may delete it.
      *
      * <p>The rows are removed child-first because the database has foreign keys to the story:
-     * the start chapter is cleared from the story, then choices, collaborators, bookmarks,
-     * chapters, and finally the story itself.
+     * the start chapter is cleared from the story, then choices, collaborators, stored editor
+     * state, bookmarks, chapters, and finally the story itself.
      *
      * @param userId the authenticated user's id; must be the owner
      * @param storyId the story's id
      * @throws ResponseStatusException with 404 if the user or story does not exist, or 403 if the
      *     user is not the owner
-     */
+    */
     @Transactional
     public void delete(Long userId, Long storyId) {
         if (!users.existsById(userId)) {
@@ -193,6 +198,7 @@ public class StoryService {
         edges.deleteAll(edges.findByStoryId(storyId));
         collaborators.deleteAll(collaborators.findByIdStoryId(storyId));
         comments.deleteAll(comments.findByStoryId(storyId));
+        nodeDocs.deleteByStoryId(storyId);
         bookmarks.deleteAll(bookmarks.findByStoryId(storyId));
         storyNodes.deleteAll(storyNodes.findByStoryId(storyId));
         stories.delete(story);
@@ -242,7 +248,8 @@ public class StoryService {
      * Finds a story by its ID.
      *
      * @param storyId the story's id
-     * @return the story, or empty if not found
+     * @param userId the authenticated user's id
+     * @return the story the user may read
      */
     @Transactional(readOnly = true)
     public Story findById(Long storyId, Long userId) {

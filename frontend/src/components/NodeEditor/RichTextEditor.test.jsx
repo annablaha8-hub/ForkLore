@@ -9,8 +9,11 @@ vi.mock('@hocuspocus/provider', async () => {
   const { Awareness } = await import('y-protocols/awareness')
   return {
     HocuspocusProvider: class {
-      constructor({ document }) {
+      constructor({ document, onAuthenticationFailed, onStateless }) {
         this.synced = false
+        this.unsyncedChanges = 0
+        this.onAuthenticationFailed = onAuthenticationFailed
+        this.onStateless = onStateless
         this.listeners = new Map()
         this.awareness = new Awareness(document)
         providers.push(this)
@@ -180,5 +183,47 @@ describe('RichTextEditor', () => {
     })
 
     expect(screen.queryByRole('group', { name: /also editing/i })).not.toBeInTheDocument()
+  })
+
+  it('tells the user when the server refuses the connection', async () => {
+    render(<RichTextEditor value="Hello" />)
+    await screen.findByRole('textbox', { name: 'Chapter text' })
+
+    act(() => providers.at(-1).onAuthenticationFailed({ reason: 'permission-denied' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no longer have access/i)
+    expect(screen.queryByRole('textbox', { name: 'Chapter text' })).not.toBeInTheDocument()
+  })
+
+  it('passes the server save messages on', async () => {
+    const onSaveNotice = vi.fn()
+    render(<RichTextEditor value="Hello" onSaveNotice={onSaveNotice} />)
+    await screen.findByRole('textbox', { name: 'Chapter text' })
+
+    act(() => providers.at(-1).onStateless({ payload: JSON.stringify({ type: 'content-too-long' }) }))
+    act(() => providers.at(-1).onStateless({ payload: 'not json' }))
+
+    expect(onSaveNotice).toHaveBeenCalledTimes(1)
+    expect(onSaveNotice).toHaveBeenCalledWith('content-too-long')
+  })
+
+  it('reports whether the server still lacks some edits', async () => {
+    const onSyncChange = vi.fn()
+    render(<RichTextEditor value="Hello" onSyncChange={onSyncChange} />)
+    await screen.findByRole('textbox', { name: 'Chapter text' })
+    const provider = providers.at(-1)
+    await waitFor(() => expect(provider.listeners.has('unsyncedChanges')).toBe(true))
+
+    act(() => {
+      provider.unsyncedChanges = 2
+      provider.emit('unsyncedChanges')
+    })
+    expect(onSyncChange).toHaveBeenLastCalledWith(true)
+
+    act(() => {
+      provider.unsyncedChanges = 0
+      provider.emit('unsyncedChanges')
+    })
+    expect(onSyncChange).toHaveBeenLastCalledWith(false)
   })
 })

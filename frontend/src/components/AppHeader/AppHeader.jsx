@@ -12,8 +12,8 @@ const MIN_HEADER_OPACITY = 0.3
 const HEADER_FADE_DISTANCE = 300
 
 /**
- * Banner shown at the top of the pages a logged-in user browses. The logo and a "Discover" button
- * lead to the discovery page, "My stories" leads to the stories the user owns or edits, and the
+ * Banner shown at the top of the pages a logged-in user browses. The logo and "My stories" button
+ * lead to the user's home page, "Discover" opens public stories, and the
  * user menu sits at the end. The banner stays at the top of the page and fades as the page
  * scrolls; CSS brings it back to full strength while the pointer is over it.
  *
@@ -23,6 +23,7 @@ const HEADER_FADE_DISTANCE = 300
  */
 function AppHeader({ title, subtitle, children }) {
   const { pathname } = useLocation()
+  const isMyStoriesPage = pathname === '/' || pathname === '/my-stories'
   // How visible the banner is, from 1 at the top of the page down to MIN_HEADER_OPACITY
   const [headerOpacity, setHeaderOpacity] = useState(1)
 
@@ -38,7 +39,7 @@ function AppHeader({ title, subtitle, children }) {
   return (
     <Box className="home-banner" style={{ '--header-opacity': headerOpacity }}>
       <Box className="home-banner-text">
-        <RouterLink to="/" aria-label="ForkLore discovery">
+        <RouterLink to="/" aria-label="ForkLore home">
           <img src={logo} alt="" className="home-logo-small" />
         </RouterLink>
         <Box>
@@ -52,17 +53,17 @@ function AppHeader({ title, subtitle, children }) {
         {children}
         <Button
           component={RouterLink}
-          to="/"
+          to="/discover"
           className="home-create"
-          aria-current={pathname === '/' ? 'page' : undefined}
+          aria-current={pathname === '/discover' ? 'page' : undefined}
         >
           Discover
         </Button>
         <Button
           component={RouterLink}
-          to="/my-stories"
+          to="/"
           className="home-create"
-          aria-current={pathname === '/my-stories' ? 'page' : undefined}
+          aria-current={isMyStoriesPage ? 'page' : undefined}
         >
           My stories
         </Button>

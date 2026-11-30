@@ -1,6 +1,7 @@
 package com.team2c.forklore.collab;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.team2c.forklore.collaborator.CollaboratorRole;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -11,6 +12,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -130,5 +132,67 @@ class CollabNotifierTest {
         // CollabNotifier catches HTTP failures internally, so this should not throw.
         assertDoesNotThrow(() ->
                 notifier.onStoryChanged(new StoryChanged(3L, "node-created")));
+    }
+
+    /**
+     * Verifies that a role change tells the collaboration server both the old and the new role,
+     * so it can tell the user what changed.
+     */
+    @Test
+    void accessChangedSendsPreviousAndNewRole() throws IOException {
+        String body = postedBody("/internal/access-changed", notifier ->
+                notifier.onAccessChanged(new CollabNotifier.AccessChanged(
+                        3L, 8L, CollaboratorRole.EDITOR, CollaboratorRole.VIEWER)));
+
+        ObjectMapper mapper = new ObjectMapper();
+
+        assertEquals(
+                mapper.readTree("{\"storyId\":3,\"userId\":8,"
+                        + "\"previousRole\":\"EDITOR\",\"role\":\"VIEWER\"}"),
+                mapper.readTree(body));
+    }
+
+    /**
+     * Verifies that a user who is removed from a story is reported with the role NONE, because
+     * the collaboration server has no concept of a null role.
+     */
+    @Test
+    void removedUserIsSentAsRoleNone() throws IOException {
+        String body = postedBody("/internal/access-changed", notifier ->
+                notifier.onAccessChanged(new CollabNotifier.AccessChanged(
+                        3L, 8L, CollaboratorRole.COMMENTER, null)));
+
+        ObjectMapper mapper = new ObjectMapper();
+
+        assertEquals(
+                mapper.readTree("{\"storyId\":3,\"userId\":8,"
+                        + "\"previousRole\":\"COMMENTER\",\"role\":\"NONE\"}"),
+                mapper.readTree(body));
+    }
+
+    /**
+     * Runs {@code action} against a notifier that points at a local HTTP server, and returns the
+     * JSON body of the request the server received on {@code path}.
+     */
+    private String postedBody(String path, Consumer<CollabNotifier> action) throws IOException {
+        AtomicReference<String> requestBody = new AtomicReference<>();
+
+        HttpServer server = HttpServer.create(new InetSocketAddress(0), 0);
+        server.createContext(path, exchange -> {
+            requestBody.set(new String(
+                    exchange.getRequestBody().readAllBytes(),
+                    StandardCharsets.UTF_8));
+            exchange.sendResponseHeaders(204, -1);
+            exchange.close();
+        });
+        server.start();
+
+        try {
+            action.accept(new CollabNotifier(
+                    "http://localhost:" + server.getAddress().getPort(), "s3cret"));
+            return requestBody.get();
+        } finally {
+            server.stop(0);
+        }
     }
 }

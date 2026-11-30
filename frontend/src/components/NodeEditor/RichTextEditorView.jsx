@@ -26,6 +26,7 @@ import './NodeEditor.css'
  * @param label accessible name of the text area
  * @param readOnly whether the editor should be read-only
  * @param username the name shown on this user's cursor
+<<<<<<< HEAD
  * @param comments unresolved comments on this chapter
  * @param canComment whether the user may leave comments
  * @param canResolve whether the user may resolve comments
@@ -49,6 +50,12 @@ function RichTextEditorView({
   userId,
   onAddComment,
   onResolveComment,
+=======
+ * @param onSyncChange called with true while edits have not reached the server yet
+ */
+function RichTextEditorView({
+  ydoc, provider, value, onChange, label, readOnly, username, onSyncChange,
+>>>>>>> origin/main
 }) {
   const isInitialized = useRef(false)
   const latestValue = useRef(value)
@@ -131,9 +138,22 @@ function RichTextEditorView({
     editor?.setEditable(!readOnly)
   }, [editor, readOnly])
 
+<<<<<<< HEAD
   useEffect(() => {
     setCommentDecorations(editor, comments)
   }, [editor, comments])
+=======
+  // Report whether the server has everything that was typed.
+  useEffect(() => {
+    if (!onSyncChange) return undefined
+    const report = () => onSyncChange((provider.unsyncedChanges ?? 0) > 0)
+    provider.on('unsyncedChanges', report)
+    return () => {
+      provider.off('unsyncedChanges', report)
+      onSyncChange(false)
+    }
+  }, [provider, onSyncChange])
+>>>>>>> origin/main
 
   return (
     <Box className="rich-text" ref={editorRootRef}>

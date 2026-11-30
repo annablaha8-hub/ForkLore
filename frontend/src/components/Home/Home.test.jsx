@@ -33,11 +33,16 @@ describe('Home', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('shows the discovery page with the header to a logged-in user', () => {
+  it('shows My stories with the header to a logged-in user', () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [],
+    }))
     renderHome({ id: 7, username: 'alice' })
 
-    expect(screen.getByRole('heading', { name: /discover stories/i })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'My stories' })).toHaveAttribute('href', '/my-stories')
+    expect(screen.getByRole('heading', { name: 'My stories' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'My stories' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Discover' })).toHaveAttribute('href', '/discover')
     expect(screen.queryByRole('link', { name: /log in/i })).not.toBeInTheDocument()
   })
 })

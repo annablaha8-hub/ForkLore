@@ -96,7 +96,7 @@ describe('useNodeEditor', () => {
     expect(result.current.title).toBe('')
   })
 
-  it('is dirty once the title or the text differs from the saved copy', async () => {
+  it('is dirty once the title differs, but not when only the text does', async () => {
     stubFetch()
     const { result } = await renderLoaded()
 
@@ -106,9 +106,10 @@ describe('useNodeEditor', () => {
     act(() => result.current.setTitle('Arrival'))
     expect(result.current.isDirty).toBe(false)
 
+    // The collaboration server saves the text, so it is never "unsaved".
     act(() => result.current.setContent('New text.'))
-    expect(result.current.isDirty).toBe(true)
-    expect(result.current.title).toBe('Arrival')
+    expect(result.current.isDirty).toBe(false)
+    expect(result.current.content).toBe('New text.')
   })
 
   it('is not valid with a blank title', async () => {
@@ -120,7 +121,7 @@ describe('useNodeEditor', () => {
     expect(result.current.isValid).toBe(false)
   })
 
-  it('is not valid when the text is over the size limit, and is at the limit', async () => {
+  it('stays valid when the text is over the size limit, and still reports its size', async () => {
     stubFetch()
     const { result } = await renderLoaded()
 
@@ -129,7 +130,39 @@ describe('useNodeEditor', () => {
     expect(result.current.bytes).toBe(MAX_CONTENT_BYTES)
 
     act(() => result.current.setContent('a'.repeat(MAX_CONTENT_BYTES + 1)))
-    expect(result.current.isValid).toBe(false)
+    expect(result.current.isValid).toBe(true)
+    expect(result.current.bytes).toBe(MAX_CONTENT_BYTES + 1)
+  })
+
+  it('saves a title without sending an over-long text', async () => {
+    const fetchMock = stubFetch()
+    const { result } = await renderLoaded()
+    act(() => {
+      result.current.setContent('a'.repeat(MAX_CONTENT_BYTES + 1))
+      result.current.setTitle('Arrival 2')
+    })
+
+    let saved
+    await act(async () => {
+      saved = await result.current.save()
+    })
+
+    const put = fetchMock.mock.calls.find(([, options]) => options?.method === 'PUT')
+    expect(saved).toBe(true)
+    expect(JSON.parse(put[1].body)).toEqual({ title: 'Arrival 2', content: 'Opening text.' })
+    expect(result.current.bytes).toBe(MAX_CONTENT_BYTES + 1)
+    expect(result.current.isDirty).toBe(false)
+  })
+
+  it('tracks whether the chapter text is still being synced', async () => {
+    stubFetch()
+    const { result } = await renderLoaded()
+    expect(result.current.isContentSyncing).toBe(false)
+
+    act(() => result.current.setContentSyncing(true))
+
+    expect(result.current.isContentSyncing).toBe(true)
+    expect(result.current.isDirty).toBe(false)
   })
 
   it('saves both fields, clears the unsaved state, and reports the saved chapter', async () => {

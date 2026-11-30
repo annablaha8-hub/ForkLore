@@ -34,6 +34,15 @@ CREATE TABLE story_nodes (
     FOREIGN KEY (author_id) REFERENCES users(id)
 );
 
+CREATE TABLE story_node_docs (
+    node_id BIGINT NOT NULL PRIMARY KEY,
+    story_id BIGINT NOT NULL,
+    state LONGBLOB NOT NULL,
+    updated_at DATETIME(6) NOT NULL,
+
+    FOREIGN KEY (node_id) REFERENCES story_nodes(id)
+);
+
 CREATE TABLE story_edges (
     id BIGINT AUTO_INCREMENT PRIMARY KEY, 
     story_id BIGINT NOT NULL, 
@@ -79,6 +88,13 @@ CREATE TABLE tags (
     name VARCHAR(50) NOT NULL UNIQUE
 );
 
+INSERT IGNORE INTO tags (name) VALUES
+    ('fantasy'),
+    ('mystery'),
+    ('sci-fi'),
+    ('horror'),
+    ('romance');
+
 CREATE TABLE story_tags (
     story_id BIGINT NOT NULL,
     tag_id BIGINT NOT NULL,
@@ -105,6 +121,8 @@ CREATE TABLE bookmarks (
 CREATE INDEX idx_story_tags_tag ON story_tags(tag_id);
 
 CREATE INDEX idx_collaborators_user ON collaborators(user_id);
+
+CREATE INDEX idx_story_node_docs_story ON story_node_docs(story_id);
 
 ALTER TABLE stories
     ADD CONSTRAINT fk_story_start_node

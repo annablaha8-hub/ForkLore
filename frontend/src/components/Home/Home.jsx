@@ -3,18 +3,18 @@ import { Link as RouterLink } from 'react-router'
 
 import logo from '../../assets/logo.png'
 import { useAuth } from '../../auth/useAuth'
-import Discovery from '../Discovery/Discovery'
+import MyStories from '../MyStories/MyStories'
 import './Home.css'
 
 /**
  * Home page. A logged-out visitor sees the logo, a short pitch and buttons to log in or create an
- * account. A logged-in user sees the discovery page.
+ * account. A logged-in user sees their stories.
  */
 function Home() {
   const { user } = useAuth()
 
   if (user) {
-    return <Discovery />
+    return <MyStories />
   }
 
   return (

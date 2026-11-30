@@ -16,6 +16,8 @@ import com.team2c.forklore.collaborator.CollaboratorRole;
 import com.team2c.forklore.edge.StoryEdge;
 import com.team2c.forklore.edge.StoryEdgeRepository;
 import com.team2c.forklore.node.StoryNode;
+import com.team2c.forklore.node.StoryNodeDoc;
+import com.team2c.forklore.node.StoryNodeDocRepository;
 import com.team2c.forklore.node.StoryNodeRepository;
 import com.team2c.forklore.TestJwt;
 import com.team2c.forklore.user.User;
@@ -59,6 +61,9 @@ class StoryControllerTest {
 
     @Autowired
     private StoryEdgeRepository edges;
+
+    @Autowired 
+    private StoryNodeDocRepository docs;
 
     private User alice;
     private User bob;
@@ -414,6 +419,22 @@ class StoryControllerTest {
         updateStory(alice.getId(), storyIdByTitle("Alice story"),
                 "{\"title\":\"Ok\",\"status\":\"DRAFT\",\"visibility\":\"NOPE\"}")
                 .andExpect(status().isBadRequest());
+    }
+
+    /** Deleting a story deletes the editor state of all its chapters, and only theirs. */
+    @Test
+    void deleteRemovesStoredChapterState() throws Exception {
+        StoryNode opening = storyNodes.save(
+                new StoryNode(aliceStory.getId(), alice.getId(), "Opening", ""));
+        StoryNode bobNode = storyNodes.save(
+                new StoryNode(bobStory.getId(), bob.getId(), "Opening", ""));
+        docs.saveAndFlush(new StoryNodeDoc(opening.getId(), aliceStory.getId(), new byte[] {1}));
+        docs.saveAndFlush(new StoryNodeDoc(bobNode.getId(), bobStory.getId(), new byte[] {2}));
+
+        deleteStory(alice.getId(), aliceStory.getId()).andExpect(status().isNoContent());
+
+        assertTrue(docs.findById(opening.getId()).isEmpty());
+        assertTrue(docs.findById(bobNode.getId()).isPresent());
     }
 
 }
