@@ -1,6 +1,6 @@
 import { Alert, Box, Button, CircularProgress, Container, TextField, Typography } from '@mui/material'
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
 
 import { useAuth } from '../../auth/useAuth'
 import AppHeader from '../AppHeader/AppHeader'
@@ -14,14 +14,21 @@ import '../Home/Home.css'
 const SEARCH_DELAY_MS = 300
 
 /**
- * Discovery page, the landing page after login. Lists public, published stories newest first as
- * cards that open the story viewer, loading more with a "Load more" button, and shows loading,
- * empty and error states. The search bar searches titles and descriptions as the user types, after a short
- * pause, and works together with the tag filter. Both are kept in the URL (?q=dragon&tags=a), so
- * a filtered view can be shared or refreshed.
+ * Discovery page for public, published stories, newest first. Story cards open the reader. The
+ * page supports loading more results, and shows loading, empty and error states. Search covers
+ * titles and descriptions after a short pause and works together with the tag filter. Both are
+ * kept in the URL (?q=dragon&tags=a), so a filtered view can be shared or refreshed.
  */
 function Discovery() {
   const { user } = useAuth()
+  if (!user) {
+    return <Navigate to="/" replace />
+  }
+
+  return <DiscoveryContent user={user} />
+}
+
+function DiscoveryContent({ user }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const selectedTags = searchParams.getAll('tags')
   const query = searchParams.get('q') ?? ''

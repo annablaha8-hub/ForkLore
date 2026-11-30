@@ -11,8 +11,8 @@ import StoryDialog from '../StoryDialog/StoryDialog'
 import '../Home/Home.css'
 
 /**
- * My stories page, reached from the header. Shows a "+ Create Story" button and cards for the
- * stories the logged-in user owns or collaborates on, and lets them create and edit stories.
+ * My stories home page. Shows a "+ Create Story" button and cards for the stories the logged-in
+ * user owns or collaborates on, and lets them create and edit stories.
  */
 function MyStories() {
   const { user } = useAuth()
