@@ -58,7 +58,7 @@ public class StoryService {
             StoryAuthorizationService authorization, StoryNodeRepository storyNodes,
             StoryNodeDocRepository nodeDocs, StoryEdgeRepository edges,
             CollaboratorRepository collaborators, TagRepository tags,
-            BookmarkRepository bookmarks) {
+            CommentRepository comments, BookmarkRepository bookmarks) {
         this.stories = stories;
         this.users = users;
         this.authorization = authorization;
