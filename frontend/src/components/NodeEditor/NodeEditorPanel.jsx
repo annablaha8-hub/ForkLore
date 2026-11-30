@@ -1,6 +1,7 @@
 import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRight'
 import { Box, Button, InputBase, Tooltip } from '@mui/material'
 
+import StoryPresence from '../StoryGraph/StoryPresence'
 import { useAuth } from '../../auth/useAuth'
 import RichTextEditor from './RichTextEditor'
 import { useComments } from './useComments'
@@ -19,6 +20,8 @@ import './NodeEditor.css'
  * @param chapterTitles the title of each chapter in the story, keyed by id, to name where each
  *   choice comes from
  * @param readOnly whether the editor should be read-only
+ * @param username the name shown on this user's cursor for the other editors
+ * @param storyCollaborators people currently present in this story
  * @param canComment whether the user may leave comments on the chapter
  * @param canResolve whether the user may resolve comments
  * @param showCommentTip whether to show the one-time tip for commenters
@@ -29,6 +32,8 @@ function NodeEditorPanel({
   editor,
   chapterTitles = {},
   readOnly = false,
+  username,
+  storyCollaborators = [],
   canComment = false,
   canResolve = false,
   showCommentTip = false,
@@ -80,18 +85,21 @@ function NodeEditorPanel({
           <span className={dotClass} aria-hidden="true" />
           {status}
         </span>
-        {!readOnly && (
-          <Button
-            type="submit"
-            variant="contained"
-            size="small"
-            disableElevation
-            className="node-editor-save"
-            disabled={readOnly || !isDirty || !isValid || isSaving}
-          >
-            {isSaving ? 'Saving...' : 'Save'}
-          </Button>
-        )}
+        <Box className="node-editor-bar-actions">
+          <StoryPresence collaborators={storyCollaborators} chapterTitles={chapterTitles} />
+          {!readOnly && (
+            <Button
+              type="submit"
+              variant="contained"
+              size="small"
+              disableElevation
+              className="node-editor-save"
+              disabled={readOnly || !isDirty || !isValid || isSaving}
+            >
+              {isSaving ? 'Saving...' : 'Save'}
+            </Button>
+          )}
+        </Box>
       </Box>
       {branches.length > 0 && (
         <Box className="node-editor-branches">
@@ -149,6 +157,7 @@ function NodeEditorPanel({
         userId={user?.id}
         onAddComment={comments.add}
         onResolveComment={comments.resolve}
+        username={username}
       />
       {isOverLimit && (
         <p role="alert" className="node-editor-error">

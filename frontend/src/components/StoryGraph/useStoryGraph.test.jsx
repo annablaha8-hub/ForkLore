@@ -358,4 +358,28 @@ describe('useStoryGraph', () => {
     expect(result.current.nodes).toEqual(nodes)
     expect(result.current.edges).toEqual(edges)
   })
+
+  it('reload replaces the graph with the server copy', async () => {
+    const fetchMock = stubFetch({ nodes: [{ id: 1, title: 'Arrival' }], edges: [] })
+    const { result } = renderGraphHook()
+    await waitFor(() => expect(result.current.nodes).toHaveLength(1))
+
+    fetchMock.mockImplementation(() => Promise.resolve({ ok: true, json: async () => ({
+      nodes: [{ id: 1, title: 'Arrival' }, { id: 2, title: 'Tower' }],
+      edges: [{ id: 10, fromNodeId: 1, toNodeId: 2, label: 'Climb', displayOrder: 0 }],
+    }) }))
+    await act(async () => { await result.current.reload() })
+
+    expect(result.current.nodes).toHaveLength(2)
+    expect(result.current.edges).toHaveLength(1)
+  })
+
+  it('reload keeps the graph when the request fails', async () => {
+    const fetchMock = stubFetch({ nodes: [{ id: 1, title: 'Arrival' }] })
+    const { result } = renderGraphHook()
+    await waitFor(() => expect(result.current.nodes).toHaveLength(1))
+    fetchMock.mockImplementation(() => Promise.resolve({ ok: false, status: 500 }))
+    await act(async () => { await result.current.reload() })
+    expect(result.current.nodes).toHaveLength(1)
+  })
 })

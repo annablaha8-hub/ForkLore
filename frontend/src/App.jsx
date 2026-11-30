@@ -8,6 +8,7 @@ import MyStories from './components/MyStories/MyStories'
 import SignUp from './components/SignUp/SignUp'
 import Settings from './components/Settings/Settings'
 import StoryGraphPage from './components/StoryGraph/StoryGraphPage'
+import StoryReaderPage from './components/StoryReader/StoryReaderPage'
 
 // This is the main app function that sets up the routing and authentication context.
 function App() {
@@ -23,6 +24,7 @@ function App() {
             <Route path="/signup" element={<SignUp />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/stories/:storyId" element={<StoryGraphPage />} />
+            <Route path="/stories/:storyId/read" element={<StoryReaderPage />} />
           </Routes>
         </UserSettingsProviders>
       </BrowserRouter>

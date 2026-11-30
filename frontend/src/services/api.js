@@ -201,6 +201,41 @@ export function resolveComment(storyId, nodeId, commentId) {
   })
 }
 
+/*
+ * Loads the user's bookmark in a story: { storyId, nodeId, blockIndex, charOffset }, or null when
+ * the user has not bookmarked it.
+ */
+export async function getBookmark(storyId) {
+  const bookmark = await request(`/api/stories/${storyId}/bookmark`, {}, {
+    403: 'You do not have permission to read this story.',
+    404: 'Story not found.',
+  })
+  return bookmark ?? null
+}
+
+/**
+ * Puts the user's one bookmark in a story on a line, replacing any earlier one. blockIndex is the
+ * block within the chapter's text and charOffset the character in that block where the line starts.
+ */
+export function saveBookmark(storyId, { nodeId, blockIndex, charOffset }) {
+  return request(`/api/stories/${storyId}/bookmark`, {
+    method: 'PUT',
+    body: JSON.stringify({ nodeId, blockIndex, charOffset }),
+  }, {
+    400: 'This chapter can no longer be bookmarked.',
+    403: 'You do not have permission to read this story.',
+    404: 'Story not found.',
+  })
+}
+
+// Removes the user's bookmark in a story.
+export function deleteBookmark(storyId) {
+  return request(`/api/stories/${storyId}/bookmark`, { method: 'DELETE' }, {
+    403: 'You do not have permission to read this story.',
+    404: 'Story not found.',
+  })
+}
+
 /**
  * Saves a chapter's title and text. Both are always sent: the server replaces them together.
  * content is Markdown and may not exceed 65,535 bytes.

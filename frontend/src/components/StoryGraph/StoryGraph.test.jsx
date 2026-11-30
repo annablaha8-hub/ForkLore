@@ -222,4 +222,9 @@ describe('StoryGraph', () => {
     expect(stylesheet).toContain('color: var(--text-h)')
     expect(stylesheet).toContain('background: var(--bg)')
   })
+
+  it('shows who is viewing a chapter on its card', () => {
+    renderGraph({ viewersByNode: new Map([[2, [{ userId: 8, name: 'bob', color: '#111' }]]]) })
+    expect(screen.getByLabelText('Viewing Tower: bob')).toBeInTheDocument()
+  })
 })

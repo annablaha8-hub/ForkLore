@@ -170,6 +170,21 @@ export function useStoryGraph(storyId) {
     })
   }, [storyId])
 
+  /**
+   * Fetches the graph again, e.g. after another collaborator changed it.
+   * Keeps what is shown if it fails.
+   */
+  const reload = useCallback(async () => {
+    try {
+      const { nodes: freshNodes, edges: freshEdges } = await getGraph(storyId)
+      setLoaded((current) => (current?.storyId === storyId
+        ? { storyId, nodes: freshNodes, edges: freshEdges, error: '' }
+        : current))
+    } catch {
+      // The next event or a manual refresh will bring it up to date.
+    }
+  }, [storyId])
+
   return {
     nodes,
     edges,
@@ -180,5 +195,6 @@ export function useStoryGraph(storyId) {
     connectChapters,
     updateChapter,
     updateChoice,
+    reload,
   }
 }

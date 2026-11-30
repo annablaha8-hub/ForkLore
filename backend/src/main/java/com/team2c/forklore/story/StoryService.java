@@ -1,6 +1,7 @@
 package com.team2c.forklore.story;
 
 import com.team2c.forklore.comment.CommentRepository;
+import com.team2c.forklore.bookmark.BookmarkRepository;
 import com.team2c.forklore.collaborator.CollaboratorRepository;
 import com.team2c.forklore.collaborator.CollaboratorRole;
 import com.team2c.forklore.edge.StoryEdgeRepository;
@@ -35,6 +36,7 @@ public class StoryService {
     private final CollaboratorRepository collaborators;
     private final TagRepository tags;
     private final CommentRepository comments;
+    private final BookmarkRepository bookmarks;
 
     /**
      * Creates a new story service.
@@ -47,11 +49,12 @@ public class StoryService {
      * @param collaborators the repository used to delete a story's collaborators
      * @param tags the repository for looking up tags
      * @param comments the repository used to delete a story's comments
+     * @param bookmarks the repository used to delete readers' bookmarks in a story
      */
     public StoryService(StoryRepository stories, UserRepository users,
             StoryAuthorizationService authorization, StoryNodeRepository storyNodes,
             StoryEdgeRepository edges, CollaboratorRepository collaborators,
-            TagRepository tags, CommentRepository comments) {
+            TagRepository tags, CommentRepository comments, BookmarkRepository bookmarks) {
         this.stories = stories;
         this.users = users;
         this.authorization = authorization;
@@ -60,6 +63,7 @@ public class StoryService {
         this.collaborators = collaborators;
         this.tags = tags;
         this.comments = comments;
+        this.bookmarks = bookmarks;
     }
 
     /**
@@ -160,11 +164,11 @@ public class StoryService {
     }
 
     /**
-     * Deletes a story together with its chapters, choices, collaborators and comments. Only the
-     * owner may delete it.
+     * Deletes a story together with its chapters, choices, collaborators, readers' bookmarks, and comments.
+     * Only the owner may delete it.
      *
      * <p>The rows are removed child-first because the database has foreign keys to the story:
-     * the start chapter is cleared from the story, then choices, collaborators, comments,
+     * the start chapter is cleared from the story, then choices, collaborators, bookmarks,
      * chapters, and finally the story itself.
      *
      * @param userId the authenticated user's id; must be the owner
@@ -189,6 +193,7 @@ public class StoryService {
         edges.deleteAll(edges.findByStoryId(storyId));
         collaborators.deleteAll(collaborators.findByIdStoryId(storyId));
         comments.deleteAll(comments.findByStoryId(storyId));
+        bookmarks.deleteAll(bookmarks.findByStoryId(storyId));
         storyNodes.deleteAll(storyNodes.findByStoryId(storyId));
         stories.delete(story);
     }

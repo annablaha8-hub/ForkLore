@@ -1,6 +1,7 @@
 import { Box } from '@mui/material'
 
 import StoryGraph from './StoryGraph'
+import StoryPresence from './StoryPresence'
 import './StoryGraph.css'
 
 /**
@@ -14,6 +15,9 @@ function GraphPanel({
   nodes,
   edges,
   selectedNodeId,
+  storyCollaborators = [],
+  chapterTitles = {},
+  viewersByNode = new Map(),
   onSelectNode,
   onAddBranch,
   onDeleteNode,
@@ -22,12 +26,20 @@ function GraphPanel({
   return (
     <Box component="aside" aria-label="Story graph" hidden={hidden} className="graph-panel">
       <Box className="graph-panel-body">
+        <Box className="graph-panel-presence">
+          <StoryPresence
+            collaborators={storyCollaborators}
+            chapterTitles={chapterTitles}
+          />
+        </Box>
+
         <StoryGraph
           readOnly={readOnly}
           nodes={nodes}
           edges={edges}
           layout="compact"
           selectedNodeId={selectedNodeId}
+          viewersByNode={viewersByNode}
           onSelectNode={onSelectNode}
           onAddBranch={onAddBranch}
           onDeleteNode={onDeleteNode}
