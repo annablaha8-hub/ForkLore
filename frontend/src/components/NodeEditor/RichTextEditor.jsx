@@ -57,8 +57,6 @@ function RichTextEditor({
   // mounts again in development, so a document destroyed by cleanup would be reused dead.
   const [ydoc] = useState(() => new Doc())
   const [provider, setProvider] = useState(null)
-<<<<<<< HEAD
-=======
   const [authError, setAuthError] = useState(false)
   // The connection is created once per chapter, so it reads the latest callback through a ref.
   const saveNoticeRef = useRef(onSaveNotice)
@@ -67,7 +65,6 @@ function RichTextEditor({
     saveNoticeRef.current = onSaveNotice
   }, [onSaveNotice])
 
->>>>>>> origin/main
   // The connection is created here and destroyed by the cleanup, so each mount, including
   // StrictMode's second one, gets its own live connection.
   useEffect(() => {
@@ -123,7 +120,6 @@ function RichTextEditor({
       label={label}
       readOnly={readOnly}
       username={username}
-<<<<<<< HEAD
       comments={comments}
       canComment={canComment}
       canResolve={canResolve}
@@ -131,9 +127,7 @@ function RichTextEditor({
       userId={userId}
       onAddComment={onAddComment}
       onResolveComment={onResolveComment}
-=======
       onSyncChange={onSyncChange}
->>>>>>> origin/main
     />
   )
 }

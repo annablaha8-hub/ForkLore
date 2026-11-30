@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { AuthContext } from '../../auth/context'
 import NodeEditorPanel from './NodeEditorPanel'
 
 vi.mock('@hocuspocus/provider', () => import('../../test/fakeHocuspocus'))
@@ -24,14 +25,29 @@ const baseEditor = {
   setContentSyncing: vi.fn(),
 }
 
+// The panel loads the chapter's comments, so answer that request with an empty list.
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+    ok: true,
+    status: 200,
+    json: async () => [],
+  })))
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 function renderPanel(overrides = {}) {
   render(
-    <NodeEditorPanel
-      storyId={3}
-      nodeId={1}
-      editor={{ ...baseEditor, ...overrides }}
-      username="alice"
-    />,
+    <AuthContext.Provider value={{ user: { id: 7, username: 'alice' }, setUser: vi.fn() }}>
+      <NodeEditorPanel
+        storyId={3}
+        nodeId={1}
+        editor={{ ...baseEditor, ...overrides }}
+        username="alice"
+      />
+    </AuthContext.Provider>,
   )
 }
 

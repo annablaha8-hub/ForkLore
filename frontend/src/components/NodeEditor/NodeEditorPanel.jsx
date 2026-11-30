@@ -1,11 +1,6 @@
 import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRight'
-<<<<<<< HEAD
-import { Box, Button, InputBase, Tooltip } from '@mui/material'
-
-=======
 import { Box, InputBase, Tooltip } from '@mui/material'
 import { useEffect, useState } from 'react'
->>>>>>> origin/main
 import StoryPresence from '../StoryGraph/StoryPresence'
 import { useAuth } from '../../auth/useAuth'
 import RichTextEditor from './RichTextEditor'
@@ -14,7 +9,6 @@ import { MAX_CONTENT_BYTES, MAX_LABEL_LENGTH } from './useNodeEditor'
 import './NodeEditor.css'
 
 /**
-<<<<<<< HEAD
  * Left-hand panel for writing one chapter: a title, formatted text, and a Save button.
  * The state comes from useNodeEditor so the page can also ask whether there are unsaved edits.
  * Every choice that leads into the chapter is listed above the title, each with its own editable
@@ -31,11 +25,6 @@ import './NodeEditor.css'
  * @param canComment whether the user may leave comments on the chapter
  * @param canResolve whether the user may resolve comments
  * @param showCommentTip whether to show the one-time tip for commenters
-=======
- * Left-hand panel for writing one chapter.
- * The title and branch text are automatically saved by useNodeEditor.
- * Chapter text is synchronized through the collaboration server.
->>>>>>> origin/main
  */
 function NodeEditorPanel({
   storyId,
@@ -45,16 +34,12 @@ function NodeEditorPanel({
   readOnly = false,
   username,
   storyCollaborators = [],
-<<<<<<< HEAD
   canComment = false,
   canResolve = false,
   showCommentTip = false,
 }) {
   const { user } = useAuth()
   const comments = useComments(storyId, nodeId)
-=======
-}) {
->>>>>>> origin/main
   const {
     isLoading,
     loadError,
