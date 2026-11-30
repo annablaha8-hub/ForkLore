@@ -125,7 +125,7 @@ database_schema_test:
         --batch --skip-column-names \
         --execute='SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = "BASE TABLE";')"
       echo "Found $TABLE_COUNT tables"
-      test "$TABLE_COUNT" -eq 8
+      test "$TABLE_COUNT" -eq 9
 
 # Smoke tests against the real backend and MySQL with the demo seed data. The runner cannot start a docker-in-docker
 # service (it is not privileged), so this does not use compose: a mysql service, the backend jar from build_backend and
