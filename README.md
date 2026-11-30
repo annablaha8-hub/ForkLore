@@ -4,8 +4,8 @@
 ForkLore is a collaborative branching-story writing application. Writers can create stories,
 organize them with tags, build chapters and branching choices, and invite collaborators. Signed-in
 users land on **My stories**; **Discover** lists public, published stories and supports search and
-tag filters. Opening a story shows its chapter editor and graph. Clicking a story in Discover
-currently opens a placeholder; a reader-facing story viewer is not implemented yet.
+tag filters. Opening a story from My stories shows its chapter editor and graph. Clicking a story
+in Discover opens the reader, where readers follow branching choices and can save a bookmark.
 
 This README covers the current application, local development, tests, and deployment. 
 
@@ -57,7 +57,7 @@ The backend and database run on our team's CS VM (`cs506x2c.cs.wisc.edu`) in Doc
 
 MySQL 8.4 runs in Docker on the CS team VM. The Spring Boot backend connects to it with Hibernate
 (JPA), which creates or updates tables from entities (`spring.jpa.hibernate.ddl-auto=update`).
-[`database/schema.sql`](database/schema.sql) defines the same seven tables for local MySQL setup
+[`database/schema.sql`](database/schema.sql) defines the same eight tables for local MySQL setup
 and CI, and inserts the five built-in tags. [`database/seed.sql`](database/seed.sql) adds demo
 users, stories, chapters, choices, and story tags.
 
@@ -428,13 +428,15 @@ flowchart TD
     MyStories --> Discover[Discover public, published stories]
     MyStories --> Workspace[Open a story workspace]
     Discover --> Search[Search and filter by tags]
-    Search --> Viewer[Story viewer placeholder]
+    Search --> Reader[Read a branching story]
+    Reader --> ReaderChoices[Choose a chapter]
+    ReaderChoices --> Reader
     Workspace --> Editor[Edit chapters and branching choices]
     Workspace --> Collaborators[Manage collaborators]
     ManageStories --> MyStories
     Editor --> Workspace
     Collaborators --> Workspace
-    Viewer --> Discover
+    Reader --> MyStories
     MyStories --> Logout[Log out]
     Logout --> PublicHome
 ```
@@ -454,8 +456,8 @@ stateDiagram-v2
     Discover --> MyStories: choose My stories
     MyStories --> StoryWorkspace: open a story
     StoryWorkspace --> MyStories: return to stories
-    Discover --> ViewerPlaceholder: open a story card
-    ViewerPlaceholder --> Discover: close placeholder
+    Discover --> Reader: open a story card
+    Reader --> MyStories: choose Stories
     MyStories --> LoggedOutHome: log out
 ```
 

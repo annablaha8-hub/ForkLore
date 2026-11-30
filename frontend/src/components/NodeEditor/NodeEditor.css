@@ -6,7 +6,7 @@
   gap: 14px;
   width: 100%;
   min-width: 0;
-  max-width: 820px;
+  max-width: var(--node-editor-max-width, 820px);
   margin: 0 auto;
 }
 
@@ -16,6 +16,19 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.node-editor-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Smaller avatars so they sit level with the Save button. */
+.node-editor-bar-actions .story-presence .MuiAvatar-root {
+  width: 26px;
+  height: 26px;
+  font-size: 0.8rem;
 }
 
 .node-editor-status {
@@ -213,7 +226,7 @@
   padding: 20px 26px;
   outline: none;
   color: var(--text-h);
-  font-size: 1.05rem;
+  font-size: var(--node-editor-font-size, 1.05rem);
   line-height: 1.75;
 }
 
@@ -249,4 +262,59 @@
   margin: 0;
   color: #d32f2f;
   font-size: 0.875rem;
+}
+
+/* Who else is editing, at the right end of the toolbar. */
+.rich-text-toolbar-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+
+.editing-collaborators {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Other editors' cursors. The color and name come from each user's awareness state. */
+.collaboration-carets__caret {
+  position: relative;
+  margin-left: -1px;
+  margin-right: -1px;
+  border-left: 1px solid;
+  border-right: 1px solid;
+  word-break: normal;
+  pointer-events: none;
+}
+
+.collaboration-carets__label {
+  position: absolute;
+  top: -1.4em;
+  left: -1px;
+  padding: 0.1rem 0.3rem;
+  border-radius: 3px 3px 3px 0;
+  color: #fff;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+}
+:root[data-editor-font-size='small'] {
+  --node-editor-font-size: 0.9rem;
+}
+
+:root[data-editor-font-size='large'] {
+  --node-editor-font-size: 1.25rem;
+}
+
+:root[data-editor-width='narrow'] {
+  --node-editor-max-width: 640px;
+}
+
+:root[data-editor-width='wide'] {
+  --node-editor-max-width: 1080px;
 }

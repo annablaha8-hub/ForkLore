@@ -53,6 +53,7 @@ describe('MyStories', () => {
 
     expect(screen.getByRole('heading', { name: 'My stories' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /lighthouse/i })).toHaveAttribute('href', '/stories/1')
+    expect(screen.getByRole('link', { name: /view story/i })).toHaveAttribute('href', '/stories/1/read')
     expect(screen.getByRole('button', { name: '+ Create Story' })).toBeInTheDocument()
   })
 

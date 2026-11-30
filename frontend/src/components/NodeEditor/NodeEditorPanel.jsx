@@ -1,6 +1,6 @@
 import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRight'
 import { Box, Button, InputBase, Tooltip } from '@mui/material'
-
+import StoryPresence from '../StoryGraph/StoryPresence'
 import RichTextEditor from './RichTextEditor'
 import { MAX_CONTENT_BYTES, MAX_LABEL_LENGTH } from './useNodeEditor'
 import './NodeEditor.css'
@@ -17,8 +17,9 @@ import './NodeEditor.css'
  * @param chapterTitles the title of each chapter in the story, keyed by id, to name where each
  *   choice comes from
  * @param readOnly whether the editor should be read-only
+ * @param username the name shown on this user's cursor for the other editors
  */
-function NodeEditorPanel({ storyId, nodeId, editor, chapterTitles = {}, readOnly = false }) {
+function NodeEditorPanel({ storyId, nodeId, editor, chapterTitles = {}, readOnly = false, username, storyCollaborators = [] }) {
   const {
     isLoading, loadError, title, content, branches, setTitle, setLabel,
     isDirty, isValid, bytes, isSaving, saveError, save, setContent
@@ -64,18 +65,21 @@ function NodeEditorPanel({ storyId, nodeId, editor, chapterTitles = {}, readOnly
           <span className={dotClass} aria-hidden="true" />
           {status}
         </span>
-        {!readOnly && (
-          <Button
-            type="submit"
-            variant="contained"
-            size="small"
-            disableElevation
-            className="node-editor-save"
-            disabled={readOnly || !isDirty || !isValid || isSaving}
-          >
-            {isSaving ? 'Saving...' : 'Save'}
-          </Button>
-        )}
+        <Box className="node-editor-bar-actions">
+          <StoryPresence collaborators={storyCollaborators} chapterTitles={chapterTitles} />
+          {!readOnly && (
+            <Button
+              type="submit"
+              variant="contained"
+              size="small"
+              disableElevation
+              className="node-editor-save"
+              disabled={readOnly || !isDirty || !isValid || isSaving}
+            >
+              {isSaving ? 'Saving...' : 'Save'}
+            </Button>
+          )}
+        </Box>
       </Box>
       {branches.length > 0 && (
         <Box className="node-editor-branches">
@@ -126,6 +130,7 @@ function NodeEditorPanel({ storyId, nodeId, editor, chapterTitles = {}, readOnly
         value={content}
         onChange={setContent}
         readOnly={readOnly}
+        username={username}
       />
       {isOverLimit && (
         <p role="alert" className="node-editor-error">

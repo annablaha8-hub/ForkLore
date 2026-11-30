@@ -1,18 +1,22 @@
 import { Box, Card, CardActionArea, CardContent, Chip, Typography } from '@mui/material'
+import { Link as RouterLink } from 'react-router'
 
 import '../Home/Home.css'
 
 /**
- * Card for one public story on the discovery page. Shows the title, description, owner and tags,
- * and calls onOpen when clicked.
+ * Card for one public story on the discovery page. Shows the title, description, owner and tags.
+ * The whole card is a link that opens the story in the story viewer.
  *
  * @param story a story card from the server: id, title, description, ownerUsername and tags
- * @param onOpen called with the story when the card is clicked
  */
-function StoryCard({ story, onOpen }) {
+function StoryCard({ story }) {
   return (
     <Card variant="outlined" className="story-card story-card-published">
-      <CardActionArea onClick={() => onOpen(story)}>
+      <CardActionArea
+        component={RouterLink}
+        to={`/stories/${story.id}/read`}
+        state={{ title: story.title }}
+      >
         <CardContent className="story-card-content">
           <Typography variant="h6" component="h3" className="story-card-title">
             {story.title}

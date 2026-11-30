@@ -123,6 +123,7 @@
 
 .story-graph-node-body > span:not(.story-graph-start) {
   display: -webkit-box;
+  line-clamp: 2;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
@@ -217,6 +218,25 @@
   transform: translate(-50%, 50%) scale(1.12);
 }
 
+.story-graph-viewers { 
+  position: absolute; 
+  left: 12px; 
+  bottom: 8px; 
+  display: flex; 
+  gap: 2px; 
+  pointer-events: none; }
+
+.story-graph-viewer { 
+  width: 20px; 
+  height: 20px; 
+  border-radius: 50%; 
+  color: #fff; 
+  font-size: 11px; 
+  font-weight: 700; 
+  display: grid; 
+  place-items: center; 
+  border: 2px solid var(--bg); }
+
 /*
  * The story page is exactly one screen tall and never scrolls. The editor and the graph each
  * scroll inside their own panel, and neither shows a scroll bar.
@@ -254,6 +274,7 @@
 /* Long help text is cut to two lines; the full text is in the hover tooltip. */
 .story-page .home-subtitle {
   display: -webkit-box;
+  line-clamp: 2;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
@@ -276,12 +297,20 @@
 }
 
 .story-editor-column {
-  /* The editor keeps a comfortable line length; the graph gets all the width that is left. */
-  flex: 0 1 820px;
+  /* The selected writing width moves the divider as well as the editor's content width. */
+  flex: 0 1 var(--story-editor-column-width, 820px);
   min-width: 320px;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+:root[data-editor-width='narrow'] {
+  --story-editor-column-width: 640px;
+}
+
+:root[data-editor-width='wide'] {
+  --story-editor-column-width: 1080px;
 }
 
 .graph-panel {
@@ -290,6 +319,14 @@
   min-height: 0;
   box-sizing: border-box;
   display: flex;
+  position: relative;
+}
+
+.graph-panel-presence {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  z-index: 3;
 }
 
 /* With the graph collapsed, the editor has the whole page and its text stays centered. */

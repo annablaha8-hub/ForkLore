@@ -78,6 +78,20 @@ CREATE TABLE story_tags (
     FOREIGN KEY (tag_id) REFERENCES tags(id)
 );
 
+CREATE TABLE bookmarks (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    story_id BIGINT NOT NULL,
+    node_id BIGINT NOT NULL,
+    block_index INT NOT NULL,
+    char_offset INT NOT NULL,
+    CONSTRAINT uk_bookmarks_user_story UNIQUE (user_id, story_id),
+
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (story_id) REFERENCES stories(id),
+    FOREIGN KEY (node_id) REFERENCES story_nodes(id)
+);
+
 CREATE INDEX idx_story_tags_tag ON story_tags(tag_id);
 
 CREATE INDEX idx_collaborators_user ON collaborators(user_id);
