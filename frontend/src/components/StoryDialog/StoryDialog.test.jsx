@@ -65,7 +65,7 @@ describe('StoryDialog', () => {
     it('shows empty fields and the visibility choice, not the status', () => {
       renderDialog()
 
-      expect(screen.getByRole('heading', { name: 'Create Story' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Create story' })).toBeInTheDocument()
       expect(screen.getByLabelText(/title/i)).toBeRequired()
       expect(screen.getByLabelText(/title/i)).toHaveValue('')
       expect(screen.getByRole('combobox', { name: /visibility/i })).toBeInTheDocument()
@@ -107,7 +107,7 @@ describe('StoryDialog', () => {
     it('starts with the story current values and shows the status and the visibility', () => {
       renderDialog({ story: { ...story, visibility: 'PUBLIC' } })
 
-      expect(screen.getByRole('heading', { name: 'Edit Story' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Edit story' })).toBeInTheDocument()
       expect(screen.getByLabelText(/title/i)).toHaveValue('Tale')
       expect(screen.getByLabelText(/description/i)).toHaveValue('About')
       expect(screen.getByRole('combobox', { name: /status/i })).toBeInTheDocument()

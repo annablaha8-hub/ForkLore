@@ -1,5 +1,5 @@
 import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRight'
-import { Box, InputBase, Tooltip } from '@mui/material'
+import { Alert, Box, InputBase, Tooltip } from '@mui/material'
 import { useEffect, useState } from 'react'
 import StoryPresence from '../StoryGraph/StoryPresence'
 import { useAuth } from '../../auth/useAuth'
@@ -83,7 +83,7 @@ function NodeEditorPanel({
   if (isLoading) {
     return (
       <Box className="node-editor">
-        <p>Loading chapter...</p>
+        <p className="node-editor-message">Loading chapter...</p>
       </Box>
     )
   }
@@ -91,9 +91,7 @@ function NodeEditorPanel({
   if (loadError) {
     return (
       <Box className="node-editor">
-        <p role="alert" className="node-editor-error">
-          {loadError}
-        </p>
+        <Alert severity="error">{loadError}</Alert>
       </Box>
     )
   }
@@ -225,21 +223,17 @@ function NodeEditorPanel({
       />
 
       {(isOverLimit || isTooLongOnServer) && (
-        <p role="alert" className="node-editor-error">
+        <Alert severity="warning" role="alert">
           This chapter is too long for the rest of the app to show. Your text is still saved while
           you type; shorten it
           {isOverLimit
             ? ` by ${(bytes - MAX_CONTENT_BYTES).toLocaleString()} bytes`
             : ''}{' '}
           so the saved copy can be updated.
-        </p>
+        </Alert>
       )}
 
-      {saveError && (
-        <p role="alert" className="node-editor-error">
-          {saveError}
-        </p>
-      )}
+      {saveError && <Alert severity="error">{saveError}</Alert>}
     </Box>
   )
 }

@@ -1,7 +1,18 @@
-import { Box, Button, Container, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material'
+import GroupOutlinedIcon from '@mui/icons-material/GroupOutlined'
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  Typography,
+} from '@mui/material'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Link as RouterLink,
   useLocation,
   useNavigate,
   useParams,
@@ -9,13 +20,11 @@ import {
 } from 'react-router'
 import CollaboratorsDialog from '../Collaborators/CollaboratorsDialog'
 import { useCollaborators } from '../Collaborators/useCollaborators'
-import logo from '../../assets/logo.png'
 import { useAuth } from '../../auth/useAuth'
 import NodeEditorPanel from '../NodeEditor/NodeEditorPanel'
 import UnsavedChangesDialog from '../NodeEditor/UnsavedChangesDialog'
 import { useNodeEditor } from '../NodeEditor/useNodeEditor'
-import UserMenu from '../UserMenu/UserMenu'
-import '../Home/Home.css'
+import PageLayout from '../PageLayout/PageLayout'
 import AccessChangedDialog from './AccessChangedDialog'
 import AddNodeDialog from './AddNodeDialog'
 import ConnectNodeDialog from './ConnectNodeDialog'
@@ -278,45 +287,41 @@ function StoryGraphPage() {
 
 
   return (
-    <Container maxWidth={false} className="home story-page">
-      <Box className="home-banner">
-        <Box className="home-banner-text">
-          <RouterLink to="/" aria-label="Back to stories" onClick={guardLink('/')}>
-            <img src={logo} alt="" className="home-logo-small" />
-          </RouterLink>
-          <Box>
-            <Typography variant="h4" component="h1" className="home-welcome">
-              {title}
-            </Typography>
-            <Typography className="home-subtitle" title={PAGE_HELP}>
-              {PAGE_HELP}
-            </Typography>
-          </Box>
-        </Box>
-        <Box className="home-banner-actions">
-          <Button component={RouterLink} to="/" className="home-create" onClick={guardLink('/')}>
-            Your stories
-          </Button>
-          {user && (
-            <Button className="home-create" onClick={() => setIsCollaboratorsOpen(true)}>
-              Collaborators
-            </Button>
-          )}
-          {user ? <UserMenu /> : (
-            <Button component={RouterLink} to="/login" variant="contained" onClick={guardLink('/login')}>
-              Log in
-            </Button>
-          )}
-        </Box>
-      </Box>
-
+    <PageLayout
+      layout="workspace"
+      className="story-page"
+      title={title}
+      subtitle={PAGE_HELP}
+      onNavigate={guardLink}
+      actions={user && (
+        <Button
+          variant="outlined"
+          size="small"
+          startIcon={<GroupOutlinedIcon />}
+          onClick={() => setIsCollaboratorsOpen(true)}
+        >
+          Collaborators
+        </Button>
+      )}
+    >
       <Box className="story-graph-stage">
-        {isLoading && <p>Loading chapters...</p>}
-        {pageError && <p role="alert">{pageError}</p>}
+        {isLoading && (
+          <Box className="story-graph-loading">
+            <CircularProgress size={18} aria-hidden="true" />
+            <Typography variant="body2" color="text.secondary">Loading chapters...</Typography>
+          </Box>
+        )}
+        {pageError && <Alert severity="error">{pageError}</Alert>}
         {!isLoading && !pageError && nodes.length === 0 && canEdit && (
-          <Button variant="contained" onClick={() => setIsOpeningFormOpen(true)}>
-            Add opening chapter
-          </Button>
+          <Box className="empty-state story-graph-empty">
+            <Typography variant="h6" component="p">This story has no chapters yet</Typography>
+            <Typography variant="body2" color="text.secondary">
+              Start with the opening chapter; you can branch from it afterwards.
+            </Typography>
+            <Button variant="contained" onClick={() => setIsOpeningFormOpen(true)}>
+              Add opening chapter
+            </Button>
+          </Box>
         )}
       </Box>
 
@@ -392,6 +397,8 @@ function StoryGraphPage() {
       />
       <Dialog
         open={Boolean(deletingNode)}
+        fullWidth
+        maxWidth="xs"
         onClose={() => {
           if (!isDeleting) {
             setDeletingNode(null)
@@ -400,12 +407,12 @@ function StoryGraphPage() {
         }}
       >
         <DialogTitle>Delete chapter?</DialogTitle>
-        <DialogContent>
-          <Typography>
+        <DialogContent className="form-stack">
+          <DialogContentText>
             Delete “{deletingNode?.title}”? This also removes every choice leading to this leaf
             chapter. Chapters with children and the start chapter cannot be deleted.
-          </Typography>
-          {deleteError && <p role="alert">{deleteError}</p>}
+          </DialogContentText>
+          {deleteError && <Alert severity="error">{deleteError}</Alert>}
         </DialogContent>
         <DialogActions>
           <Button
@@ -417,7 +424,7 @@ function StoryGraphPage() {
           >
             Cancel
           </Button>
-          <Button onClick={confirmDelete} color="error" disabled={isDeleting}>
+          <Button onClick={confirmDelete} color="error" variant="contained" disabled={isDeleting}>
             {isDeleting ? 'Deleting...' : 'Delete chapter'}
           </Button>
         </DialogActions>
@@ -435,7 +442,7 @@ function StoryGraphPage() {
         onClose={() => setIsCollaboratorsOpen(false)}
         onLeft={() => navigate('/')}
       />
-    </Container>
+    </PageLayout>
   )
 }
 

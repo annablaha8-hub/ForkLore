@@ -1,0 +1,27 @@
+.user-menu-button.user-menu-button {
+  padding: 3px;
+}
+
+.user-menu-avatar.user-menu-avatar {
+  width: 30px;
+  height: 30px;
+  background: var(--accent);
+  color: var(--mui-palette-primary-contrastText);
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+}
+
+.user-menu-header.user-menu-header {
+  margin-bottom: 4px;
+  padding: 4px 10px 8px;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.user-menu-header strong {
+  color: var(--text-h);
+  font-weight: 600;
+}

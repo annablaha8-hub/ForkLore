@@ -1,17 +1,26 @@
-import { Box, Button, Card, CardActionArea, CardActions, CardContent, Chip, Container, Typography } from '@mui/material'
+import AddIcon from '@mui/icons-material/Add'
+import { Alert, Box, Button, Chip, Typography } from '@mui/material'
 import { useEffect, useState } from 'react'
 import { Link as RouterLink, Navigate } from 'react-router'
 
 import { useAuth } from '../../auth/useAuth'
 import { getStories } from '../../services/api'
-import AppHeader from '../AppHeader/AppHeader'
 import DeleteStoryDialog from '../DeleteStoryDialog/DeleteStoryDialog'
 import OptionsPopUp from '../OptionsPopUp/OptionsPopUp'
+import PageLayout from '../PageLayout/PageLayout'
+import StoryCard from '../StoryCard/StoryCard'
+import StoryStatus from '../StoryCard/StoryStatus'
+import StoryVisibility from '../StoryCard/StoryVisibility'
 import StoryDialog from '../StoryDialog/StoryDialog'
-import '../Home/Home.css'
+
+/** The line under a story's title: "Owner", or who shared it and in which role. */
+function describeRole(role = '') {
+  const label = role.charAt(0).toUpperCase() + role.slice(1)
+  return role === 'owner' ? label : `Shared with you · ${label}`
+}
 
 /**
- * My stories home page. Shows a "+ Create Story" button and cards for the stories the logged-in
+ * My stories home page. Shows a "Create story" button and cards for the stories the logged-in
  * user owns or collaborates on, and lets them create and edit stories.
  */
 function MyStories() {
@@ -79,85 +88,60 @@ function MyStories() {
   }
 
   return (
-    <Container maxWidth={false} className="home">
-      <AppHeader
-        title="My stories"
-        subtitle="Pick up where you left off, or start a new tale."
-      >
-        <Button variant="contained" size="large" className="home-create" onClick={() => setDialog({ story: null })}>
-          + Create Story
+    <PageLayout
+      title="My stories"
+      titleAdornment={stories.length > 0 && <Chip label={storyCountLabel} />}
+      subtitle="Pick up where you left off, or start a new tale."
+      actions={(
+        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ story: null })}>
+          Create story
         </Button>
-      </AppHeader>
-
-      <Box className="home-section-header">
-        <Typography variant="h5" component="h2" className="home-section-title">
-          Your stories
-        </Typography>
-        {stories.length > 0 && <Chip size="small" label={storyCountLabel} />}
-      </Box>
-
-      {loadError && <p role="alert">{loadError}</p>}
+      )}
+    >
+      {loadError && <Alert severity="error">{loadError}</Alert>}
 
       {!loadError && stories.length === 0 && (
-        <Box className="home-empty">
-          <Typography variant="h6" gutterBottom>
+        <Box className="empty-state">
+          <Typography variant="h6" component="p">
             No stories yet
           </Typography>
-          <Typography color="text.secondary">
-            Click "+ Create Story" to start your first one.
+          <Typography variant="body2" color="text.secondary">
+            Click "Create story" to start your first one.
           </Typography>
         </Box>
       )}
 
       <Box className="story-grid">
         {stories.map((story) => (
-          <Card key={story.id} variant="outlined" className={`story-card story-card-${story.status.toLowerCase()}`}>
-            <CardActionArea
-              component={RouterLink}
-              to={`/stories/${story.id}`}
-              state={{ title: story.title }}
-            >
-              <CardContent className="story-card-content">
-                <Box className="story-card-top">
-                  <Chip size="small" color="primary" label={story.role} />
-                  <Typography variant="caption" className="story-card-status">
-                    {story.status.toLowerCase()}
-                  </Typography>
+          <StoryCard
+            key={story.id}
+            story={story}
+            to={`/stories/${story.id}`}
+            meta={describeRole(story.role)}
+            footer={(
+              <>
+                <Box className="story-card-facts">
+                  <StoryStatus status={story.status} />
+                  <StoryVisibility visibility={story.visibility} />
                 </Box>
-                <Typography variant="h6" component="h3" className="story-card-title">
-                  {story.title}
-                </Typography>
-                <Typography color="text.secondary" className="story-card-description">
-                  {story.description || 'No description yet.'}
-                </Typography>
-                <Chip size="small" variant="outlined" label={story.visibility.toLowerCase()} />
-                {story.tags?.length > 0 && (
-                  <Box className="story-card-tags">
-                    {story.tags.map((tag) => (
-                      <Chip key={tag} size="small" color="secondary" variant="outlined" label={tag} />
-                    ))}
-                  </Box>
+                <Button
+                  component={RouterLink}
+                  to={`/stories/${story.id}/read`}
+                  state={{ title: story.title }}
+                  size="small"
+                >
+                  Read
+                </Button>
+                {['owner', 'editor'].includes(story.role) && (
+                  <OptionsPopUp
+                    story={story}
+                    onEdit={() => setDialog({ story })}
+                    onDelete={() => setStoryToDelete(story)}
+                  />
                 )}
-              </CardContent>
-            </CardActionArea>
-            <CardActions className="story-card-actions">
-              <Button
-                component={RouterLink}
-                to={`/stories/${story.id}/read`}
-                state={{ title: story.title }}
-                variant="contained"
-              >
-                View story
-              </Button>
-              {['owner', 'editor'].includes(story.role) && (
-                <OptionsPopUp
-                  story={story}
-                  onEdit={() => setDialog({ story })}
-                  onDelete={() => setStoryToDelete(story)}
-                />
-              )}
-            </CardActions>
-          </Card>
+              </>
+            )}
+          />
         ))}
       </Box>
 
@@ -175,7 +159,7 @@ function MyStories() {
         onClose={() => setStoryToDelete(null)}
         onDeleted={handleDeleted}
       />
-    </Container>
+    </PageLayout>
   )
 }
 

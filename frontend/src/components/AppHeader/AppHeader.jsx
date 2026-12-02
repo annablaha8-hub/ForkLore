@@ -1,73 +1,72 @@
-import { Box, Button, Typography } from '@mui/material'
-import { useEffect, useState } from 'react'
+import { Box, Button } from '@mui/material'
 import { Link as RouterLink, useLocation } from 'react-router'
 
 import logo from '../../assets/logo.png'
+import { useAuth } from '../../auth/useAuth'
 import UserMenu from '../UserMenu/UserMenu'
-import '../Home/Home.css'
+import './AppHeader.css'
 
-// The header never fades below this, so the user icon stays easy to find
-const MIN_HEADER_OPACITY = 0.3
-// Number of pixels of scrolling over which the header fades out
-const HEADER_FADE_DISTANCE = 300
+// The pages in the main navigation, and which paths count as being on each one
+const NAV_LINKS = [
+  { to: '/', label: 'My stories', isActive: (path) => path === '/' || path === '/my-stories' },
+  { to: '/discover', label: 'Discover', isActive: (path) => path === '/discover' },
+]
 
 /**
- * Banner shown at the top of the pages a logged-in user browses. The logo and "My stories" button
- * lead to the user's home page, "Discover" opens public stories, and the
- * user menu sits at the end. The banner stays at the top of the page and fades as the page
- * scrolls; CSS brings it back to full strength while the pointer is over it.
+ * Slim bar at the top of every app page. The logo leads home, "My stories" and "Discover" switch
+ * between the two story lists, and the account menu sits at the end. A logged-out visitor sees a
+ * "Log in" button instead of the navigation and account menu. The bar stays at the top while the
+ * page scrolls.
  *
- * @param title the page heading shown next to the logo
- * @param subtitle the line of text under the heading
- * @param children extra actions, such as a create button, shown before the navigation buttons
+ * @param onNavigate optional; called with a link's path and returns its click handler, so a page
+ *   with unsaved work can stop the navigation and ask first
  */
-function AppHeader({ title, subtitle, children }) {
+function AppHeader({ onNavigate }) {
+  const { user } = useAuth()
   const { pathname } = useLocation()
-  const isMyStoriesPage = pathname === '/' || pathname === '/my-stories'
-  // How visible the banner is, from 1 at the top of the page down to MIN_HEADER_OPACITY
-  const [headerOpacity, setHeaderOpacity] = useState(1)
-
-  // Fades the banner as the user scrolls down
-  useEffect(() => {
-    const handleScroll = () => {
-      setHeaderOpacity(Math.max(MIN_HEADER_OPACITY, 1 - window.scrollY / HEADER_FADE_DISTANCE))
-    }
-    window.addEventListener('scroll', handleScroll)
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
+  const clickHandler = (path) => onNavigate?.(path)
 
   return (
-    <Box className="home-banner" style={{ '--header-opacity': headerOpacity }}>
-      <Box className="home-banner-text">
-        <RouterLink to="/" aria-label="ForkLore home">
-          <img src={logo} alt="" className="home-logo-small" />
+    <Box component="header" className="app-bar">
+      <Box className="app-bar-inner">
+        <RouterLink to="/" className="app-brand" aria-label="ForkLore home" onClick={clickHandler('/')}>
+          <img src={logo} alt="" className="app-brand-logo brand-logo" />
+          <span className="app-brand-name" aria-hidden="true">ForkLore</span>
         </RouterLink>
-        <Box>
-          <Typography variant="h4" component="h1" className="home-welcome">
-            {title}
-          </Typography>
-          {subtitle && <Typography className="home-subtitle">{subtitle}</Typography>}
+
+        {user && (
+          <Box component="nav" aria-label="Main" className="app-nav">
+            {NAV_LINKS.map(({ to, label, isActive }) => (
+              <Button
+                key={to}
+                component={RouterLink}
+                to={to}
+                size="small"
+                className="app-nav-link"
+                aria-current={isActive(pathname) ? 'page' : undefined}
+                onClick={clickHandler(to)}
+              >
+                {label}
+              </Button>
+            ))}
+          </Box>
+        )}
+
+        <Box className="app-bar-end">
+          {user ? (
+            <UserMenu />
+          ) : (
+            <Button
+              component={RouterLink}
+              to="/login"
+              variant="contained"
+              size="small"
+              onClick={clickHandler('/login')}
+            >
+              Log in
+            </Button>
+          )}
         </Box>
-      </Box>
-      <Box className="home-banner-actions">
-        {children}
-        <Button
-          component={RouterLink}
-          to="/discover"
-          className="home-create"
-          aria-current={pathname === '/discover' ? 'page' : undefined}
-        >
-          Discover
-        </Button>
-        <Button
-          component={RouterLink}
-          to="/"
-          className="home-create"
-          aria-current={isMyStoriesPage ? 'page' : undefined}
-        >
-          My stories
-        </Button>
-        <UserMenu />
       </Box>
     </Box>
   )

@@ -53,8 +53,8 @@ describe('MyStories', () => {
 
     expect(screen.getByRole('heading', { name: 'My stories' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /lighthouse/i })).toHaveAttribute('href', '/stories/1')
-    expect(screen.getByRole('link', { name: /view story/i })).toHaveAttribute('href', '/stories/1/read')
-    expect(screen.getByRole('button', { name: '+ Create Story' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^read$/i })).toHaveAttribute('href', '/stories/1/read')
+    expect(screen.getByRole('button', { name: 'Create story' })).toBeInTheDocument()
   })
 
   it('has a header with the user menu and links to discovery and the home page', async () => {
@@ -81,7 +81,7 @@ describe('MyStories', () => {
     })
     renderMyStories(alice)
 
-    fireEvent.click(screen.getByRole('button', { name: '+ Create Story' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create story' }))
     fireEvent.change(await screen.findByLabelText(/title/i), { target: { value: 'Fresh tale' } })
     fireEvent.click(screen.getByRole('button', { name: /^create$/i }))
 
@@ -108,7 +108,7 @@ describe('MyStories', () => {
     fireEvent.click(await screen.findByRole('button', { name: /options for lighthouse/i }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }))
 
-    expect(await screen.findByRole('heading', { name: 'Edit Story' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Edit story' })).toBeInTheDocument()
     expect(screen.getByLabelText(/title/i)).toHaveValue('Lighthouse')
   })
 

@@ -1,5 +1,4 @@
 import {BrowserRouter, Route, Routes} from 'react-router'
-import './App.css'
 import { AuthProvider } from './auth/AuthContext'
 import Discovery from './components/Discovery/Discovery'
 import UserSettingsProviders from './preferences/UserSettingsProviders'

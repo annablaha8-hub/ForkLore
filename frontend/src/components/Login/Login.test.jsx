@@ -27,7 +27,7 @@ describe('Login', () => {
     renderLogin()
 
     expect(
-      screen.getByRole('heading', { name: /^login$/i }),
+      screen.getByRole('heading', { name: /^log in$/i }),
     ).toBeInTheDocument()
     expect(screen.getByLabelText(/username/i)).toBeRequired()
     expect(screen.getByLabelText(/^password/i)).toBeRequired()
@@ -36,7 +36,7 @@ describe('Login', () => {
       'password',
     )
     expect(
-      screen.getByRole('button', { name: /^login$/i }),
+      screen.getByRole('button', { name: /^log in$/i }),
     ).toHaveAttribute('type', 'submit')
   })
 
@@ -75,7 +75,7 @@ describe('Login', () => {
     fireEvent.change(screen.getByLabelText(/^password/i), {
       target: { value: 'secret123' },
     })
-    fireEvent.click(screen.getByRole('button', { name: /^login$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^log in$/i }))
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/login', {
@@ -98,7 +98,7 @@ describe('Login', () => {
     fireEvent.change(screen.getByLabelText(/^password/i), {
       target: { value: 'incorrect' },
     })
-    fireEvent.click(screen.getByRole('button', { name: /^login$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^log in$/i }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Invalid username or password.',

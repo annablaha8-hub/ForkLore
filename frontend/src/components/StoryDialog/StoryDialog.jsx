@@ -1,9 +1,11 @@
 import {
+  Alert,
   Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormHelperText,
   MenuItem,
   TextField,
 } from '@mui/material'
@@ -17,7 +19,7 @@ import './StoryDialog.css'
 // Longest title the server accepts
 const MAX_TITLE_LENGTH = 1000
 
-// What each visibility means for the discovery page, shown under the visibility field
+// What each visibility means for the discovery page, shown under the status and visibility fields
 const VISIBILITY_HELP = {
   PRIVATE: 'Private stories never appear on the Discover page.',
   PUBLIC: 'Public stories appear on the Discover page only while their status is Published.',
@@ -132,8 +134,8 @@ function StoryDialog({ open, story = null, onClose, onSaved }) {
   return (
     <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
       <form onSubmit={handleSubmit}>
-        <DialogTitle>{isEditing ? 'Edit Story' : 'Create Story'}</DialogTitle>
-        <DialogContent className="story-dialog-fields">
+        <DialogTitle>{isEditing ? 'Edit story' : 'Create story'}</DialogTitle>
+        <DialogContent className="form-stack">
           <TextField
             required
             autoFocus
@@ -153,39 +155,48 @@ function StoryDialog({ open, story = null, onClose, onSaved }) {
             onChange={(event) => setDescription(event.target.value)}
             disabled={isSubmitting}
           />
-          {isEditing && (
-            <TextField
-              select
-              id="story-status"
-              label="Status"
-              value={status}
-              onChange={(event) => setStatus(event.target.value)}
-              disabled={isSubmitting}
-            >
-              <MenuItem value="DRAFT">Draft</MenuItem>
-              <MenuItem value="PUBLISHED">Published</MenuItem>
-              <MenuItem value="ARCHIVED">Archived</MenuItem>
-            </TextField>
+          {(isEditing || canEditVisibility) && (
+            <div className="form-row">
+              {isEditing && (
+                <TextField
+                  select
+                  id="story-status"
+                  label="Status"
+                  value={status}
+                  onChange={(event) => setStatus(event.target.value)}
+                  disabled={isSubmitting}
+                >
+                  <MenuItem value="DRAFT">Draft</MenuItem>
+                  <MenuItem value="PUBLISHED">Published</MenuItem>
+                  <MenuItem value="ARCHIVED">Archived</MenuItem>
+                </TextField>
+              )}
+              {canEditVisibility && (
+                <TextField
+                  select
+                  id="story-visibility"
+                  label="Visibility"
+                  value={visibility}
+                  onChange={(event) => setVisibility(event.target.value)}
+                  disabled={isSubmitting}
+                  slotProps={{
+                    select: { SelectDisplayProps: { 'aria-describedby': 'story-visibility-help' } },
+                  }}
+                >
+                  <MenuItem value="PRIVATE">Private</MenuItem>
+                  <MenuItem value="PUBLIC">Public</MenuItem>
+                  <MenuItem value="UNLISTED">Unlisted</MenuItem>
+                </TextField>
+              )}
+            </div>
           )}
           {canEditVisibility && (
-            <TextField
-              select
-              id="story-visibility"
-              label="Visibility"
-              value={visibility}
-              onChange={(event) => setVisibility(event.target.value)}
-              disabled={isSubmitting}
-              helperText={VISIBILITY_HELP[visibility]}
-            >
-              <MenuItem value="PRIVATE">Private</MenuItem>
-              <MenuItem value="PUBLIC">Public</MenuItem>
-              <MenuItem value="UNLISTED">Unlisted</MenuItem>
-            </TextField>
+            <FormHelperText id="story-visibility-help" className="story-dialog-help">{VISIBILITY_HELP[visibility]}</FormHelperText>
           )}
           {canEditTags && (
             <TagPicker value={selectedTags} onChange={setSelectedTags} disabled={isSubmitting} />
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && <Alert severity="error">{error}</Alert>}
         </DialogContent>
         <DialogActions>
           <Button onClick={handleClose} disabled={isSubmitting}>

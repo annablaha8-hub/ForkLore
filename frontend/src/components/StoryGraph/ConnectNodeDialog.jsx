@@ -1,4 +1,14 @@
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField } from '@mui/material'
+import {
+  Alert,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  MenuItem,
+  TextField,
+} from '@mui/material'
 import { useState } from 'react'
 
 /**
@@ -49,15 +59,17 @@ function ConnectNodeDialog({ sourceNode, candidates, onClose, onSubmit }) {
   }
 
   return (
-    <Dialog open={Boolean(sourceNode)} onClose={handleClose} fullWidth maxWidth="sm">
+    <Dialog open={Boolean(sourceNode)} onClose={handleClose} fullWidth maxWidth="xs">
       <form onSubmit={handleSubmit}>
         <DialogTitle>Connect existing chapters</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
-          <p>From: {sourceNode?.title}</p>
-          <p>
+        <DialogContent className="form-stack">
+          <DialogContentText>
+            From: {sourceNode?.title}
+          </DialogContentText>
+          <DialogContentText>
             Choose a different chapter that already has an incoming choice. This avoids creating
             a disconnected start or splitting the story graph.
-          </p>
+          </DialogContentText>
           {candidates.length > 0 ? (
             <TextField
               required
@@ -77,7 +89,9 @@ function ConnectNodeDialog({ sourceNode, candidates, onClose, onSubmit }) {
               ))}
             </TextField>
           ) : (
-            <p>No eligible destination chapters. A destination must already have an incoming choice.</p>
+            <Alert severity="info">
+              No eligible destination chapters. A destination must already have an incoming choice.
+            </Alert>
           )}
           <TextField
             required
@@ -87,7 +101,7 @@ function ConnectNodeDialog({ sourceNode, candidates, onClose, onSubmit }) {
             onChange={(event) => setLabel(event.target.value)}
             disabled={isSubmitting || candidates.length === 0}
           />
-          {error && <p role="alert">{error}</p>}
+          {error && <Alert severity="error">{error}</Alert>}
         </DialogContent>
         <DialogActions>
           <Button onClick={handleClose} disabled={isSubmitting}>Cancel</Button>

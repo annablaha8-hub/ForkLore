@@ -1,18 +1,30 @@
-import { IconButton, Menu, MenuItem, Tooltip } from '@mui/material'
-import AccountCircleIcon from '@mui/icons-material/AccountCircle'
+import LogoutIcon from '@mui/icons-material/Logout'
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined'
+import {
+  Avatar,
+  IconButton,
+  ListItemIcon,
+  ListItemText,
+  ListSubheader,
+  Menu,
+  MenuItem,
+  Tooltip,
+} from '@mui/material'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { useAuth } from '../../auth/useAuth'
+import './UserMenu.css'
 
 /**
- * User icon button that opens the settings and logout menu.
+ * Avatar button with the user's initial that opens the settings and logout menu.
  * Logging out clears the user and returns to the logged-out home page.
  */
 function UserMenu() {
-  const { setUser } = useAuth()
+  const { user, setUser } = useAuth()
   const navigate = useNavigate()
   const [anchorEl, setAnchorEl] = useState(null)
+  const username = user?.username ?? ''
 
   // Closes the menu and opens the settings page
   const handleSettings = () => {
@@ -36,10 +48,12 @@ function UserMenu() {
         <IconButton
           onClick={(event) => setAnchorEl(event.currentTarget)}
           aria-label="open account menu"
-          color="inherit"
-          size="large"
+          size="small"
+          className="user-menu-button"
         >
-          <AccountCircleIcon fontSize="large" aria-hidden="true" />
+          <Avatar className="user-menu-avatar" aria-hidden="true">
+            {username.charAt(0).toUpperCase() || '?'}
+          </Avatar>
         </IconButton>
       </Tooltip>
       <Menu
@@ -51,8 +65,23 @@ function UserMenu() {
         open={Boolean(anchorEl)}
         onClose={handleClose}
       >
-        <MenuItem onClick={handleSettings}>Settings</MenuItem>
-        <MenuItem onClick={handleLogout}>Logout</MenuItem>
+        {username && (
+          <ListSubheader className="user-menu-header">
+            Signed in as <strong>{username}</strong>
+          </ListSubheader>
+        )}
+        <MenuItem onClick={handleSettings}>
+          <ListItemIcon>
+            <SettingsOutlinedIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>Settings</ListItemText>
+        </MenuItem>
+        <MenuItem onClick={handleLogout}>
+          <ListItemIcon>
+            <LogoutIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>Logout</ListItemText>
+        </MenuItem>
       </Menu>
     </>
   )

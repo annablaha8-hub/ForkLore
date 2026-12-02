@@ -1,4 +1,4 @@
-import { Box } from '@mui/material'
+import { Alert, Box } from '@mui/material'
 import { HocuspocusProvider } from '@hocuspocus/provider'
 import { useEffect, useRef, useState } from 'react'
 import { Doc } from 'yjs'
@@ -100,9 +100,9 @@ function RichTextEditor({
   if (authError) {
     return (
       <Box className="rich-text">
-        <p role="alert" className="node-editor-error">
+        <Alert severity="error" className="rich-text-alert">
           You no longer have access to this chapter, so your changes are not being saved.
-        </p>
+        </Alert>
       </Box>
     )
   }

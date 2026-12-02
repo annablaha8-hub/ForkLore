@@ -142,8 +142,8 @@ describe('StoryGraphPage', () => {
     renderPage()
 
     expect(screen.getByRole('heading', { name: 'Nice Story' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /back to stories/i })).toHaveAttribute('href', '/')
-    expect(screen.getByRole('link', { name: /your stories/i })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: /forklore home/i })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'My stories' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('button', { name: /open account menu/i })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: /add opening chapter/i })).toBeInTheDocument()
   })
@@ -619,7 +619,7 @@ it('automatically saves edited branch text and updates the arrow label in the gr
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
-      fireEvent.click(screen.getByRole('link', { name: /your stories/i }))
+      fireEvent.click(screen.getByRole('link', { name: 'My stories' }))
       expect(await screen.findByRole('dialog')).toBeInTheDocument()
       expect(screen.queryByText('Story list')).not.toBeInTheDocument()
 

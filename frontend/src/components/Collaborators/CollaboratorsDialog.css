@@ -1,44 +1,82 @@
-.collaborators-content {
+.collaborators-content.collaborators-content {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding-top: 8px !important;
+  gap: 14px;
+}
+
+.collaborators-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .collaborators-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.collaborators-list:empty {
+  display: none;
 }
 
 .collaborators-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 10px;
+  box-sizing: border-box;
 }
 
-.collaborators-name {
+.collaborators-row + .collaborators-row {
+  border-top: 1px solid var(--border);
+}
+
+.collaborators-avatar.collaborators-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 0.75rem;
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.collaborators-name.collaborators-name {
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-h);
+  font-weight: 500;
 }
 
-.collaborators-role {
-  min-width: 190px;
+.collaborators-role.collaborators-role {
+  width: 190px;
 }
 
 .collaborators-add {
   display: flex;
   gap: 8px;
   align-items: flex-start;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
 }
 
 .collaborators-add .MuiTextField-root:first-child {
   flex: 1 1 0;
+}
+
+.collaborators-add-role.collaborators-add-role {
+  width: 130px;
+}
+
+@media (max-width: 520px) {
+  .collaborators-add {
+    flex-wrap: wrap;
+  }
+
+  .collaborators-role.collaborators-role {
+    width: 150px;
+  }
 }

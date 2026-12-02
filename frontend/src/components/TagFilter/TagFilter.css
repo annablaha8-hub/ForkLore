@@ -1,0 +1,20 @@
+.tag-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tag-filter-chip.tag-filter-chip {
+  height: 26px;
+  border-radius: 999px;
+}
+
+.tag-filter-chip.MuiChip-outlined {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.tag-filter-clear.tag-filter-clear {
+  color: var(--text);
+}

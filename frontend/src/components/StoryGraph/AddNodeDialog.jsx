@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material'
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material'
 import { useState } from 'react'
 
 /**
@@ -52,10 +52,10 @@ function AddNodeDialog({ open, fromNodeId, onClose, onSubmit }) {
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
+    <Dialog open={open} onClose={handleClose} fullWidth maxWidth="xs">
       <form onSubmit={handleSubmit}>
         <DialogTitle>{isOpeningChapter ? 'Add opening chapter' : 'Add a branch'}</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent className="form-stack">
           {!isOpeningChapter && (
             <TextField
               required
@@ -77,7 +77,7 @@ function AddNodeDialog({ open, fromNodeId, onClose, onSubmit }) {
             onChange={(event) => setTitle(event.target.value)}
             disabled={isSubmitting}
           />
-          {error && <p role="alert">{error}</p>}
+          {error && <Alert severity="error">{error}</Alert>}
         </DialogContent>
         <DialogActions>
           <Button onClick={handleClose} disabled={isSubmitting}>Cancel</Button>

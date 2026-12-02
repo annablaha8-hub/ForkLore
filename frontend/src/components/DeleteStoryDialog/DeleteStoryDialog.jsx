@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material'
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material'
 import { useState } from 'react'
 
 import { useAuth } from '../../auth/useAuth'
@@ -43,11 +43,11 @@ function DeleteStoryDialog({ story, onClose, onDeleted }) {
   return (
     <Dialog open={story != null} onClose={handleClose} fullWidth maxWidth="xs">
       <DialogTitle>Delete story?</DialogTitle>
-      <DialogContent>
+      <DialogContent className="form-stack">
         <DialogContentText>
           {`"${story?.title ?? ''}" and all of its chapters will be deleted. This cannot be undone.`}
         </DialogContentText>
-        {error && <p role="alert">{error}</p>}
+        {error && <Alert severity="error">{error}</Alert>}
       </DialogContent>
       <DialogActions>
         <Button onClick={handleClose} disabled={isDeleting}>Cancel</Button>

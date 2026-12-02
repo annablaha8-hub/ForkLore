@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material'
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material'
 
 /**
  * Asks what to do with unsaved edits before the page moves to another chapter or leaves.
@@ -15,11 +15,11 @@ function UnsavedChangesDialog({ open, isSaving, error, canSave = true, onSave, o
   return (
     <Dialog open={open} onClose={isSaving ? undefined : onCancel} fullWidth maxWidth="xs">
       <DialogTitle>Unsaved changes</DialogTitle>
-      <DialogContent>
+      <DialogContent className="form-stack">
         <DialogContentText>
           This chapter has changes that have not been saved. Save them before you continue?
         </DialogContentText>
-        {error && <p role="alert">{error}</p>}
+        {error && <Alert severity="error">{error}</Alert>}
       </DialogContent>
       <DialogActions>
         <Button onClick={onCancel} disabled={isSaving}>Cancel</Button>

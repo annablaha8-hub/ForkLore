@@ -3,7 +3,6 @@ import { useState } from 'react'
 
 import { useAuth } from '../../auth/useAuth'
 import { changeUsername } from '../../services/api'
-import './ChangeUsernameDialog.css'
 
 // Longest username the server accepts
 const MAX_USERNAME_LENGTH = 50
@@ -65,8 +64,8 @@ function ChangeUsernameDialog({ open, onClose, onUpdated }) {
   return (
     <Dialog open={open} onClose={handleClose} fullWidth maxWidth="xs">
       <form onSubmit={handleSubmit}>
-        <DialogTitle>Change Username</DialogTitle>
-        <DialogContent className="change-username-fields">
+        <DialogTitle>Change username</DialogTitle>
+        <DialogContent className="form-stack">
           <TextField
             required
             autoFocus

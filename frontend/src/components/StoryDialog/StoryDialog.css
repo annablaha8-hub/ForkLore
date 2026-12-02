@@ -1,6 +1,4 @@
-.story-dialog-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding-top: 8px !important;
+/* The visibility help sits right under the status and visibility row, not a full gap below it. */
+.story-dialog-help.story-dialog-help {
+  margin: -8px 2px 0;
 }

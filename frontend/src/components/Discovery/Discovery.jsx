@@ -1,14 +1,23 @@
-import { Alert, Box, Button, CircularProgress, Container, TextField, Typography } from '@mui/material'
+import SearchIcon from '@mui/icons-material/Search'
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  InputAdornment,
+  TextField,
+  Typography,
+} from '@mui/material'
 import { useEffect, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 
 import { useAuth } from '../../auth/useAuth'
-import AppHeader from '../AppHeader/AppHeader'
+import PageLayout from '../PageLayout/PageLayout'
 import StoryCard from '../StoryCard/StoryCard'
 import TagFilter from '../TagFilter/TagFilter'
 import { useDebouncedValue } from './useDebouncedValue'
 import { useDiscovery } from './useDiscovery'
-import '../Home/Home.css'
+import './Discovery.css'
 
 // How long the search text must stay unchanged before the stories are searched
 const SEARCH_DELAY_MS = 300
@@ -69,34 +78,38 @@ function DiscoveryContent({ user }) {
     })
   }
 
+  const isFiltered = Boolean(query) || selectedTags.length > 0
+
   return (
-    <Container maxWidth={false} className="home">
-      <AppHeader
-        title={`Welcome ${user.username}`}
-        subtitle="Find a story to read, or head to My stories to write your own."
-      />
-
-      <Box className="home-section-header">
-        <Typography variant="h5" component="h2" className="home-section-title">
-          Discover stories
-        </Typography>
+    <PageLayout
+      title="Discover stories"
+      subtitle={`Welcome ${user.username}! Find a story to read, or head to My stories to write your own.`}
+    >
+      <Box className="discovery-toolbar">
+        <TextField
+          type="search"
+          placeholder="Search by title or description"
+          value={searchText}
+          onChange={(event) => setSearchText(event.target.value)}
+          className="discovery-search"
+          slotProps={{
+            htmlInput: { 'aria-label': 'Search stories' },
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" />
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
+        <TagFilter selectedTags={selectedTags} onChange={handleTagsChange} />
       </Box>
-
-      <TextField
-        type="search"
-        label="Search stories"
-        placeholder="Search by title or description"
-        value={searchText}
-        onChange={(event) => setSearchText(event.target.value)}
-        fullWidth
-        className="discovery-search"
-      />
-
-      <TagFilter selectedTags={selectedTags} onChange={handleTagsChange} />
 
       {error && (
         <Alert
           severity="error"
+          className="discovery-error"
           action={<Button color="inherit" size="small" onClick={loadMore}>Try again</Button>}
         >
           {error}
@@ -104,12 +117,12 @@ function DiscoveryContent({ user }) {
       )}
 
       {!isLoading && !error && stories.length === 0 && (
-        <Box className="home-empty">
-          <Typography variant="h6" gutterBottom>
-            {query || selectedTags.length > 0 ? 'No stories match your search' : 'No stories to discover yet'}
+        <Box className="empty-state">
+          <Typography variant="h6" component="p">
+            {isFiltered ? 'No stories match your search' : 'No stories to discover yet'}
           </Typography>
-          <Typography color="text.secondary">
-            {query || selectedTags.length > 0
+          <Typography variant="body2" color="text.secondary">
+            {isFiltered
               ? 'Try different words or remove a tag to see more stories.'
               : 'Public stories will show up here as soon as authors publish them.'}
           </Typography>
@@ -118,24 +131,29 @@ function DiscoveryContent({ user }) {
 
       <Box className="story-grid">
         {stories.map((story) => (
-          <StoryCard key={story.id} story={story} />
+          <StoryCard
+            key={story.id}
+            story={story}
+            to={`/stories/${story.id}/read`}
+            meta={`by ${story.ownerUsername}`}
+          />
         ))}
       </Box>
 
       {isLoading && (
-        <Box className="discovery-status">
-          <CircularProgress aria-label="Loading stories" />
+        <Box className="list-status">
+          <CircularProgress size={28} aria-label="Loading stories" />
         </Box>
       )}
 
       {hasMore && !isLoading && (
-        <Box className="discovery-status">
+        <Box className="list-status">
           <Button variant="outlined" onClick={loadMore}>
             Load more
           </Button>
         </Box>
       )}
-    </Container>
+    </PageLayout>
   )
 }
 

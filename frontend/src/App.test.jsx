@@ -43,7 +43,7 @@ test('opens the login page from the home page', () => {
 
   fireEvent.click(screen.getByRole('link', { name: /log in/i }))
 
-  expect(screen.getByRole('heading', { name: /login/i })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: /log in/i })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /open account menu/i })).not.toBeInTheDocument()
 })
 
@@ -127,7 +127,7 @@ test('welcomes the user after login and returns to the logged-out home after log
   fireEvent.change(screen.getByLabelText(/^password/i), {
     target: { value: 'secret123' },
   })
-  fireEvent.click(screen.getByRole('button', { name: /^login$/i }))
+  fireEvent.click(screen.getByRole('button', { name: /^log in$/i }))
 
   // The home page after login is My stories; Discover remains available in the header.
   expect(await screen.findByRole('heading', { name: 'My stories' })).toBeInTheDocument()
@@ -142,7 +142,7 @@ test('welcomes the user after login and returns to the logged-out home after log
   fireEvent.click(screen.getByRole('button', { name: /^change username$/i }))
   expect(await screen.findByRole('status')).toHaveTextContent(/username has been updated/i)
   fireEvent.click(screen.getByRole('link', { name: 'Discover' }))
-  expect(await screen.findByText('Welcome alicia')).toBeInTheDocument()
+  expect(await screen.findByText(/welcome alicia/i)).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('link', { name: 'My stories' }))
   expect(await screen.findByRole('heading', { name: 'My stories' })).toBeInTheDocument()
