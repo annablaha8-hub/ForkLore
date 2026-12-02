@@ -101,7 +101,9 @@
 /* index.css gives every h1 the app's own text color, which is light in dark mode. */
 .reader-title.reader-title {
   margin: 0 0 24px;
+  font-size: 1.625rem;
   font-weight: 700;
+  line-height: 1.25;
   color: inherit;
 }
 
@@ -152,9 +154,10 @@
   min-width: 140px;
   max-width: 320px;
   min-height: 36px;
-  padding: 6px 20px;
-  border-radius: 10px;
+  padding: 6px 18px;
+  border-radius: 8px;
   box-shadow: none;
+  font-weight: 500;
   text-transform: none;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -164,7 +167,7 @@
 /* The space above the text. Hovering it, or the banner once open, keeps the banner open. */
 .reader-top {
   flex: none;
-  padding-top: 24px;
+  padding-top: 16px;
 }
 
 /* Folds the banner to zero height, so opening it pushes the text down instead of covering it. */
@@ -179,18 +182,18 @@
   overflow: hidden;
 }
 
-/* Same look as the home page banner, a little shorter. */
+/* Same look as the app's top bar, as a floating strip. */
 .reader-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 20px;
-  padding: 14px 24px;
-  border-radius: 16px;
-  color: #fff;
-  background: linear-gradient(135deg, #1565c0 0%, #6a1b9a 100%);
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px -12px rgb(0 0 0 / 0.25);
+  font-family: var(--sans);
   transform: translateY(-100%);
   transition: transform 0.25s ease;
 }
@@ -225,39 +228,28 @@ body:has(.MuiModal-root:not(.MuiModal-hidden, #reader-bookmark-menu)) .reader-ba
 .reader-bar-text {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
   min-width: 0;
 }
 
 .reader-bar-logo {
-  width: 48px;
-  height: 48px;
+  width: 28px;
+  height: 28px;
   flex: none;
-  border-radius: 50%;
-  background: #fff;
-  padding: 2px;
 }
 
 .reader-bar-title.reader-bar-title {
-  color: #fff;
   font-family: inherit;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .reader-bar-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex: none;
 }
 
 .reader-bar .reader-bar-home {
-  background: #fff;
-  color: #1565c0;
-  font-weight: 700;
   font-family: inherit;
-}
-
-.reader-bar .reader-bar-home:hover {
-  background: #e3f2fd;
 }

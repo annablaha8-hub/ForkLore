@@ -8,7 +8,7 @@ async function login(page, username = 'alice') {
   await page.goto('/login')
   await page.getByLabel('Username').fill(username)
   await page.getByRole('textbox', { name: 'Password' }).fill(PASSWORD)
-  await page.getByRole('button', { name: 'Login', exact: true }).click()
+  await page.getByRole('button', { name: 'Log in', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'My stories' })).toBeVisible()
 }
 
@@ -77,7 +77,7 @@ test('creates a story with tags', async ({ page }) => {
   const title = `E2E story ${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
   await login(page)
   await page.getByRole('link', { name: 'My stories' }).click()
-  await page.getByRole('button', { name: '+ Create Story' }).click()
+  await page.getByRole('button', { name: 'Create story' }).click()
 
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Title').fill(title)

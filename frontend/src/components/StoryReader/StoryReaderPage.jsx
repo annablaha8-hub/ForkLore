@@ -2,7 +2,7 @@ import BookmarkIcon from '@mui/icons-material/Bookmark'
 import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder'
 import CloseIcon from '@mui/icons-material/Close'
 import DarkModeIcon from '@mui/icons-material/DarkMode'
-import HomeIcon from '@mui/icons-material/Home'
+import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined'
 import LightModeIcon from '@mui/icons-material/LightMode'
 import TextDecreaseIcon from '@mui/icons-material/TextDecrease'
 import TextIncreaseIcon from '@mui/icons-material/TextIncrease'
@@ -430,9 +430,9 @@ function BookmarkMenu({ exists, canSave, onSave, onGoTo, onRemove }) {
 }
 
 /**
- * Banner styled like the home page's, with the story title and a way home. It is folded away
- * until the pointer is over the space above the text or one of its buttons has keyboard focus.
- * Then it slides down and pushes the text down with it.
+ * Slim bar like the app's top bar, with the story title and a way home. It is folded away until
+ * the pointer is over the space above the text or one of its buttons has keyboard focus. Then it
+ * slides down and pushes the text down with it.
  *
  * @param showUserMenu whether to show the account menu, which needs a logged-in user
  */
@@ -441,10 +441,20 @@ function ReaderBar({ title, showUserMenu = false }) {
     <Box className="reader-top">
       <Box className="reader-bar-slot">
         <Box className="reader-bar-clip">
-          <Box component="header" className="reader-bar">
+          <Box
+            component="header"
+            className="reader-bar"
+            sx={{ bgcolor: 'background.paper', borderColor: 'divider' }}
+          >
             <Box className="reader-bar-text">
-              <img src={logo} alt="ForkLore logo" className="reader-bar-logo" />
-              <Typography variant="h6" component="p" noWrap className="reader-bar-title">
+              <Box
+                component="img"
+                src={logo}
+                alt="ForkLore logo"
+                className="reader-bar-logo"
+                sx={{ filter: (theme) => (theme.palette.mode === 'dark' ? 'invert(1)' : 'none') }}
+              />
+              <Typography variant="subtitle1" component="p" noWrap className="reader-bar-title">
                 {title}
               </Typography>
             </Box>
@@ -452,8 +462,9 @@ function ReaderBar({ title, showUserMenu = false }) {
               <Button
                 component={RouterLink}
                 to="/"
-                variant="contained"
-                startIcon={<HomeIcon />}
+                size="small"
+                color="inherit"
+                startIcon={<HomeOutlinedIcon />}
                 className="reader-bar-home"
               >
                 Stories

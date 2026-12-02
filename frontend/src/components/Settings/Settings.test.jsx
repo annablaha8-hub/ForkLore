@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useColorScheme } from '@mui/material/styles'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -65,20 +65,15 @@ describe('Settings', () => {
     expect(screen.getByRole('heading', { name: 'Account' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /open account menu/i })).toBeInTheDocument()
-    expect(screen.getByText(/current username: alice/i)).toBeInTheDocument()
-    const accountContent = screen.getByRole('heading', { name: 'Account' }).parentElement
-    const accountText = accountContent.textContent
-    expect(accountText.indexOf('Current Username: alice'))
-      .toBeLessThan(accountText.indexOf('Change Username:'))
-    expect(accountText.indexOf('Change Username:'))
-      .toBeLessThan(accountText.indexOf('Change Password:'))
-    expect(screen.getByRole('heading', { name: 'Change Username:' }))
-      .toHaveClass('MuiTypography-subtitle1')
-    expect(screen.getByRole('heading', { name: 'Change Password:' }))
-      .toHaveClass('MuiTypography-subtitle1')
-    expect(screen.getByRole('button', { name: /^change username$/i }))
+    const account = screen.getByRole('region', { name: 'Account' })
+    expect(within(account).getByRole('heading', { name: 'Username' })).toBeInTheDocument()
+    expect(within(account).getByText('alice')).toBeInTheDocument()
+    const accountText = account.textContent
+    expect(accountText.indexOf('Username')).toBeLessThan(accountText.indexOf('Password'))
+    expect(within(account).getByRole('button', { name: /^change username$/i }))
       .toHaveClass('settings-action-button')
-    expect(screen.getByRole('button', { name: /^change password$/i })).toBeInTheDocument()
+    expect(within(account).getByRole('button', { name: /^change password$/i }))
+      .toHaveClass('settings-action-button')
     expect(screen.queryByLabelText(/^new username/i)).not.toBeInTheDocument()
   })
 

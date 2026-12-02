@@ -1,7 +1,7 @@
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import {
-  Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-  IconButton, MenuItem, TextField, Tooltip, Typography,
+  Alert, Avatar, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
+  DialogContentText, DialogTitle, IconButton, MenuItem, TextField, Tooltip, Typography,
 } from '@mui/material'
 import { useState } from 'react'
 
@@ -88,8 +88,13 @@ function CollaboratorsDialog({ open, access, onClose, onLeft }) {
       <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
         <DialogTitle>Collaborators</DialogTitle>
         <DialogContent className="collaborators-content">
-          {isLoading && <p>Loading collaborators...</p>}
-          {loadError && <p role="alert">{loadError}</p>}
+          {isLoading && (
+            <Box className="collaborators-loading">
+              <CircularProgress size={16} aria-hidden="true" />
+              <Typography variant="body2" color="text.secondary">Loading collaborators...</Typography>
+            </Box>
+          )}
+          {loadError && <Alert severity="error">{loadError}</Alert>}
 
           <ul className="collaborators-list" aria-label="Collaborators">
             {collaborators.map((collaborator) => {
@@ -97,7 +102,10 @@ function CollaboratorsDialog({ open, access, onClose, onLeft }) {
               const isRowOwner = collaborator.role === 'OWNER'
               return (
                 <li key={collaborator.userId} className="collaborators-row">
-                  <Typography className="collaborators-name">
+                  <Avatar className="collaborators-avatar" aria-hidden="true">
+                    {collaborator.username.charAt(0).toUpperCase()}
+                  </Avatar>
+                  <Typography variant="body2" className="collaborators-name">
                     {collaborator.username}{isSelf && ' (you)'}
                   </Typography>
                   {isOwner && !isRowOwner ? (
@@ -116,7 +124,7 @@ function CollaboratorsDialog({ open, access, onClose, onLeft }) {
                       <MenuItem value="OWNER">Owner (transfer story)</MenuItem>
                     </TextField>
                   ) : (
-                    <Chip size="small" label={ROLE_LABELS[collaborator.role]} color={isRowOwner ? 'primary' : 'default'} />
+                    <Chip label={ROLE_LABELS[collaborator.role]} color={isRowOwner ? 'primary' : 'default'} />
                   )}
                   {isOwner && !isRowOwner && (
                     <Tooltip title="Remove from story">
@@ -131,7 +139,7 @@ function CollaboratorsDialog({ open, access, onClose, onLeft }) {
                     </Tooltip>
                   )}
                   {!isOwner && isSelf && (
-                    <Button size="small" color="error" disabled={busy} onClick={() => handleRemove(collaborator)}>
+                    <Button size="small" variant="outlined" color="error" disabled={busy} onClick={() => handleRemove(collaborator)}>
                       Leave story
                     </Button>
                   )}
@@ -144,7 +152,6 @@ function CollaboratorsDialog({ open, access, onClose, onLeft }) {
             <Box component="form" className="collaborators-add" onSubmit={handleAdd}>
               <TextField
                 required
-                size="small"
                 id="collaborator-username"
                 label="Username"
                 value={username}
@@ -153,7 +160,7 @@ function CollaboratorsDialog({ open, access, onClose, onLeft }) {
               />
               <TextField
                 select
-                size="small"
+                className="collaborators-add-role"
                 id="collaborator-role"
                 label="Role"
                 value={newRole}
@@ -170,9 +177,11 @@ function CollaboratorsDialog({ open, access, onClose, onLeft }) {
             </Box>
           )}
           {!isOwner && !isLoading && currentRole && (
-            <Typography color="text.secondary">Only the owner can add people or change roles.</Typography>
+            <Typography variant="body2" color="text.secondary">
+              Only the owner can add people or change roles.
+            </Typography>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && <Alert severity="error">{error}</Alert>}
         </DialogContent>
         <DialogActions>
           <Button onClick={handleClose} disabled={busy}>Close</Button>
@@ -189,7 +198,7 @@ function CollaboratorsDialog({ open, access, onClose, onLeft }) {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setTransferTo(null)}>Cancel</Button>
-          <Button color="error" onClick={confirmTransfer}>Transfer story</Button>
+          <Button color="error" variant="contained" onClick={confirmTransfer}>Transfer story</Button>
         </DialogActions>
       </Dialog>
     </>

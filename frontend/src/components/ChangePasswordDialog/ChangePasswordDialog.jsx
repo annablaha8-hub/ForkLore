@@ -1,9 +1,8 @@
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material'
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material'
 import { useState } from 'react'
 
 import { useAuth } from '../../auth/useAuth'
 import { changePassword } from '../../services/api'
-import './ChangePasswordDialog.css'
 
 // Longest password BCrypt can use, matching the server's limit
 const MAX_PASSWORD_LENGTH = 72
@@ -75,10 +74,10 @@ function ChangePasswordDialog({ open, onClose }) {
   return (
     <Dialog open={open} onClose={handleClose} fullWidth maxWidth="xs">
       <form onSubmit={handleSubmit}>
-        <DialogTitle>Change Password</DialogTitle>
-        <DialogContent className="change-password-fields">
+        <DialogTitle>Change password</DialogTitle>
+        <DialogContent className="form-stack">
           {isChanged ? (
-            <p role="status">Your password has been changed.</p>
+            <Alert severity="success" role="status">Your password has been changed.</Alert>
           ) : (
             <>
               <TextField
@@ -114,7 +113,7 @@ function ChangePasswordDialog({ open, onClose }) {
                 disabled={isSubmitting}
                 slotProps={{ htmlInput: { maxLength: MAX_PASSWORD_LENGTH } }}
               />
-              {error && <p role="alert">{error}</p>}
+              {error && <Alert severity="error">{error}</Alert>}
             </>
           )}
         </DialogContent>

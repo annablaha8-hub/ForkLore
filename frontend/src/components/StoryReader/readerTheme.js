@@ -1,5 +1,7 @@
 import { createTheme } from '@mui/material/styles'
 
+import { components, typography } from '../../theme'
+
 // Colors from the story viewer mockup. Choice buttons use the primary color: dark grey on the
 // light page, light grey on the dark one.
 const palettes = {
@@ -20,15 +22,19 @@ const palettes = {
 /**
  * Builds the reader's theme. The reader uses its own colors, so a temporary switch here does not
  * restyle the rest of the app. The mode itself starts from the settings page and can be overridden
- * for the current visit only.
+ * for the current visit only. Sizes and component defaults match the app; only the colors and the
+ * serif reading font differ.
  *
  * @param mode 'light' or 'dark'
  */
 export function createReaderTheme(mode) {
   return createTheme({
     palette: palettes[mode],
+    shape: { borderRadius: 8 },
     typography: {
+      ...typography,
       fontFamily: 'Georgia, "Times New Roman", serif',
     },
+    components,
   })
 }

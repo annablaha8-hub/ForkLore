@@ -218,9 +218,9 @@ describe('StoryGraph', () => {
   it('defines readable light and dark graph color tokens', () => {
     const stylesheet = readFileSync('src/components/StoryGraph/StoryGraph.css', 'utf8')
 
-    expect(stylesheet).toContain('--graph-card: color-mix(in srgb, var(--bg)')
+    expect(stylesheet).toContain('--graph-card: var(--surface)')
     expect(stylesheet).toContain('color: var(--text-h)')
-    expect(stylesheet).toContain('background: var(--bg)')
+    expect(stylesheet).toContain('background: var(--surface)')
   })
 
   it('shows who is viewing a chapter on its card', () => {

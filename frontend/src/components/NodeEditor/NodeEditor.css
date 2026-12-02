@@ -3,7 +3,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   width: 100%;
   min-width: 0;
   max-width: var(--node-editor-max-width, 820px);
@@ -24,33 +24,35 @@
   gap: 12px;
 }
 
-/* Smaller avatars so they sit level with the Save button. */
+/* Small avatars so the bar stays one short line. */
 .node-editor-bar-actions .story-presence .MuiAvatar-root {
-  width: 26px;
-  height: 26px;
-  font-size: 0.8rem;
+  width: 24px;
+  height: 24px;
+  font-size: 0.75rem;
 }
 
 .node-editor-status {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+  min-height: 24px;
   color: var(--text);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 .node-editor-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
 }
 
 .node-editor-dot-saved {
-  background: #2e9e5b;
+  background: var(--success);
 }
 
 .node-editor-dot-dirty {
-  background: #e0a100;
+  background: var(--warning);
 }
 
 .node-editor-dot-saving {
@@ -62,13 +64,6 @@
   50% {
     opacity: 0.3;
   }
-}
-
-.node-editor-save {
-  border-radius: 999px;
-  padding: 2px 18px;
-  text-transform: none;
-  font-weight: 600;
 }
 
 /* The choices that lead into this chapter, each a small pill above the title. */
@@ -86,7 +81,7 @@
   gap: 6px;
   align-self: flex-start;
   max-width: 100%;
-  padding: 2px 14px 2px 10px;
+  padding: 0 12px 0 8px;
   border-radius: 999px;
   background: var(--accent-bg);
   color: var(--accent);
@@ -100,7 +95,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -117,7 +112,7 @@
   min-width: 14ch;
   max-width: 100%;
   width: calc(min(var(--label-chars, 14), 44) * 1ch + 2ch);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--text-h);
   transition: width 0.15s;
 }
@@ -136,16 +131,16 @@
   text-overflow: clip;
 }
 
-.node-editor-title {
+.node-editor-title.node-editor-title {
   color: var(--text-h);
-  font-size: 1.9rem;
+  font-size: 1.5rem;
   font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
 }
 
 .node-editor-title input {
-  padding: 4px 0;
+  padding: 2px 0;
 }
 
 .node-editor-title input::placeholder,
@@ -159,8 +154,8 @@
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--bg);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
   overflow: hidden;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
@@ -176,9 +171,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 8px;
+  padding: 4px 6px;
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg) 96%, var(--text-h));
+  background: var(--surface-muted);
 }
 
 .rich-text-toolbar {
@@ -198,6 +193,7 @@
   gap: 8px;
   width: min(320px, 80vw);
   padding: 12px;
+  box-sizing: border-box;
 }
 
 .comment-quote {
@@ -220,8 +216,8 @@
 }
 
 .comment-highlight {
-  background: color-mix(in srgb, #e07020 28%, transparent);
-  border-bottom: 2px solid #e07020;
+  background: color-mix(in srgb, var(--warning) 26%, transparent);
+  border-bottom: 2px solid var(--warning);
   cursor: pointer;
   border-radius: 2px;
 }
@@ -240,11 +236,11 @@
 }
 
 .rich-text-toolbar .MuiToggleButton-root {
-  min-width: 32px;
-  height: 32px;
-  padding: 0 8px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   color: var(--text);
   font-size: 0.8125rem;
   font-weight: 700;
@@ -269,7 +265,7 @@
 .rich-text-content {
   min-height: 100%; /* Clicking the empty space below the text still puts the cursor in it. */
   box-sizing: border-box;
-  padding: 20px 26px;
+  padding: 16px 22px;
   outline: none;
   color: var(--text-h);
   font-size: var(--node-editor-font-size, 1.05rem);
@@ -304,9 +300,13 @@
   padding-left: 1.5em;
 }
 
-.node-editor-error {
-  margin: 0;
-  color: #d32f2f;
+.rich-text-alert {
+  margin: 12px;
+}
+
+.node-editor-message {
+  padding: 16px 0;
+  color: var(--text);
   font-size: 0.875rem;
 }
 

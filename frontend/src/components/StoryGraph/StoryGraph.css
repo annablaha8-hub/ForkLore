@@ -6,6 +6,28 @@
   align-items: center;
 }
 
+.story-graph-stage:empty {
+  display: none;
+}
+
+.story-graph-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 0;
+}
+
+.story-graph-empty.story-graph-empty {
+  width: 100%;
+  max-width: 520px;
+  margin-top: 40px;
+  gap: 6px;
+}
+
+.story-graph-empty .MuiButton-root {
+  margin-top: 10px;
+}
+
 .story-graph-page {
   width: 100%;
   display: flex;
@@ -17,9 +39,9 @@
 /* The graph canvas keeps its measured size; its panel owns scrolling. */
 .story-graph {
   /* Colors come from the page theme, so the graph follows light and dark mode. */
-  --graph-card: color-mix(in srgb, var(--bg) 94%, var(--text-h));
+  --graph-card: var(--surface);
   --graph-line: color-mix(in srgb, var(--text) 55%, transparent);
-  --graph-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 6px 16px -6px rgba(0, 0, 0, 0.18);
+  --graph-shadow: var(--shadow-sm);
 
   position: relative;
   flex: none; /* The canvas keeps the size the layout gave it; the panel scrolls instead. */
@@ -59,8 +81,8 @@
 }
 
 .story-graph-label rect {
-  fill: var(--bg);
-  stroke: var(--border);
+  fill: var(--surface);
+  stroke: var(--border-strong);
 }
 
 .story-graph-label text {
@@ -75,16 +97,16 @@
   box-sizing: border-box;
   width: var(--node-width);
   height: var(--node-height);
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
   background: var(--graph-card);
   box-shadow: var(--graph-shadow);
   transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
 }
 
 .story-graph-node:hover {
-  transform: translateY(-2px);
   border-color: var(--accent-border);
+  box-shadow: var(--shadow);
 }
 
 .story-graph-node-selected,
@@ -103,13 +125,13 @@
   justify-content: center;
   gap: 6px;
   width: 100%;
-  padding: 32px 16px 18px;
+  padding: 30px 14px 18px;
   border: 0;
   border-radius: inherit;
   background: transparent;
   color: var(--text-h);
   font: inherit;
-  font-size: 15px;
+  font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.3;
   text-align: left;
@@ -151,12 +173,12 @@
 }
 
 .story-graph-node-tools .MuiIconButton-root {
-  width: 30px;
-  height: 30px;
-  padding: 5px;
+  width: 26px;
+  height: 26px;
+  padding: 4px;
   border: 1px solid transparent;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  background: transparent;
   color: var(--text);
   transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
@@ -173,19 +195,15 @@
   outline-offset: 2px;
 }
 
-.story-graph-node-tools .story-graph-delete.MuiIconButton-root {
-  color: color-mix(in srgb, #b3261e 58%, var(--text-h));
-}
-
 .story-graph-node-tools .story-graph-delete.MuiIconButton-root:hover {
-  border-color: color-mix(in srgb, #b3261e 30%, var(--border));
-  background: color-mix(in srgb, #b3261e 10%, var(--bg));
-  color: #b3261e;
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  color: var(--danger);
 }
 
 @media (hover: none) {
   .story-graph-node-tools .MuiIconButton-root {
-    background: var(--bg);
+    background: var(--surface);
     border-color: var(--border);
   }
 }
@@ -201,7 +219,7 @@
   padding: 0;
   border: 1.5px solid var(--accent);
   border-radius: 50%;
-  background: var(--bg);
+  background: var(--surface);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
   color: var(--accent);
   font-size: 18px;
@@ -214,75 +232,32 @@
 .story-graph-add:hover,
 .story-graph-add:focus-visible {
   background: var(--accent);
-  color: var(--bg);
+  color: var(--surface);
   transform: translate(-50%, 50%) scale(1.12);
 }
 
-.story-graph-viewers { 
-  position: absolute; 
-  left: 12px; 
-  bottom: 8px; 
-  display: flex; 
-  gap: 2px; 
-  pointer-events: none; }
-
-.story-graph-viewer { 
-  width: 20px; 
-  height: 20px; 
-  border-radius: 50%; 
-  color: #fff; 
-  font-size: 11px; 
-  font-weight: 700; 
-  display: grid; 
-  place-items: center; 
-  border: 2px solid var(--bg); }
-
-/*
- * The story page is exactly one screen tall and never scrolls. The editor and the graph each
- * scroll inside their own panel, and neither shows a scroll bar.
- */
-.story-page {
-  box-sizing: border-box;
-  height: 100svh;
+.story-graph-viewers {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
   display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding-bottom: 16px;
+  gap: 2px;
+  pointer-events: none;
 }
 
-.story-page .home-banner {
-  flex: none;
-  flex-wrap: nowrap; /* Keep the buttons beside the text instead of dropping below it. */
-  margin-bottom: 20px;
-  padding: 16px 28px;
+.story-graph-viewer {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--surface);
 }
 
-/* The text takes the leftover width and shrinks; the buttons keep their size. */
-.story-page .home-banner-text {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.story-page .home-banner-text > .MuiBox-root {
-  min-width: 0;
-}
-
-.story-page .home-banner-actions {
-  flex: none;
-}
-
-/* Long help text is cut to two lines; the full text is in the hover tooltip. */
-.story-page .home-subtitle {
-  display: -webkit-box;
-  line-clamp: 2;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.story-page .story-graph-stage {
-  flex: none;
-}
+/* The story page itself is a PageLayout workspace: one screen tall, and only the panels scroll. */
 
 /* Editor on the left, a divider line with collapse buttons, and the graph on the right. */
 .story-workspace {
@@ -324,9 +299,15 @@
 
 .graph-panel-presence {
   position: absolute;
-  top: 12px;
-  right: 16px;
+  top: 10px;
+  right: 12px;
   z-index: 3;
+}
+
+.graph-panel-presence .story-presence .MuiAvatar-root {
+  width: 26px;
+  height: 26px;
+  font-size: 0.75rem;
 }
 
 /* With the graph collapsed, the editor has the whole page and its text stays centered. */
@@ -340,10 +321,12 @@
   display: flex; /* With the canvas's auto margins, this centers the graph. */
   overflow: auto;
   padding: 24px;
-  border-radius: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-muted);
   /* A faint dot grid that moves with the graph when it is scrolled. */
-  background-image: radial-gradient(color-mix(in srgb, var(--text) 22%, transparent) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-image: radial-gradient(color-mix(in srgb, var(--text) 24%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
   background-attachment: local;
 }
 
@@ -361,7 +344,7 @@
 .panel-divider {
   position: relative;
   flex: 0 0 1px;
-  margin: 0 20px;
+  margin: 0 14px;
   background: var(--border);
 }
 
@@ -376,18 +359,18 @@
 }
 
 .panel-divider-buttons .MuiIconButton-root {
-  width: 26px;
-  height: 26px;
-  border: 1px solid var(--border);
-  background: var(--bg);
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
   color: var(--text);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-sm);
 }
 
 .panel-divider-buttons .MuiIconButton-root:hover {
   border-color: var(--accent);
   color: var(--accent);
-  background: var(--bg);
+  background: var(--surface);
 }
 
 @media (max-width: 900px) {
@@ -404,7 +387,7 @@
 
   .panel-divider {
     flex: 0 0 1px;
-    margin: 20px 0;
+    margin: 14px 0;
   }
 
   .panel-divider-buttons {

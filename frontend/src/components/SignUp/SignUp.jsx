@@ -1,10 +1,9 @@
-import { Button, TextField } from '@mui/material'
+import { Alert, Button, TextField } from '@mui/material'
 import { useState } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router'
 
-import logo from '../../assets/logo.png'
 import { createUser } from '../../services/api'
-import './SignUp.css'
+import AuthLayout from '../AuthLayout/AuthLayout'
 
 // Limits matching the server's
 const MAX_USERNAME_LENGTH = 50
@@ -51,14 +50,15 @@ function SignUp() {
   }
 
   return (
-    <div className="signup-container">
-      <RouterLink to="/" aria-label="Back to home">
-        <img src={logo} alt="ForkLore logo" className="signup-logo" />
-      </RouterLink>
-      <h2>Create account</h2>
-      <form className="signup-form" onSubmit={handleSubmit}>
+    <AuthLayout
+      title="Create account"
+      subtitle="Start writing branching stories in minutes."
+      footer={<>Already have an account? <RouterLink to="/login">Log in</RouterLink></>}
+    >
+      <form className="form-stack" onSubmit={handleSubmit}>
         <TextField
           required
+          fullWidth
           id="signup-username"
           label="Username"
           autoComplete="username"
@@ -69,6 +69,7 @@ function SignUp() {
         />
         <TextField
           required
+          fullWidth
           id="signup-email"
           label="Email"
           type="email"
@@ -80,6 +81,7 @@ function SignUp() {
         />
         <TextField
           required
+          fullWidth
           id="signup-password"
           label="Password"
           type="password"
@@ -91,6 +93,7 @@ function SignUp() {
         />
         <TextField
           required
+          fullWidth
           id="signup-confirm-password"
           label="Confirm password"
           type="password"
@@ -100,15 +103,12 @@ function SignUp() {
           disabled={isSubmitting}
           slotProps={{ htmlInput: { maxLength: MAX_PASSWORD_LENGTH } }}
         />
-        <Button type="submit" variant="contained" disabled={isSubmitting}>
+        {error && <Alert severity="error">{error}</Alert>}
+        <Button type="submit" variant="contained" size="large" fullWidth disabled={isSubmitting}>
           {isSubmitting ? 'Creating account...' : 'Create account'}
         </Button>
-        {error && <p role="alert">{error}</p>}
       </form>
-      <p>
-        Already have an account? <RouterLink to="/login">Log in</RouterLink>
-      </p>
-    </div>
+    </AuthLayout>
   )
 }
 

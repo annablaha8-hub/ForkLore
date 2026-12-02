@@ -1,6 +1,7 @@
-import { Box, Button, Chip } from '@mui/material'
+import { Alert, Box, Button, Chip } from '@mui/material'
 
 import { useTags } from './useTags'
+import './TagFilter.css'
 
 /**
  * Row of tag chips for narrowing the discovery page. Clicking a chip selects or deselects that
@@ -22,7 +23,7 @@ function TagFilter({ selectedTags, onChange }) {
   }
 
   if (error) {
-    return <p role="alert">{error}</p>
+    return <Alert severity="error">{error}</Alert>
   }
 
   if (tags.length === 0) {
@@ -39,13 +40,14 @@ function TagFilter({ selectedTags, onChange }) {
             label={tag.name}
             color={isSelected ? 'primary' : 'default'}
             variant={isSelected ? 'filled' : 'outlined'}
+            className="tag-filter-chip"
             aria-pressed={isSelected}
             onClick={() => handleToggle(tag.name)}
           />
         )
       })}
       {selectedTags.length > 0 && (
-        <Button size="small" onClick={() => onChange([])}>
+        <Button size="small" className="tag-filter-clear" onClick={() => onChange([])}>
           Clear tags
         </Button>
       )}

@@ -49,9 +49,9 @@ function AccessChangedDialog({ open, previousRole, role, onRefresh, onClose }) {
         <DialogContentText>
           Your permissions on this story have been changed.
         </DialogContentText>
-        <Typography sx={{ mt: 2 }}>{`Previous role: ${describeRole(previousRole)}`}</Typography>
-        <Typography>{`New role: ${describeRole(role)}`}</Typography>
-        <DialogContentText sx={{ mt: 2 }}>
+        <Typography variant="body2" sx={{ mt: 1.5 }}>{`Previous role: ${describeRole(previousRole)}`}</Typography>
+        <Typography variant="body2">{`New role: ${describeRole(role)}`}</Typography>
+        <DialogContentText sx={{ mt: 1.5 }}>
           Refresh the page so the story matches your new permissions.
         </DialogContentText>
       </DialogContent>
