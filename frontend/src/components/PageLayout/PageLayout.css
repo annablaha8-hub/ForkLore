@@ -103,8 +103,5 @@
 }
 
 .app-page-workspace .page-subtitle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 0.8125rem;
 }

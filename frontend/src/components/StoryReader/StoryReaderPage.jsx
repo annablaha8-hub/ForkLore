@@ -26,6 +26,10 @@ import { Link as RouterLink, useLocation, useParams, useSearchParams } from 'rea
 import logo from '../../assets/logo.png'
 import { useAuth } from '../../auth/useAuth'
 import UserMenu from '../UserMenu/UserMenu'
+import HelpButton from '../HelpButton/HelpButton'
+import HelpContent from '../HelpDialog/HelpContent.jsx'
+import HelpDialog from '../HelpDialog/HelpDialog'
+import { HELP_CONTENT } from '../HelpDialog/helpContent'
 import ChapterText from './ChapterText'
 import { createReaderTheme } from './readerTheme'
 import { lineMarkerBox, readTopLine, scrollToLine } from './topLine'
@@ -53,7 +57,13 @@ function StoryReaderPage() {
   const [modeOverride, setModeOverride] = useState(null)
   const mode = modeOverride ?? ((savedMode === 'system' ? systemMode : savedMode) || 'light')
   const [textScaleIndex, setTextScaleIndex] = useState(DEFAULT_TEXT_SCALE_INDEX)
+  const [isHelpOpen, setIsHelpOpen] = useState(false)
+  const [helpTitle, setHelpTitle] = useState('Story reader')
   const theme = useMemo(() => createReaderTheme(mode), [mode])
+  const openHelp = (title) => {
+    setHelpTitle(title || 'Story reader')
+    setIsHelpOpen(true)
+  }
 
   const settings = {
     mode,
@@ -76,10 +86,11 @@ function StoryReaderPage() {
             storyId={Number(storyId)}
             fallbackTitle={location.state?.title}
             settings={settings}
+            onOpenHelp={openHelp}
           />
         ) : (
           <>
-            <ReaderBar title={location.state?.title} />
+            <ReaderBar title={location.state?.title} onHelp={() => openHelp('Story reader')} />
             <Box className="reader-message">
               <Typography>Log in to read this story.</Typography>
               <Button component={RouterLink} to="/login" variant="contained" className="reader-choice">
@@ -88,6 +99,13 @@ function StoryReaderPage() {
             </Box>
           </>
         )}
+        <HelpDialog
+          open={isHelpOpen}
+          onClose={() => setIsHelpOpen(false)}
+          title={helpTitle}
+        >
+          <HelpContent content={HELP_CONTENT.storyReader} />
+        </HelpDialog>
       </Box>
     </ThemeProvider>
   )
@@ -102,7 +120,7 @@ function StoryReaderPage() {
  * @param fallbackTitle title passed from the story list, shown until the story loads
  * @param settings the reading settings and their handlers, from StoryReaderPage
  */
-function StoryReader({ storyId, fallbackTitle, settings }) {
+function StoryReader({ storyId, fallbackTitle, settings, onOpenHelp }) {
   const { story, nodes, edges, error, isLoading } = useStoryReader(storyId)
   const [searchParams, setSearchParams] = useSearchParams()
   const startNodeId = findStartNodeId(story, nodes, edges)
@@ -203,7 +221,11 @@ function StoryReader({ storyId, fallbackTitle, settings }) {
 
   return (
     <>
-      <ReaderBar title={story?.title ?? fallbackTitle} showUserMenu />
+      <ReaderBar
+        title={story?.title ?? fallbackTitle}
+        showUserMenu
+        onHelp={() => onOpenHelp(story?.title ?? fallbackTitle)}
+      />
       <Box className="reader-body">
         <Box
           ref={scrollRef}
@@ -436,7 +458,7 @@ function BookmarkMenu({ exists, canSave, onSave, onGoTo, onRemove }) {
  *
  * @param showUserMenu whether to show the account menu, which needs a logged-in user
  */
-function ReaderBar({ title, showUserMenu = false }) {
+function ReaderBar({ title, showUserMenu = false, onHelp }) {
   return (
     <Box className="reader-top">
       <Box className="reader-bar-slot">
@@ -459,6 +481,7 @@ function ReaderBar({ title, showUserMenu = false }) {
               </Typography>
             </Box>
             <Box className="reader-bar-actions">
+              <HelpButton onClick={onHelp} />
               <Button
                 component={RouterLink}
                 to="/"

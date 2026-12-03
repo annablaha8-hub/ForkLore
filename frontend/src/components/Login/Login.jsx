@@ -7,6 +7,10 @@ import { Link as RouterLink, useNavigate } from 'react-router';
 import { useAuth } from '../../auth/useAuth';
 import { login } from '../../services/api';
 import AuthLayout from '../AuthLayout/AuthLayout';
+import HelpButton from '../HelpButton/HelpButton'
+import HelpContent from '../HelpDialog/HelpContent.jsx'
+import HelpDialog from '../HelpDialog/HelpDialog'
+import { HELP_CONTENT } from '../HelpDialog/helpContent'
 
 /**
  * Login component that renders a login form with username and password fields.
@@ -18,6 +22,7 @@ function Login() {
     const [showPassword, setShowPassword] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState('');
+    const [isHelpOpen, setIsHelpOpen] = useState(false)
     const { setUser } = useAuth();
     const navigate = useNavigate();
 
@@ -51,6 +56,7 @@ function Login() {
             title="Log in"
             subtitle="Welcome back to ForkLore."
             footer={<>New to ForkLore? <RouterLink to="/signup">Create an account</RouterLink></>}
+            actions={<HelpButton onClick={() => setIsHelpOpen(true)} />}
         >
             <form className="form-stack" onSubmit={handleSubmit}>
                 <TextField
@@ -102,6 +108,13 @@ function Login() {
                     {isSubmitting ? 'Logging in...' : 'Log in'}
                 </Button>
             </form>
+            <HelpDialog
+                open={isHelpOpen}
+                onClose={() => setIsHelpOpen(false)}
+                title="Log in"
+            >
+                <HelpContent content={HELP_CONTENT.login} />
+            </HelpDialog>
         </AuthLayout>
     );
 }

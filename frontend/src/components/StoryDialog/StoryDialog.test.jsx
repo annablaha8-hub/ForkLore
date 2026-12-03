@@ -72,6 +72,22 @@ describe('StoryDialog', () => {
       expect(screen.queryByRole('combobox', { name: /status/i })).not.toBeInTheDocument()
     })
 
+    it('opens creation help and keeps form values when dismissed', async () => {
+      renderDialog()
+
+      fireEvent.change(screen.getByLabelText(/title/i), { target: { value: 'My draft' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Help' }))
+
+      expect(await screen.findByRole('dialog', { name: 'Create story help' }))
+        .toHaveTextContent(/set up the story details/i)
+      fireEvent.click(screen.getByRole('button', { name: 'Close help' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Create story help' }))
+        .not.toBeInTheDocument())
+      expect(screen.getByLabelText(/title/i)).toHaveValue('My draft')
+      expect(screen.getByRole('dialog', { name: 'Create story' })).toBeInTheDocument()
+    })
+
     it('posts the story, then reports it and closes', async () => {
       const created = { id: 3, title: 'Tale', status: 'DRAFT', role: 'owner' }
       const fetchMock = stubFetch(() => ({ body: created }))

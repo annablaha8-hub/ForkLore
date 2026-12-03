@@ -25,6 +25,10 @@ import NodeEditorPanel from '../NodeEditor/NodeEditorPanel'
 import UnsavedChangesDialog from '../NodeEditor/UnsavedChangesDialog'
 import { useNodeEditor } from '../NodeEditor/useNodeEditor'
 import PageLayout from '../PageLayout/PageLayout'
+import HelpButton from '../HelpButton/HelpButton'
+import HelpContent from '../HelpDialog/HelpContent.jsx'
+import HelpDialog from '../HelpDialog/HelpDialog'
+import { HELP_CONTENT } from '../HelpDialog/helpContent'
 import AccessChangedDialog from './AccessChangedDialog'
 import AddNodeDialog from './AddNodeDialog'
 import ConnectNodeDialog from './ConnectNodeDialog'
@@ -117,6 +121,7 @@ function StoryGraphPage() {
   const [pending, setPending] = useState(null)
 
   const [isCollaboratorsOpen, setIsCollaboratorsOpen] = useState(false)
+  const [isHelpOpen, setIsHelpOpen] = useState(false)
   const access = useCollaborators(storyId, Boolean(user))
   const { canEdit, canComment, showCommentTip } = access
 
@@ -293,15 +298,20 @@ function StoryGraphPage() {
       title={title}
       subtitle={PAGE_HELP}
       onNavigate={guardLink}
-      actions={user && (
-        <Button
-          variant="outlined"
-          size="small"
-          startIcon={<GroupOutlinedIcon />}
-          onClick={() => setIsCollaboratorsOpen(true)}
-        >
-          Collaborators
-        </Button>
+      actions={(
+        <>
+          {user && (
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<GroupOutlinedIcon />}
+              onClick={() => setIsCollaboratorsOpen(true)}
+            >
+              Collaborators
+            </Button>
+          )}
+          <HelpButton onClick={() => setIsHelpOpen(true)} />
+        </>
       )}
     >
       <Box className="story-graph-stage">
@@ -442,6 +452,13 @@ function StoryGraphPage() {
         onClose={() => setIsCollaboratorsOpen(false)}
         onLeft={() => navigate('/')}
       />
+      <HelpDialog
+        open={isHelpOpen}
+        onClose={() => setIsHelpOpen(false)}
+        title={title}
+      >
+        <HelpContent content={HELP_CONTENT.storyEditor} />
+      </HelpDialog>
     </PageLayout>
   )
 }

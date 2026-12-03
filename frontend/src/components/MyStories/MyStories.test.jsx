@@ -57,6 +57,23 @@ describe('MyStories', () => {
     expect(screen.getByRole('button', { name: 'Create story' })).toBeInTheDocument()
   })
 
+  it('opens My stories help and keeps the story list available after closing', async () => {
+    stubFetch({
+      stories: [{ id: 1, title: 'Lighthouse', role: 'owner', status: 'PUBLISHED', visibility: 'PUBLIC' }],
+    })
+    renderMyStories(alice)
+
+    expect(await screen.findByRole('link', { name: /lighthouse/i })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }))
+
+    expect(await screen.findByRole('dialog', { name: 'My stories help' }))
+      .toHaveTextContent(/lists stories you own/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Close help' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('link', { name: /lighthouse/i })).toBeInTheDocument()
+  })
+
   it('has a header with the user menu and links to discovery and the home page', async () => {
     stubFetch()
     renderMyStories(alice)

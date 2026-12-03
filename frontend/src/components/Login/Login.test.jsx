@@ -61,6 +61,22 @@ describe('Login', () => {
     expect(passwordInput).toHaveValue('secret123')
   })
 
+  it('opens page help and returns to the form without losing entered credentials', async () => {
+    renderLogin()
+
+    fireEvent.change(screen.getByLabelText(/username/i), { target: { value: 'alice' } })
+    fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: 'secret123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }))
+
+    expect(await screen.findByRole('dialog', { name: 'Log in help' }))
+      .toHaveTextContent(/enter your username and password/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Close help' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByLabelText(/username/i)).toHaveValue('alice')
+    expect(screen.getByLabelText(/^password/i)).toHaveValue('secret123')
+  })
+
   it('submits credentials and displays the logged-in user', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,

@@ -148,6 +148,22 @@ describe('StoryGraphPage', () => {
     expect(await screen.findByRole('button', { name: /add opening chapter/i })).toBeInTheDocument()
   })
 
+  it('opens story editor help and keeps the selected chapter when dismissed', async () => {
+    stubFetch({ nodes: [arrival, tower], edges: [climb] })
+    renderPage({ path: '/stories/3?node=2' })
+
+    expect(await screen.findByLabelText(/^chapter title/i)).toHaveValue('Tower')
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }))
+
+    expect(await screen.findByRole('dialog', { name: 'Nice Story help' }))
+      .toHaveTextContent(/write and organize chapters/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Close help' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByLabelText(/^chapter title/i)).toHaveValue('Tower')
+    expect(screen.getByTestId('location')).toHaveTextContent('/stories/3?node=2')
+  })
+
   it('takes the title from the server when the page is opened directly', async () => {
     stubFetch({ story: { id: 3, title: 'Server Title', startNodeId: null }, nodes: [] })
     renderPage()

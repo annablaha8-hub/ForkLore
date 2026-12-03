@@ -4,6 +4,10 @@ import { Link as RouterLink, useNavigate } from 'react-router'
 
 import { createUser } from '../../services/api'
 import AuthLayout from '../AuthLayout/AuthLayout'
+import HelpButton from '../HelpButton/HelpButton'
+import HelpContent from '../HelpDialog/HelpContent.jsx'
+import HelpDialog from '../HelpDialog/HelpDialog'
+import { HELP_CONTENT } from '../HelpDialog/helpContent'
 
 // Limits matching the server's
 const MAX_USERNAME_LENGTH = 50
@@ -21,6 +25,7 @@ function SignUp() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [isHelpOpen, setIsHelpOpen] = useState(false)
   const navigate = useNavigate()
 
   // Called when the form is submitted. Checks the passwords match, creates the user, and goes to
@@ -54,6 +59,7 @@ function SignUp() {
       title="Create account"
       subtitle="Start writing branching stories in minutes."
       footer={<>Already have an account? <RouterLink to="/login">Log in</RouterLink></>}
+      actions={<HelpButton onClick={() => setIsHelpOpen(true)} />}
     >
       <form className="form-stack" onSubmit={handleSubmit}>
         <TextField
@@ -108,6 +114,13 @@ function SignUp() {
           {isSubmitting ? 'Creating account...' : 'Create account'}
         </Button>
       </form>
+      <HelpDialog
+        open={isHelpOpen}
+        onClose={() => setIsHelpOpen(false)}
+        title="Create account"
+      >
+        <HelpContent content={HELP_CONTENT.signUp} />
+      </HelpDialog>
     </AuthLayout>
   )
 }

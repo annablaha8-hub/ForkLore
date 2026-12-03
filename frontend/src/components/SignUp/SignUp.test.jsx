@@ -1,5 +1,5 @@
 import { AuthContext } from '../../auth/context'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -44,6 +44,26 @@ describe('SignUp', () => {
         expect(screen.getByLabelText(/email/i)).toBeRequired()
         expect(screen.getByLabelText(/^password/i)).toBeRequired()
         expect(screen.getByLabelText(/confirm password/i)).toBeRequired()
+    })
+
+    it('opens account creation help and preserves entered details when dismissed', async () => {
+        renderSignUp()
+
+        fireEvent.change(screen.getByLabelText(/username/i), { target: { value: 'alice' } })
+        fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'alice@example.com' } })
+        fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: 'secret123' } })
+        fireEvent.change(screen.getByLabelText(/confirm password/i), { target: { value: 'secret123' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Help' }))
+
+        expect(await screen.findByRole('dialog', { name: 'Create account help' }))
+            .toHaveTextContent(/create a ForkLore account/i)
+        fireEvent.click(screen.getByRole('button', { name: 'Close help' }))
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        expect(screen.getByLabelText(/username/i)).toHaveValue('alice')
+        expect(screen.getByLabelText(/email/i)).toHaveValue('alice@example.com')
+        expect(screen.getByLabelText(/^password/i)).toHaveValue('secret123')
+        expect(screen.getByLabelText(/confirm password/i)).toHaveValue('secret123')
     })
 
     it('creates the user and navigates to login', async () => {
