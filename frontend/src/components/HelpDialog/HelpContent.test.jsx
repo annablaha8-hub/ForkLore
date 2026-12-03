@@ -11,6 +11,7 @@ import { HELP_CONTENT } from './helpContent'
 describe('page-specific help content', () => {
   it.each([
     ['login', /username and password/i],
+    ['signUp', /password confirmation/i],
     ['discover', /title or description/i],
     ['myStories', /Create story/i],
     ['myStories', /Edit Story Metadata after Creation/i],

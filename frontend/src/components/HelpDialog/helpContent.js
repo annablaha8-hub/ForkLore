@@ -20,6 +20,29 @@ export const HELP_CONTENT = {
       },
     ],
   },
+  signUp: {
+    intro: 'Create a ForkLore account to start writing and collaborating on branching stories.',
+    sections: [
+      {
+        heading: 'Account details',
+        items: [
+          'Enter a username, email address, password, and password confirmation. All four fields are required.',
+          'Enter the same password in both password fields.',
+        ],
+      },
+      {
+        heading: 'Create your account',
+        items: [
+          'Choose Create account to submit the form. If account creation succeeds, you will be sent to Log in.',
+          'If the passwords do not match or the username or email is already taken, an error appears on this page.',
+        ],
+      },
+      {
+        heading: 'Already have an account?',
+        items: ['Choose Log in below the form to sign in instead.'],
+      },
+    ],
+  },
   discover: {
     intro: 'Discover shows public stories that their authors have published.',
     sections: [
