@@ -77,6 +77,22 @@ describe('Settings', () => {
     expect(screen.queryByLabelText(/^new username/i)).not.toBeInTheDocument()
   })
 
+  it.each(['light', 'dark'])('opens help in %s mode and preserves the selected mode', async (mode) => {
+    window.localStorage.setItem('forklore.mode.7', mode)
+    renderSettings({ id: 7, username: 'alice' })
+
+    await waitFor(() => expect(document.documentElement).toHaveAttribute(`data-${mode}`))
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }))
+
+    expect(await screen.findByRole('dialog', { name: 'Settings help' }))
+      .toHaveTextContent(/manage your account and preferences/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Close help' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(document.documentElement).toHaveAttribute(`data-${mode}`)
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+  })
+
   it('redirects a logged-out visitor to the home page', () => {
     renderSettings(null)
 

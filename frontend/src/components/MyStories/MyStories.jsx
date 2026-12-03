@@ -12,6 +12,10 @@ import StoryCard from '../StoryCard/StoryCard'
 import StoryStatus from '../StoryCard/StoryStatus'
 import StoryVisibility from '../StoryCard/StoryVisibility'
 import StoryDialog from '../StoryDialog/StoryDialog'
+import HelpButton from '../HelpButton/HelpButton'
+import HelpContent from '../HelpDialog/HelpContent.jsx'
+import HelpDialog from '../HelpDialog/HelpDialog'
+import { HELP_CONTENT } from '../HelpDialog/helpContent'
 
 /** The line under a story's title: "Owner", or who shared it and in which role. */
 function describeRole(role = '') {
@@ -30,6 +34,7 @@ function MyStories() {
   const [loaded, setLoaded] = useState({ userId: null, stories: [], error: '' })
   // null = closed, { story: null } = creating, { story } = editing that story
   const [dialog, setDialog] = useState(null)
+  const [isHelpOpen, setIsHelpOpen] = useState(false)
   // The story waiting for delete confirmation, or null when nothing is being deleted
   const [storyToDelete, setStoryToDelete] = useState(null)
 
@@ -93,9 +98,12 @@ function MyStories() {
       titleAdornment={stories.length > 0 && <Chip label={storyCountLabel} />}
       subtitle="Pick up where you left off, or start a new tale."
       actions={(
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ story: null })}>
-          Create story
-        </Button>
+        <>
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ story: null })}>
+            Create story
+          </Button>
+          <HelpButton onClick={() => setIsHelpOpen(true)} />
+        </>
       )}
     >
       {loadError && <Alert severity="error">{loadError}</Alert>}
@@ -159,6 +167,13 @@ function MyStories() {
         onClose={() => setStoryToDelete(null)}
         onDeleted={handleDeleted}
       />
+      <HelpDialog
+        open={isHelpOpen}
+        onClose={() => setIsHelpOpen(false)}
+        title="My stories"
+      >
+        <HelpContent content={HELP_CONTENT.myStories} />
+      </HelpDialog>
     </PageLayout>
   )
 }

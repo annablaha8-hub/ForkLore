@@ -31,6 +31,12 @@
   text-align: center;
 }
 
+.auth-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
 .auth-logo-link {
   margin-bottom: 8px;
   border-radius: 50%;

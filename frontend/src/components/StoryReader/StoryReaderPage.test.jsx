@@ -108,6 +108,22 @@ describe('StoryReaderPage', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/stories/3/nodes/1', expect.anything())
   })
 
+  it('opens reader help and preserves the chapter URL when dismissed', async () => {
+    stubFetch()
+    renderReader({ path: '/stories/3/read?node=2' })
+
+    expect(await screen.findByRole('heading', { name: 'Tower' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }))
+
+    expect(await screen.findByRole('dialog', { name: 'Nice Story help' }))
+      .toHaveTextContent(/read one chapter at a time/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Close help' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('heading', { name: 'Tower' })).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent('/stories/3/read?node=2')
+  })
+
   it('shows a button for each choice, in display order', async () => {
     stubFetch()
     renderReader()

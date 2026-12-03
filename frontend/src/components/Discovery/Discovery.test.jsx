@@ -88,6 +88,22 @@ describe('Discovery', () => {
     expect(screen.queryByLabelText(/loading stories/i)).not.toBeInTheDocument()
   })
 
+  it('opens discovery help and preserves the filtered URL when dismissed', async () => {
+    stubFetch(pageOf([dragonStory]))
+    renderDiscovery('/?tags=fantasy')
+
+    expect(await screen.findByText('The Dragon Keep')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }))
+
+    expect(await screen.findByRole('dialog', { name: 'Discover stories help' }))
+      .toHaveTextContent(/search by story title or description/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Close help' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByTestId('search')).toHaveTextContent('?tags=fantasy')
+    expect(screen.getByRole('button', { name: 'fantasy' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('sends a logged-out visitor from discovery to the home page', () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)

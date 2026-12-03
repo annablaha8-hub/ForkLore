@@ -12,7 +12,7 @@ import './AuthLayout.css'
  * @param subtitle the line under the heading
  * @param footer shown under the card, such as "Already have an account? Log in"
  */
-function AuthLayout({ title, subtitle, footer, children }) {
+function AuthLayout({ title, subtitle, footer, actions, children }) {
   return (
     <Box component="main" className="auth-page">
       <Card className="auth-card">
@@ -29,6 +29,7 @@ function AuthLayout({ title, subtitle, footer, children }) {
             </Typography>
           )}
         </Box>
+        {actions && <Box className="auth-card-actions">{actions}</Box>}
         {children}
       </Card>
       {footer && (

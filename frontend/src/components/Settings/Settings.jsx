@@ -20,6 +20,10 @@ import { usePreferences } from '../../preferences/usePreferences'
 import ChangePasswordDialog from '../ChangePasswordDialog/ChangePasswordDialog'
 import ChangeUsernameDialog from '../ChangeUsernameDialog/ChangeUsernameDialog'
 import PageLayout from '../PageLayout/PageLayout'
+import HelpButton from '../HelpButton/HelpButton'
+import HelpContent from '../HelpDialog/HelpContent.jsx'
+import HelpDialog from '../HelpDialog/HelpDialog'
+import { HELP_CONTENT } from '../HelpDialog/helpContent'
 import SettingsRow from './SettingsRow'
 import './Settings.css'
 
@@ -39,6 +43,7 @@ function Settings() {
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false)
   const [success, setSuccess] = useState('')
   const [appearanceError, setAppearanceError] = useState('')
+  const [isHelpOpen, setIsHelpOpen] = useState(false)
 
   if (!user) {
     return <Navigate to="/" replace />
@@ -64,6 +69,7 @@ function Settings() {
       layout="narrow"
       title="Settings"
       subtitle="Manage your account and application preferences."
+      actions={<HelpButton onClick={() => setIsHelpOpen(true)} />}
     >
       {storageError && <Alert severity="error" className="settings-alert">{storageError}</Alert>}
       <Box className="settings-sections">
@@ -190,6 +196,13 @@ function Settings() {
         open={isPasswordDialogOpen}
         onClose={() => setIsPasswordDialogOpen(false)}
       />
+      <HelpDialog
+        open={isHelpOpen}
+        onClose={() => setIsHelpOpen(false)}
+        title="Settings"
+      >
+        <HelpContent content={HELP_CONTENT.settings} />
+      </HelpDialog>
     </PageLayout>
   )
 }

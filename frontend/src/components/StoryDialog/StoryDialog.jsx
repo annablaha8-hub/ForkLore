@@ -1,5 +1,6 @@
 import {
   Alert,
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -13,6 +14,10 @@ import { useState } from 'react'
 
 import { useAuth } from '../../auth/useAuth'
 import { createStory, setStoryTags, updateStory } from '../../services/api'
+import HelpButton from '../HelpButton/HelpButton'
+import HelpContent from '../HelpDialog/HelpContent.jsx'
+import HelpDialog from '../HelpDialog/HelpDialog'
+import { HELP_CONTENT } from '../HelpDialog/helpContent'
 import TagPicker from '../TagPicker/TagPicker'
 import './StoryDialog.css'
 
@@ -60,6 +65,7 @@ function StoryDialog({ open, story = null, onClose, onSaved }) {
   const [createdStory, setCreatedStory] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [isHelpOpen, setIsHelpOpen] = useState(false)
   const { user } = useAuth()
   // Only the owner and editors may change a story's tags; whoever creates a story owns it
   const canEditTags = !isEditing || ['owner', 'editor'].includes(story.role)
@@ -134,7 +140,12 @@ function StoryDialog({ open, story = null, onClose, onSaved }) {
   return (
     <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
       <form onSubmit={handleSubmit}>
-        <DialogTitle>{isEditing ? 'Edit story' : 'Create story'}</DialogTitle>
+        <Box sx={{ display: 'flex', alignItems: 'center', pr: 2 }}>
+          <DialogTitle sx={{ flex: 1 }}>
+            {isEditing ? 'Edit story' : 'Create story'}
+          </DialogTitle>
+          {!isEditing && <HelpButton onClick={() => setIsHelpOpen(true)} />}
+        </Box>
         <DialogContent className="form-stack">
           <TextField
             required
@@ -207,6 +218,15 @@ function StoryDialog({ open, story = null, onClose, onSaved }) {
           </Button>
         </DialogActions>
       </form>
+      {!isEditing && (
+        <HelpDialog
+          open={isHelpOpen}
+          onClose={() => setIsHelpOpen(false)}
+          title="Create story"
+        >
+          <HelpContent content={HELP_CONTENT.createStory} />
+        </HelpDialog>
+      )}
     </Dialog>
   )
 }

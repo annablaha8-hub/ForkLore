@@ -15,6 +15,10 @@ import { useAuth } from '../../auth/useAuth'
 import PageLayout from '../PageLayout/PageLayout'
 import StoryCard from '../StoryCard/StoryCard'
 import TagFilter from '../TagFilter/TagFilter'
+import HelpButton from '../HelpButton/HelpButton'
+import HelpContent from '../HelpDialog/HelpContent.jsx'
+import HelpDialog from '../HelpDialog/HelpDialog'
+import { HELP_CONTENT } from '../HelpDialog/helpContent'
 import { useDebouncedValue } from './useDebouncedValue'
 import { useDiscovery } from './useDiscovery'
 import './Discovery.css'
@@ -38,6 +42,7 @@ function Discovery() {
 }
 
 function DiscoveryContent({ user }) {
+  const [isHelpOpen, setIsHelpOpen] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
   const selectedTags = searchParams.getAll('tags')
   const query = searchParams.get('q') ?? ''
@@ -84,6 +89,7 @@ function DiscoveryContent({ user }) {
     <PageLayout
       title="Discover stories"
       subtitle={`Welcome ${user.username}! Find a story to read, or head to My stories to write your own.`}
+      actions={<HelpButton onClick={() => setIsHelpOpen(true)} />}
     >
       <Box className="discovery-toolbar">
         <TextField
@@ -153,6 +159,13 @@ function DiscoveryContent({ user }) {
           </Button>
         </Box>
       )}
+      <HelpDialog
+        open={isHelpOpen}
+        onClose={() => setIsHelpOpen(false)}
+        title="Discover stories"
+      >
+        <HelpContent content={HELP_CONTENT.discover} />
+      </HelpDialog>
     </PageLayout>
   )
 }
