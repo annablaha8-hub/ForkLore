@@ -219,6 +219,14 @@ build_frontend:
           exit 1
           ;;
       esac
+    - |
+      case "${VITE_COLLAB_URL:-}" in
+        wss://*) ;;
+        *)
+          echo "Set VITE_COLLAB_URL to the public wss:// collaboration URL in GitLab CI/CD variables." >&2
+          exit 1
+          ;;
+      esac
     - npm run build
   artifacts:
     paths:
