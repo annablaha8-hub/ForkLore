@@ -195,7 +195,9 @@ variable `VITE_API_BASE_URL`. This URL is public configuration, not a secret. Th
 fails if it is missing or does not use HTTPS. The tunnel URL must be kept current in GitLab and
 the VM's backend `.env` CORS list whenever the Quick Tunnel is restarted.
 
-The collaboration server is separate from the API. `compose.vm.yaml` binds its port to
+Similarly, start a second API tunnel for the collab port: `~/bin/cloudflared tunnel --url http://localhost:1234` and use the generated hostname with `wss://` instead of `https://` to set the GitLab project CI/CD variable `VITE_COLLAB_URL`. That is, set the value to be `wss://<generated-name>.trycloudflare.com`
+
+This is because the collaboration server is separate from the API. `compose.vm.yaml` binds its port to
 `127.0.0.1:1234`; it is not exposed by the API tunnel. A deployed frontend needs `VITE_COLLAB_URL`
 set to a browser-reachable `wss://` endpoint for live editing. Configure a secure WebSocket
 reverse proxy or tunnel for the collaboration service before setting that variable; do not expose
